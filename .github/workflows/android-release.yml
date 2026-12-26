@@ -1,0 +1,104 @@
+name: Android Release APK
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_CHANNEL: "stable"
+  APK_DIR: "build/android"
+
+jobs:
+  build-and-release:
+    name: Build Signed ARM64 APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Godot 4.8 and Android export templates
+        run: |
+          set -euo pipefail
+          GODOT_ZIP="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          TEMPLATES_TPZ="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+
+          curl -fsSL -o "/tmp/${GODOT_ZIP}" "${BASE_URL}/${GODOT_ZIP}"
+          unzip -q "/tmp/${GODOT_ZIP}" -d /tmp/godot_bin
+          sudo mv "/tmp/godot_bin/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+
+          TEMPLATE_DEST="${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "${TEMPLATE_DEST}"
+          curl -fsSL -o "/tmp/${TEMPLATES_TPZ}" "${BASE_URL}/${TEMPLATES_TPZ}"
+          unzip -q "/tmp/${TEMPLATES_TPZ}" -d /tmp/godot_templates
+          mv /tmp/godot_templates/templates/* "${TEMPLATE_DEST}/"
+          rm -rf "/tmp/${GODOT_ZIP}" "/tmp/${TEMPLATES_TPZ}" /tmp/godot_bin /tmp/godot_templates
+
+      - name: Decode release keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing."
+            exit 1
+          fi
+          KEYSTORE_PATH="${RUNNER_TEMP}/tidewood-release.keystore"
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          echo "path=${KEYSTORE_PATH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Extract version tag
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "apk_name=Tidewood-${TAG}-arm64.apk" >> "${GITHUB_OUTPUT}"
+
+      - name: Import project assets & run GUT tests
+        run: |
+          godot --headless --editor --quit --path "${GITHUB_WORKSPACE}"
+          godot --headless -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json -gexit
+
+      - name: Export signed release ARM64 APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ steps.keystore.outputs.path }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${APK_DIR}"
+          OUT_APK="${APK_DIR}/${{ steps.meta.outputs.apk_name }}"
+          godot --headless --path "${GITHUB_WORKSPACE}" --export-release "Android ARM64" "${OUT_APK}"
+          ls -lh "${OUT_APK}"
+
+      - name: Clean up keystore file
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/tidewood-release.keystore"
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Tidewood ${{ steps.meta.outputs.tag }}"
+          generate_release_notes: true
+          files: "${{ env.APK_DIR }}/${{ steps.meta.outputs.apk_name }}"

@@ -1,0 +1,73 @@
+extends Control
+
+## Async threaded loading screen using UI-03 (Dawn Coast) or UI-04 (Crimson Tide)
+## and the UI-05 ocean wave progress bar.
+
+@onready var backdrop: TextureRect = $Backdrop
+@onready var title_label: Label = $BottomBar/VBox/TitleLabel
+@onready var status_label: Label = $BottomBar/VBox/StatusLabel
+@onready var wave_bar: TextureProgressBar = $BottomBar/VBox/LoaderAnchor/WaveProgressBar
+
+const TEX_DAWN: String = "res://assets/art_sliced/loading/ui_03/ui_03.png"
+const TEX_CRIMSON: String = "res://assets/art_sliced/loading/ui_04/ui_04.png"
+const MIN_DISPLAY_SECONDS: float = 0.55
+
+var _target_path: String = ""
+var _elapsed: float = 0.0
+var _progress_arr: Array = []
+var _done: bool = false
+
+
+func _ready() -> void:
+	_target_path = GameConfig.next_scene_path
+	if _target_path.is_empty():
+		_target_path = "res://scenes/world/m0_coastal_slice.tscn"
+
+	var use_crimson: bool = TimeManager.is_crimson_tide_day() or TimeManager.crimson_tide_active
+	backdrop.texture = load(TEX_CRIMSON if use_crimson else TEX_DAWN) as Texture2D
+
+	if use_crimson:
+		title_label.text = "Crimson Tide Approaches..."
+		TidewoodUITheme.style_label(title_label, 11, Color("#FFB3A6"), 2)
+	else:
+		title_label.text = "Sailing to Tidewood..."
+		TidewoodUITheme.style_label(title_label, 11, TidewoodUITheme.COL_CREAM, 2)
+	TidewoodUITheme.style_label(status_label, 7, TidewoodUITheme.COL_SURF, 2)
+
+	wave_bar.value = 0.0
+	var err: Error = ResourceLoader.load_threaded_request(_target_path)
+	if err != OK:
+		status_label.text = "Fallback loading..."
+		_done = true
+		call_deferred("_finish_immediate")
+
+
+func _process(delta: float) -> void:
+	if _done:
+		return
+	_elapsed += delta
+	var load_status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_target_path, _progress_arr)
+	var pct: float = 0.0
+	if _progress_arr.size() > 0:
+		pct = float(_progress_arr[0]) * 100.0
+	var smooth_pct: float = minf(pct, (_elapsed / MIN_DISPLAY_SECONDS) * 100.0) if load_status == ResourceLoader.THREAD_LOAD_LOADED else pct
+	wave_bar.value = lerpf(wave_bar.value, smooth_pct, minf(1.0, delta * 8.0))
+	status_label.text = "Preparing coastal camp... %d%%" % int(round(wave_bar.value))
+
+	match load_status:
+		ResourceLoader.THREAD_LOAD_LOADED:
+			if _elapsed >= MIN_DISPLAY_SECONDS:
+				wave_bar.value = 100.0
+				_done = true
+				var packed: PackedScene = ResourceLoader.load_threaded_get(_target_path) as PackedScene
+				if packed != null:
+					get_tree().change_scene_to_packed(packed)
+				else:
+					status_label.text = "Failed to unpack scene."
+		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_done = true
+			status_label.text = "Could not load scene: %s" % _target_path
+
+
+func _finish_immediate() -> void:
+	get_tree().change_scene_to_file(_target_path)

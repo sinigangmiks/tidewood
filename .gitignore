@@ -1,0 +1,22 @@
+# Godot 4+ caches & imports
+.godot/
+*.translation
+*.ctex
+*.md5
+*.uid
+
+# Android builds & local signing credentials
+*.apk
+*.aab
+*.keystore
+*.jks
+export_credentials.cfg
+android/
+
+# OS / Python / Temp
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

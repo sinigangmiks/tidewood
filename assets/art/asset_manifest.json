@@ -1,0 +1,936 @@
+{
+  "project": "Tidewood",
+  "version": "2.0-complete-audit-verified",
+  "engine": "Godot 4.8",
+  "renderer_mobile": "gl_compatibility",
+  "viewport_px": [
+    480,
+    270
+  ],
+  "base_tile_px": 16,
+  "grid": "square_top_down_3_4_oblique",
+  "total_assets": 51,
+  "assets": [
+    {
+      "id": "M0-00",
+      "milestone": "M0",
+      "category": "reference",
+      "slice_mode": "raw",
+      "notes": "Master coastal Pacific Northwest style anchor, color palette, and lighting reference.",
+      "path": "assets/art/reference/m0_00_coastal_style_anchor.jpg",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-01",
+      "milestone": "M0",
+      "category": "terrain",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        3
+      ],
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "notes": "3x3 animated water tiles: deep sapphire ocean, turquoise shallows, and horizontal surf foam.",
+      "path": "assets/art/terrain/m0_01_ocean_tide_water_3x3.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M0-02",
+      "milestone": "M0",
+      "category": "terrain",
+      "slice_mode": "raw",
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "notes": "Square orthogonal beach sand, meadow grass, dirt paths, slate cliffs, and stone stairs.",
+      "path": "assets/art/terrain/m0_02_beach_meadow_cliff_tileset.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "ADD-06A",
+      "milestone": "M1",
+      "category": "terrain",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "notes": "4x4 procedural coastline auto-tiles: W/E/N/S surf edges, 4 surf corners, 4 cliff edges, 4 cliff corners.",
+      "path": "assets/art/terrain/m1_03_coastline_cliff_autotiles_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "ADD-06B",
+      "milestone": "M1",
+      "category": "terrain",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "notes": "3x4 complementary surf edges, 4 meadow grass-to-sand corner transitions, and directional slate cliff walls.",
+      "path": "assets/art/terrain/m1_04_beach_grass_corners_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-03",
+      "milestone": "M0",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "3x3 shells, driftwood, pebbles, grass tufts, wildflowers, seaweed, mossy stone, pine litter.",
+      "path": "assets/art/props/m0_03_coastal_clutter_3x3.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M0-04",
+      "milestone": "M0",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 1,
+      "target_cell_px": [
+        48,
+        80
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "Two full towering coastal redwoods. Trunk base locked to bottom-center for Y-sorting.",
+      "path": "assets/art/props/m0_04_coastal_redwoods_1x2.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-05",
+      "milestone": "M0",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 2,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Mossy boulder, sword fern, coastal berry shrub, and fallen redwood log.",
+      "path": "assets/art/props/m0_05_rocks_ferns_shrubs_2x2.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M1-01",
+      "milestone": "M1",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Sapling, young pine, stump, hollow log, fern, berry bush, driftwood, kelp, tide pool, iron/copper/coal ore, salvage pile, boulder. Skip row 0 col 2 clipped trunk and use M0-04 for full redwoods.",
+      "path": "assets/art/props/m1_01_resource_nodes_flora_ore_3x5.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M1-02",
+      "milestone": "M1",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Log raft, sail raft, rowboat, crane barge, bell buoy, anchor, bollards, crab pot, water wakes, splash, oars and rope.",
+      "path": "assets/art/props/m1_02_watercraft_maritime_wakes_3x4.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "ADD-04",
+      "milestone": "M1",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 2,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "Low Tide discoveries: Row 1 intact (sunken crate, closed giant clam, anchor lockbox, glowing tide-ore), Row 2 opened/mined states.",
+      "path": "assets/art/props/m1_05_low_tide_beach_loot_2x4.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M5-01",
+      "milestone": "M5",
+      "category": "landmarks",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 1,
+      "target_cell_px": [
+        96,
+        96
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "Rare world landmarks: weathered shipwreck hull, ancient mossy stone shrine, ruined redwood watchtower.",
+      "path": "assets/art/landmarks/m5_01_coastal_landmarks_1x3.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-06",
+      "milestone": "M0",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "Hooded survivor 4-frame walks (Row 0 down, Row 1 up, Row 2 right; flip H for left). Use shaders/survivor_palette_swap.gdshader.",
+      "path": "assets/art/characters/m0_06_survivor_walk_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-13",
+      "milestone": "M0",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "Row 0 sword combo, Row 1 pickaxe/hammer, Row 2 dodge roll/hurt, Row 3 tonic/eat/sleep/victory. Shared scale prevents sleeping frame zoom.",
+      "path": "assets/art/characters/m0_13_survivor_combat_gather_4x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-01",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "raw",
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "has_emissive_masks": true,
+      "notes": "Coastal forest wisp companion, carved Waystone, signal lantern, and matching unshaded glow masks.",
+      "path": "assets/art/characters/m4_01_wisp_waystones_lanterns.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-02",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 5,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Adult white pets (10, 10, 10, 7, 6 frames): Row 0 Ollie (sleek white cat, blue eyes, black collar), Row 1 Fenn (fluffy white cat, yellow L / blue R eye), Row 2 Chubby (fluffy white dog), Row 3 Ollie vs Fenn play-fighting, Row 4 Chubby vs cats play-fighting & cuddle nap.",
+      "path": "assets/art/characters/m4_02_companions_ollie_fenn_chubby_adult_5rows.png",
+      "raw_resolution": [
+        1344,
+        756
+      ],
+      "merge_gap": 2
+    },
+    {
+      "id": "ADD-05",
+      "milestone": "M4",
+      "category": "ui",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 2,
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "scale_mode": "shared_row",
+      "notes": "Row 0 HUD portraits (Ollie, Fenn, Chubby, Wisp). Row 1 overhead emote bubbles (heart, alert !, Zzz, playful crossed paws).",
+      "path": "assets/art/ui/m4_03_companion_portraits_emotes_2x4.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-07",
+      "milestone": "M0",
+      "category": "vfx",
+      "slice_mode": "raw",
+      "notes": "Three oval ground contact shadows (left) and two angled golden forest sunbeam cards (right).",
+      "path": "assets/art/vfx/m0_07_shadows_and_sunbeams.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-08",
+      "milestone": "M0",
+      "category": "lighting",
+      "slice_mode": "grid",
+      "grid": [
+        2,
+        4
+      ],
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "has_emissive_masks": true,
+      "notes": "Row 0: 4-frame crackling stone campfire hearth. Row 1: 4 matching unshaded flame emission glow masks.",
+      "path": "assets/art/lighting/m0_08_campfire_hearth_2x4.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-09",
+      "milestone": "M0",
+      "category": "lighting",
+      "slice_mode": "grid",
+      "grid": [
+        1,
+        3
+      ],
+      "target_cell_px": [
+        24,
+        36
+      ],
+      "pivot": "bottom_center",
+      "has_emissive_masks": true,
+      "notes": "Unlit timber lantern post, lit warm state, and isolated unshaded flame emission mask.",
+      "path": "assets/art/lighting/m0_09_lantern_post_1x3.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "ADD-01",
+      "milestone": "M1",
+      "category": "vfx",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "scale_mode": "per_sprite",
+      "notes": "CPUParticles2D sprites: rain streaks, water splash/ripple rings, coastal mist/fog cards, falling pine needles/leaf, fireflies, campfire & Crimson Tide embers.",
+      "path": "assets/art/vfx/m1_06_weather_atmosphere_particles_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M3-06",
+      "milestone": "M3",
+      "category": "vfx",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Animated spinning saw, tide-mist totem, lightning totem, rune post pulse, ember brazier flare, and 4 combat impact VFX.",
+      "path": "assets/art/vfx/m3_06_traps_animated_and_vfx_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-10",
+      "milestone": "M3",
+      "category": "vfx",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        24,
+        24
+      ],
+      "pivot": "center",
+      "scale_mode": "per_sprite",
+      "notes": "Row 0 siege shots, Row 1 elemental turret shots, Row 2 enemy/boss shots, Row 3 impact bursts.",
+      "path": "assets/art/vfx/m3_10_projectiles_and_impacts_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-11",
+      "milestone": "M3",
+      "category": "vfx",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Row 0 spinning orbiting charms & loot orb, Row 1 opening chest & splashing fish trap, Row 2 redwood chop & ore mining sparks.",
+      "path": "assets/art/vfx/m3_11_relics_interactives_harvest_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M2-01",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        5
+      ],
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "REDONE v2: All 4 tiers (Driftwood, Redwood, Stone, Rune-Stone) x 5 clean pieces (H wall, V wall, corner, CLOSED gate, OPEN gate).",
+      "path": "assets/art/base/m2_01_walls_and_smart_gates_4x5.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M2-02",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Workbench, chest, shelter canopy, sprouting/mature berry gardens, dock planks. Use M2-02B for straight-aligned bed and fish traps.",
+      "path": "assets/art/base/m2_02_base_interior_gardens_dock_3x3.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M2-02B",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 1,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "REDONE straight orthogonal redwood bed, empty woven fish trap box, and full glistening fish trap box.",
+      "path": "assets/art/base/m2_02b_straight_bed_and_fish_traps_1x3.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "ADD-02",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "notes": "Row 0 interior floors (redwood, driftwood, cobblestone, reed mat), Row 1 wall damage crack decals, Row 2 green/red/gold build placement ghosts.",
+      "path": "assets/art/base/m2_06_floors_cracks_build_ghosts_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "ADD-03",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Straight-aligned woven rug, candle table, chairs, potion shelf, antler trophy, indoor hearth, plus dedicated pet beds and bowls for Ollie, Fenn, and Chubby.",
+      "path": "assets/art/base/m2_07_comfort_decor_pet_furniture_3x3.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M2-03",
+      "milestone": "M2",
+      "category": "items",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "scale_mode": "per_sprite",
+      "notes": "16 raw drops: driftwood, redwood log, stone, iron ore, shell, brass gear, sea crystal, reeds, carapace, fang, antler, crimson coral, berries, herbs, resin, blueprint.",
+      "path": "assets/art/items/m2_03_crafting_materials_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M2-04",
+      "milestone": "M2",
+      "category": "items",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "scale_mode": "per_sprite",
+      "notes": "16 crafted items: hatchet, pickaxe, iron sword, mallet, lantern, boots, pack, compass, raw/grilled fish, berry stew, hearth roast, tonics, iron ingot, rune core.",
+      "path": "assets/art/items/m2_04_crafted_tools_gear_food_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M2-05",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Animated smelting furnace, tripod coastal cooking pot, herbalist alchemy table, and glowing rune anvil.",
+      "path": "assets/art/base/m2_05_crafting_stations_animated_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M3-03",
+      "milestone": "M3",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        24,
+        24
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Rune post, ember brazier, spike barrier, spinning saw, tide-mist totem, storm lightning totem, and 3 orbiting charms.",
+      "path": "assets/art/base/m3_03_passive_traps_totems_relics_3x3.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-07",
+      "milestone": "M3",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Ballista, harpoon turret, watchtower, catapult, portcullis, signal brazier, spike barricade, barrels, rolling spikes, bolt, fire pot, swinging log.",
+      "path": "assets/art/base/m3_07_heavy_siege_defenses_3x4.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M3-08",
+      "milestone": "M3",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4-frame firing and reload sequences for Heavy Ballista, Harpoon Turret, and Timber Catapult.",
+      "path": "assets/art/base/m3_08_siege_turrets_firing_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M3-09",
+      "milestone": "M3",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        40,
+        40
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Row 0 swinging spiked log, Row 2 lifting iron portcullis, Row 3 exploding powder barrels. Use M3-09B instead of Row 1 for locked-angle spike drum.",
+      "path": "assets/art/base/m3_09_traps_portcullis_barrels_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-09B",
+      "milestone": "M3",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 1,
+      "target_cell_px": [
+        40,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "REDONE locked-angle 4-frame Rolling Iron Spike Drum animation with zero perspective pop.",
+      "path": "assets/art/base/m3_09b_rolling_spike_drum_1x4.png",
+      "raw_resolution": [
+        2048,
+        512
+      ]
+    },
+    {
+      "id": "M3-00",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Locomotion frames for Shore Stalker, Shadow-Wolf, Horned Brute, plus Row 3 survivor axe chop.",
+      "path": "assets/art/enemies/m3_00_hero_and_beasts_walk_axe_4x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M3-01",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 1,
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "Base idle silhouettes for Shore Stalker crab, Shadow-Wolf, and Horned Woodland Brute.",
+      "path": "assets/art/enemies/m3_01_nocturnal_beasts_1x3.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M3-02",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "raw",
+      "target_cell_px": [
+        64,
+        64
+      ],
+      "has_emissive_masks": true,
+      "notes": "Crimson Tide Reef Leviathan apex boss base sprite + 4 unshaded eye/rune glow emission masks.",
+      "path": "assets/art/enemies/m3_02_crimson_boss_and_glow_masks.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M3-04",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        64,
+        64
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "Crimson Tide Apex Boss: Row 0 stomping walk, Row 1 double-claw ground slam, Row 2 roar pulse, slash, stagger, defeat.",
+      "path": "assets/art/enemies/m3_04_crimson_boss_combat_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M3-05",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Shore Stalker, Shadow-Wolf, and Horned Brute attack, windup, slam, and defeat frames.",
+      "path": "assets/art/enemies/m3_05_beasts_combat_defeat_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-10",
+      "milestone": "M0",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "Carved wood and brass 24h day-night clock dial, 5-pip Crimson Tide bar, 4 tide icons, 4 weather icons.",
+      "path": "assets/art/ui/m0_10_hud_clock_tide_weather.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-11",
+      "milestone": "M0",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "VirtualJoystick ring and thumb knob, Fight/Work/Home autopilot toggles, 4 starter charms, 4 customization swatch boxes.",
+      "path": "assets/art/ui/m0_11_mobile_controls_charms_swatches.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "UI-00",
+      "milestone": "M2",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "4x4 inventory + equipment panel, crafting menu panel, dialogue banner, parchment map frame, boss bar, day/comfort banner.",
+      "path": "assets/art/ui/ui_00_panels_inventory_crafting_map.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "UI-01",
+      "milestone": "M0",
+      "category": "loading",
+      "slice_mode": "scale_full",
+      "target_cell_px": [
+        480,
+        270
+      ],
+      "notes": "Main menu twilight coastal key art with walled camp, survivor, Ollie, Fenn, Chubby, and open sunset sky for logo.",
+      "path": "assets/art/loading/ui_01_title_screen_key_art.jpg",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "UI-02",
+      "milestone": "M0",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "TIDEWOOD carved title emblem, 3 wide blank menu button states (normal/hover/disabled), and 6 square icon buttons.",
+      "path": "assets/art/ui/ui_02_title_logo_and_menu_buttons.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "UI-03",
+      "milestone": "M0",
+      "category": "loading",
+      "slice_mode": "scale_full",
+      "target_cell_px": [
+        480,
+        270
+      ],
+      "notes": "Calm misty golden dawn loading screen backdrop.",
+      "path": "assets/art/loading/ui_03_loading_dawn_coast.jpg",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "UI-04",
+      "milestone": "M3",
+      "category": "loading",
+      "slice_mode": "scale_full",
+      "target_cell_px": [
+        480,
+        270
+      ],
+      "notes": "Crimson Tide storm night loading screen featuring Reef Leviathan boss and cliff camp.",
+      "path": "assets/art/loading/ui_04_loading_crimson_tide_storm.jpg",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "UI-05",
+      "milestone": "M0",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "HP/Stamina/Comfort bars, top compass strip, 5 waypoint pins, 6 circular touch action buttons, loading bar frame + turquoise wave fill.",
+      "path": "assets/art/ui/ui_05_hud_bars_compass_actions_loader.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "UI-06",
+      "milestone": "M0",
+      "category": "ui",
+      "slice_mode": "scale_full",
+      "target_cell_px": [
+        512,
+        512
+      ],
+      "notes": "REDONE full-bleed square Android Adaptive App Icon (zero white corners).",
+      "path": "assets/art/ui/ui_06_android_app_icon_adaptive.jpg",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    }
+  ]
+}

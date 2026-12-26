@@ -1,0 +1,209 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/loading/ui_01/ui_01.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/logo_tidewood.png" id="3_logo"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/btn_normal.png" id="4_btn_n"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/btn_hover.png" id="5_btn_h"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/btn_disabled.png" id="6_btn_d"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/icon_sound_on.png" id="7_snd"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/vfx/add_01/r2_c2.png" id="8_ember"]
+[ext_resource type="PackedScene" path="res://scenes/ui/character_creator.tscn" id="9_cc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_modal.tscn" id="10_settings"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ember"]
+blend_mode = 1
+light_mode = 1
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="KeyArt" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="CampfireEmbers" type="CPUParticles2D" parent="."]
+material = SubResource("CanvasItemMaterial_ember")
+position = Vector2(146, 198)
+amount = 18
+texture = ExtResource("8_ember")
+lifetime = 2.6
+randomness = 0.4
+emission_shape = 3
+emission_rect_extents = Vector2(14, 4)
+direction = Vector2(0.08, -1)
+spread = 24.0
+gravity = Vector2(0, -14)
+initial_velocity_min = 12.0
+initial_velocity_max = 28.0
+scale_amount_min = 0.16
+scale_amount_max = 0.34
+color = Color(1, 0.8, 0.45, 0.9)
+
+[node name="MenuLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LogoAnchor" type="Control" parent="MenuLayer"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100.0
+offset_top = 8.0
+offset_right = 100.0
+offset_bottom = 90.0
+grow_horizontal = 2
+
+[node name="Logo" type="TextureRect" parent="MenuLayer/LogoAnchor"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("3_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ButtonsVBox" type="VBoxContainer" parent="MenuLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -4.0
+offset_top = -12.0
+offset_right = 102.0
+offset_bottom = 114.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 4
+
+[node name="NewGameButton" type="TextureButton" parent="MenuLayer/ButtonsVBox"]
+custom_minimum_size = Vector2(106, 38)
+layout_mode = 2
+texture_normal = ExtResource("4_btn_n")
+texture_pressed = ExtResource("5_btn_h")
+texture_hover = ExtResource("5_btn_h")
+texture_disabled = ExtResource("6_btn_d")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BtnLabel" type="Label" parent="MenuLayer/ButtonsVBox/NewGameButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "NEW GAME"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ContinueButton" type="TextureButton" parent="MenuLayer/ButtonsVBox"]
+custom_minimum_size = Vector2(106, 38)
+layout_mode = 2
+disabled = true
+texture_normal = ExtResource("4_btn_n")
+texture_pressed = ExtResource("5_btn_h")
+texture_hover = ExtResource("5_btn_h")
+texture_disabled = ExtResource("6_btn_d")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BtnLabel" type="Label" parent="MenuLayer/ButtonsVBox/ContinueButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "CONTINUE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SettingsButton" type="TextureButton" parent="MenuLayer/ButtonsVBox"]
+custom_minimum_size = Vector2(106, 38)
+layout_mode = 2
+texture_normal = ExtResource("4_btn_n")
+texture_pressed = ExtResource("5_btn_h")
+texture_hover = ExtResource("5_btn_h")
+texture_disabled = ExtResource("6_btn_d")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BtnLabel" type="Label" parent="MenuLayer/ButtonsVBox/SettingsButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "SETTINGS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TopRightBar" type="HBoxContainer" parent="MenuLayer"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -132.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 32.0
+grow_horizontal = 0
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="UpdateBadge" type="Button" parent="MenuLayer/TopRightBar"]
+visible = false
+custom_minimum_size = Vector2(72, 22)
+layout_mode = 2
+text = "Update Available"
+
+[node name="SoundButton" type="TextureButton" parent="MenuLayer/TopRightBar"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+texture_normal = ExtResource("7_snd")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="VersionLabel" type="Label" parent="MenuLayer"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -18.0
+offset_right = 88.0
+offset_bottom = -4.0
+grow_vertical = 0
+text = "v0.1.0"
+
+[node name="CharacterCreatorModal" parent="." instance=ExtResource("9_cc")]
+visible = false
+layout_mode = 1
+
+[node name="SettingsModal" parent="." instance=ExtResource("10_settings")]
+visible = false
+layout_mode = 1
