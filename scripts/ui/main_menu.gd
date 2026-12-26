@@ -23,6 +23,12 @@ var _logo_base_y: float = 0.0
 
 func _ready() -> void:
 	_logo_base_y = logo.position.y
+	# Apply notch/punch-hole safe margins on ultra-wide phones.
+	var menu_layer: Control = $MenuLayer
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.size_changed.connect(_apply_safe_margins)
+		_apply_safe_margins()
 	version_label.text = "v%s" % GameConfig.APP_VERSION
 	TidewoodUITheme.style_label(version_label, 7, Color("#E1F0EA"), 2)
 	TidewoodUITheme.style_small_button(update_badge, TidewoodUITheme.COL_GOLD, true)
@@ -49,8 +55,26 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.size_changed.is_connected(_apply_safe_margins):
+		vp.size_changed.disconnect(_apply_safe_margins)
 	if UpdateManager.status_changed.is_connected(_on_update_status_changed):
 		UpdateManager.status_changed.disconnect(_on_update_status_changed)
+
+
+func _apply_safe_margins() -> void:
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var insets: Dictionary = SafeAreaContainer.compute_insets(
+		vp_size,
+		Vector2(DisplayServer.window_get_size()),
+		DisplayServer.get_display_safe_area(),
+		8.0, 4.0, 8.0, 4.0
+	)
+	var menu_layer: Control = $MenuLayer
+	menu_layer.offset_left = float(insets["left"]) - 8.0
+	menu_layer.offset_top = float(insets["top"]) - 4.0
+	menu_layer.offset_right = -(float(insets["right"]) - 8.0)
+	menu_layer.offset_bottom = -(float(insets["bottom"]) - 4.0)
 
 
 func _process(delta: float) -> void:

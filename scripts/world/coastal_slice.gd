@@ -1,71 +1,357 @@
 extends Node2D
 
-## Milestone 0 Playable Coastal Vertical Slice.
-## Builds stacked 16x16 TileMapLayer bands, Y-sorted redwoods/boulders/ferns/hearth/lanterns,
-## canopy sunbeams, night fireflies, Crimson Tide storm particles, and single CanvasModulate.
+## Tidewood v0.2.0 — Milestone 1 Living Coastal World.
+## Integrates deterministic endless 16x16 chunk streaming (ChunkManager),
+## dynamic tides exposing ADD-04 Low-Tide loot, ADD-01 coastal weather particles,
+## M1-07 wildlife, M1-09 swaying nature loops, M1-01 harvestable resources,
+## filmic 24h CanvasModulate grading, and non-blocking VignetteLayer.
 
-const MAP_W: int = 40
 const MAP_H: int = 24
 const TILE_PX: int = 16
-
 const ATLAS_WATER_PATH: String = "res://assets/art_sliced/terrain/m0_01_tiles/m0_01_seamless_atlas.png"
 const ATLAS_GROUND_PATH: String = "res://assets/art_sliced/terrain/m0_02_atlas.png"
-
 const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
 
 @onready var water_layer: TileMapLayer = $WaterLayer
 @onready var ground_layer: TileMapLayer = $GroundLayer
 @onready var cliff_layer: TileMapLayer = $CliffLayer
 @onready var clutter_layer: TileMapLayer = $ClutterLayer
+@onready var chunk_nodes_root: Node2D = $ChunkNodes
 @onready var entities: Node2D = $Entities
 @onready var survivor: CharacterBody2D = $Entities/Survivor
 @onready var hearth: StaticBody2D = $Entities/CampfireHearth
 @onready var sunbeams_group: Node2D = $Sunbeams
+@onready var atmosphere: Node2D = $Atmosphere
 @onready var fireflies: CPUParticles2D = $Atmosphere/Fireflies
 @onready var storm_rain: CPUParticles2D = $Atmosphere/StormRain
 @onready var storm_embers: CPUParticles2D = $Atmosphere/StormEmbers
+@onready var coastal_mist: CPUParticles2D = $Atmosphere/CoastalMist
+@onready var pine_needles: CPUParticles2D = $Atmosphere/PineNeedles
 @onready var world_modulate: CanvasModulate = $WorldModulate
+@onready var vignette_rect: TextureRect = $VignetteLayer/Vignette
 @onready var camera: Camera2D = $Entities/Survivor/Camera2D
 @onready var hud: CanvasLayer = $CoastalHUD
+
+var _chunk_manager: ChunkManager = ChunkManager.new()
+var _loaded_chunk_containers: Dictionary = {}  # cx -> Array[Node] (direct children of Entities for true Y-sorting!)
+var _chunk_water_cells: Dictionary = {}        # cx -> { deep, shallow, surf }
+var _harvest_nodes: Array[HarvestNode] = []
+var _last_center_cx: int = 999999
+var _last_tide: int = -1
 
 var _water_anim_timer: float = 0.0
 var _water_frame_idx: int = 0
 const WATER_SEQ: Array[int] = [0, 1, 2, 1]
-var _surf_cells: Array[Vector2i] = []
-var _shallow_cells: Array[Vector2i] = []
-var _deep_cells: Array[Vector2i] = []
 var _sunbeam_base_xs: Array[float] = []
 var _sunbeam_time: float = 0.0
+var _south_wall_shape: CollisionShape2D = null
 
 
 func _ready() -> void:
 	_setup_tilesets()
-	_populate_map()
-	_populate_props()
+	_populate_camp_props()
 	_setup_bounds()
 	_setup_sunbeams()
 
-	camera.limit_left = 0
+	camera.limit_left = -1000000
 	camera.limit_top = 0
-	camera.limit_right = MAP_W * TILE_PX
+	camera.limit_right = 1000000
 	camera.limit_bottom = MAP_H * TILE_PX
 
-	survivor.global_position = Vector2(320.0, 188.0)
+	survivor.global_position = Vector2(320.0, 184.0)
 	hearth.global_position = HEARTH_POS
 	survivor.action_triggered.connect(_on_survivor_action)
+	TimeManager.tide_changed.connect(_on_tide_changed)
 
 	hud.call("bind_world", survivor, hearth)
+	_update_streamed_chunks(true)
 	_apply_lighting()
+
+
+func _exit_tree() -> void:
+	if TimeManager.tide_changed.is_connected(_on_tide_changed):
+		TimeManager.tide_changed.disconnect(_on_tide_changed)
+	if is_instance_valid(_chunk_manager):
+		_chunk_manager.free()
 
 
 func _process(delta: float) -> void:
+	_update_streamed_chunks(false)
 	_apply_lighting()
 	_animate_water(delta)
 	_animate_sunbeams(delta)
+	atmosphere.position.x = survivor.global_position.x - 320.0
+
+
+func _on_tide_changed(_new_tide: int) -> void:
+	_refresh_all_chunk_tides()
+
+
+func _update_streamed_chunks(force: bool) -> void:
+	var center_cx: int = ChunkManager.world_to_chunk_x(survivor.global_position)
+	if not force and center_cx == _last_center_cx and _last_tide == TimeManager.current_tide:
+		return
+	_last_center_cx = center_cx
+	_last_tide = TimeManager.current_tide
+
+	var wanted: Array[int] = _chunk_manager.get_active_chunk_coords(survivor.global_position)
+	var existing: Array = _loaded_chunk_containers.keys()
+	for cx_var in existing:
+		var cx: int = int(cx_var)
+		if not wanted.has(cx):
+			_unload_chunk(cx)
+	for cx in wanted:
+		if not _loaded_chunk_containers.has(cx):
+			_load_chunk(cx)
+
+
+func _load_chunk(cx: int) -> void:
+	var data: Dictionary = ChunkManager.generate_chunk_data(SaveManager.world_seed, cx)
+	var c_key: String = str(data["key"])
+	var start_x: int = int(data["tile_start_x"])
+	var surf_y: int = ChunkManager.get_shoreline_row(TimeManager.current_tide)
+
+	var spawned: Array[Node] = []
+	_loaded_chunk_containers[cx] = spawned
+
+	_paint_chunk_terrain(cx, start_x, surf_y)
+
+	var loot_exposed: bool = ChunkManager.is_low_tide_loot_exposed(TimeManager.current_tide)
+
+	# 1. Harvestable M1-01 resource nodes (added directly to Entities for crisp Y-sorting with Survivor!)
+	for res_entry in (data["resources"] as Array):
+		var rd: Dictionary = res_entry as Dictionary
+		var r_id: String = str(rd["id"])
+		if SaveManager.is_node_removed(c_key, r_id):
+			continue
+		var rtype: String = str(rd["type"])
+		var def: Dictionary = ChunkManager.RESOURCE_DEFS[rtype] as Dictionary
+		var tile: Vector2i = rd["tile"] as Vector2i
+		var node := HarvestNode.new()
+		node.setup_resource(c_key, r_id, rtype, def)
+		node.position = Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 12))
+		node.harvested.connect(_on_node_harvested)
+		entities.add_child(node)
+		spawned.append(node)
+		_harvest_nodes.append(node)
+
+	# 2. ADD-04 Low-Tide Beach Loot
+	for loot_entry in (data["loot"] as Array):
+		var ld: Dictionary = loot_entry as Dictionary
+		var l_id: String = str(ld["id"])
+		var ltype: String = str(ld["type"])
+		var def: Dictionary = ChunkManager.LOW_TIDE_LOOT_DEFS[ltype] as Dictionary
+		var tile: Vector2i = ld["tile"] as Vector2i
+		var opened: bool = SaveManager.is_loot_harvested(c_key, l_id)
+		var node := HarvestNode.new()
+		node.setup_low_tide_loot(c_key, l_id, def, opened)
+		node.position = Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 12))
+		node.set_tide_exposed(loot_exposed)
+		node.harvested.connect(_on_node_harvested)
+		entities.add_child(node)
+		spawned.append(node)
+		_harvest_nodes.append(node)
+
+	# 3. M1-07 Ambient Coastal Wildlife
+	for w_idx in range((data["wildlife"] as Array).size()):
+		var wd: Dictionary = (data["wildlife"] as Array)[w_idx] as Dictionary
+		var tile: Vector2i = wd["tile"] as Vector2i
+		var critter := WildlifeAgent.new()
+		critter.setup(str(wd["type"]), Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 8)), float(cx * 3 + w_idx))
+		entities.add_child(critter)
+		spawned.append(critter)
+
+	# 4. M1-09 Swaying Nature Loops
+	for nl_entry in (data["nature_loops"] as Array):
+		var nd: Dictionary = nl_entry as Dictionary
+		var tile: Vector2i = nd["tile"] as Vector2i
+		var loop_sprite: AnimatedSprite2D = _make_nature_loop(str(nd["type"]))
+		loop_sprite.position = Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 10))
+		entities.add_child(loop_sprite)
+		spawned.append(loop_sprite)
+
+
+func _unload_chunk(cx: int) -> void:
+	if _loaded_chunk_containers.has(cx):
+		var nodes: Array = _loaded_chunk_containers[cx] as Array
+		for n_var in nodes:
+			var n: Node = n_var as Node
+			if is_instance_valid(n):
+				if n is HarvestNode:
+					_harvest_nodes.erase(n as HarvestNode)
+				n.queue_free()
+		_loaded_chunk_containers.erase(cx)
+
+	var start_x: int = cx * ChunkManager.CHUNK_TILES
+	for x in range(start_x, start_x + ChunkManager.CHUNK_TILES):
+		for y in range(MAP_H):
+			var cell := Vector2i(x, y)
+			water_layer.erase_cell(cell)
+			ground_layer.erase_cell(cell)
+			cliff_layer.erase_cell(cell)
+			clutter_layer.erase_cell(cell)
+	_chunk_water_cells.erase(cx)
+
+
+func _refresh_all_chunk_tides() -> void:
+	var surf_y: int = ChunkManager.get_shoreline_row(TimeManager.current_tide)
+	var exposed: bool = ChunkManager.is_low_tide_loot_exposed(TimeManager.current_tide)
+	for cx_var in _loaded_chunk_containers.keys():
+		var cx: int = int(cx_var)
+		_paint_chunk_terrain(cx, cx * ChunkManager.CHUNK_TILES, surf_y)
+	for hn in _harvest_nodes:
+		if is_instance_valid(hn):
+			hn.set_tide_exposed(exposed)
+	if _south_wall_shape != null:
+		_south_wall_shape.position.y = float(surf_y * TILE_PX + 4)
+
+
+func _paint_chunk_terrain(cx: int, start_x: int, surf_y: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ChunkManager.hash_chunk_seed(SaveManager.world_seed, cx)
+	var is_camp_chunk: bool = (cx == 1)
+
+	var deep_cells: Array[Vector2i] = []
+	var shallow_cells: Array[Vector2i] = []
+	var surf_cells: Array[Vector2i] = []
+
+	for y in range(MAP_H):
+		for x in range(start_x, start_x + ChunkManager.CHUNK_TILES):
+			var cell := Vector2i(x, y)
+			water_layer.erase_cell(cell)
+			cliff_layer.erase_cell(cell)
+
+			# Water & surf bands (M0-01 seamless periodic atlas)
+			if y >= surf_y + 3:
+				water_layer.set_cell(cell, 0, Vector2i(0, 0))
+				deep_cells.append(cell)
+			elif y >= surf_y + 1:
+				water_layer.set_cell(cell, 0, Vector2i(0, 1))
+				shallow_cells.append(cell)
+			elif y == surf_y:
+				water_layer.set_cell(cell, 0, Vector2i(0, 2))
+				surf_cells.append(cell)
+
+			# Ground bands (M0-02)
+			if y >= surf_y - 1 and y < surf_y:
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 5)) # wet sand
+			elif y >= 13 and y < surf_y - 1:
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 0)) # dry sand
+			elif y == 12:
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(8, 9), 0)) # grass-sand edge
+			elif y <= 11:
+				var roll: float = rng.randf()
+				if roll < 0.08:
+					ground_layer.set_cell(cell, 0, Vector2i(0, 2))
+				elif roll < 0.14:
+					ground_layer.set_cell(cell, 0, Vector2i(1, 2))
+				elif roll < 0.19:
+					ground_layer.set_cell(cell, 0, Vector2i(2, 2))
+				elif roll < 0.25:
+					ground_layer.set_cell(cell, 0, Vector2i(3, 2))
+				else:
+					ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
+
+			# North slate cliff plateau (with stone stairs on camp chunk x=19,20)
+			if y <= 2:
+				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
+			elif y == 3:
+				if is_camp_chunk and (x == 19 or x == 20):
+					cliff_layer.set_cell(cell, 0, Vector2i(4 + (x - 19), 5))
+				else:
+					cliff_layer.set_cell(cell, 0, Vector2i(4 + (abs(x) % 5), 3))
+			elif y == 4:
+				if is_camp_chunk and (x == 19 or x == 20):
+					cliff_layer.set_cell(cell, 0, Vector2i(6 + (x - 19), 5))
+				else:
+					cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 3))
+			elif y == 5 and not (is_camp_chunk and (x == 19 or x == 20)):
+				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 4))
+
+	if is_camp_chunk:
+		# Winding stone path & organic scalloped grass-to-dirt campfire clearing
+		for py in range(5, 8):
+			ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py % 2 == 0 else Vector2i(5, 2))
+			ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py % 2 == 1 else Vector2i(9, 2))
+		for py in range(11, 13):
+			ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py == 12 else Vector2i(5, 2))
+			ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py == 11 else Vector2i(9, 2))
+
+		ground_layer.set_cell(Vector2i(17, 7), 0, Vector2i(4, 6))
+		for gx in range(18, 23):
+			ground_layer.set_cell(Vector2i(gx, 7), 0, Vector2i(9, 2) if (gx == 19 or gx == 20) else Vector2i(0, 6))
+		ground_layer.set_cell(Vector2i(23, 7), 0, Vector2i(5, 6))
+
+		for gy in range(8, 11):
+			ground_layer.set_cell(Vector2i(17, gy), 0, Vector2i(2, 6))
+			for gx in range(18, 23):
+				ground_layer.set_cell(Vector2i(gx, gy), 0, Vector2i(9, 2))
+			ground_layer.set_cell(Vector2i(23, gy), 0, Vector2i(3, 6))
+
+		ground_layer.set_cell(Vector2i(17, 11), 0, Vector2i(6, 6))
+		for gx in range(18, 23):
+			ground_layer.set_cell(Vector2i(gx, 11), 0, Vector2i(9, 2) if (gx == 19 or gx == 20) else Vector2i(1, 6))
+		ground_layer.set_cell(Vector2i(23, 11), 0, Vector2i(7, 6))
+
+		ground_layer.set_cell(Vector2i(18, 10), 0, Vector2i(0, 3))
+		ground_layer.set_cell(Vector2i(22, 10), 0, Vector2i(1, 3))
+
+	# Coastal clutter (M0-03)
+	for _i in range(6):
+		var sx: int = rng.randi_range(start_x + 1, start_x + ChunkManager.CHUNK_TILES - 2)
+		var sy: int = rng.randi_range(13, maxi(13, surf_y - 2))
+		if is_camp_chunk and sx >= 18 and sx <= 21:
+			continue
+		clutter_layer.set_cell(Vector2i(sx, sy), [0, 1, 2, 6][rng.randi_range(0, 3)], Vector2i.ZERO)
+	for _i in range(8):
+		var mx: int = rng.randi_range(start_x + 1, start_x + ChunkManager.CHUNK_TILES - 2)
+		var my: int = rng.randi_range(6, 11)
+		if is_camp_chunk and mx >= 17 and mx <= 23 and my >= 7 and my <= 11:
+			continue
+		clutter_layer.set_cell(Vector2i(mx, my), [3, 4, 5, 7, 8][rng.randi_range(0, 4)], Vector2i.ZERO)
+
+	_chunk_water_cells[cx] = {"deep": deep_cells, "shallow": shallow_cells, "surf": surf_cells}
+
+
+func _make_nature_loop(loop_type: String) -> AnimatedSprite2D:
+	var spr := AnimatedSprite2D.new()
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"loop")
+	frames.set_animation_loop(&"loop", true)
+	var row: int = 0
+	var fps: float = 3.2
+	match loop_type:
+		"sway_pine":
+			row = 0
+			fps = 2.6
+			spr.offset = Vector2(0, -16)
+		"rustle_bush":
+			row = 1
+			fps = 3.0
+			spr.offset = Vector2(0, -14)
+		"tide_pool":
+			row = 2
+			fps = 2.8
+			spr.offset = Vector2(0, -10)
+			spr.z_index = -1
+		_:
+			row = 3
+			fps = 4.0
+			spr.offset = Vector2(0, -14)
+			spr.z_index = -1
+	frames.set_animation_speed(&"loop", fps)
+	for c in range(4):
+		var tex: Texture2D = load("res://assets/art_sliced/props/m1_09/r%d_c%d.png" % [row, c]) as Texture2D
+		if tex != null:
+			frames.add_frame(&"loop", tex)
+	spr.sprite_frames = frames
+	spr.play(&"loop")
+	return spr
 
 
 func _apply_lighting() -> void:
 	world_modulate.color = TimeManager.get_ambient_color()
+	vignette_rect.modulate.a = TimeManager.get_vignette_alpha()
 
 	var sb_alpha: float = TimeManager.get_sunbeam_alpha()
 	sunbeams_group.visible = sb_alpha > 0.01
@@ -79,9 +365,11 @@ func _apply_lighting() -> void:
 	fireflies.emitting = ff_int > 0.08
 	fireflies.modulate.a = ff_int
 
-	var is_storm: bool = TimeManager.crimson_tide_active or TimeManager.current_weather == TimeManager.WeatherState.STORM
-	storm_rain.emitting = is_storm
+	var is_wet: bool = TimeManager.is_wet_weather()
+	storm_rain.emitting = is_wet
 	storm_embers.emitting = TimeManager.crimson_tide_active
+	coastal_mist.emitting = (TimeManager.current_weather == TimeManager.WeatherState.FOG or TimeManager.current_phase == TimeManager.Phase.DAWN)
+	pine_needles.emitting = (TimeManager.current_phase == TimeManager.Phase.DAY and not is_wet)
 
 
 func _animate_water(delta: float) -> void:
@@ -91,12 +379,14 @@ func _animate_water(delta: float) -> void:
 	_water_anim_timer = 0.0
 	_water_frame_idx = (_water_frame_idx + 1) % WATER_SEQ.size()
 	var col: int = WATER_SEQ[_water_frame_idx]
-	for cell in _deep_cells:
-		water_layer.set_cell(cell, 0, Vector2i(col, 0))
-	for cell in _shallow_cells:
-		water_layer.set_cell(cell, 0, Vector2i(col, 1))
-	for cell in _surf_cells:
-		water_layer.set_cell(cell, 0, Vector2i(col, 2))
+	for data_var in _chunk_water_cells.values():
+		var d: Dictionary = data_var as Dictionary
+		for cell in (d["deep"] as Array):
+			water_layer.set_cell(cell as Vector2i, 0, Vector2i(col, 0))
+		for cell in (d["shallow"] as Array):
+			water_layer.set_cell(cell as Vector2i, 0, Vector2i(col, 1))
+		for cell in (d["surf"] as Array):
+			water_layer.set_cell(cell as Vector2i, 0, Vector2i(col, 2))
 
 
 func _animate_sunbeams(delta: float) -> void:
@@ -134,7 +424,6 @@ func _setup_tilesets() -> void:
 	ground_layer.tile_set = ground_ts
 	cliff_layer.tile_set = ground_ts
 
-	# Clutter layer uses individual M0-03 sliced sprites as separate TileSetAtlasSources
 	var clutter_ts := TileSet.new()
 	clutter_ts.tile_size = Vector2i(TILE_PX, TILE_PX)
 	var src_id: int = 0
@@ -152,121 +441,7 @@ func _setup_tilesets() -> void:
 	clutter_layer.tile_set = clutter_ts
 
 
-func _populate_map() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4082026
-
-	for y in range(MAP_H):
-		for x in range(MAP_W):
-			var cell := Vector2i(x, y)
-			var surf_y: int = 16
-			var cliff_bot_y: int = 4
-
-			# Animated ocean & surf bands (M0-01) — seamless horizontal Pacific shoreline
-			if y >= surf_y + 3:
-				water_layer.set_cell(cell, 0, Vector2i(0, 0))
-				_deep_cells.append(cell)
-			elif y >= surf_y + 1:
-				water_layer.set_cell(cell, 0, Vector2i(0, 1))
-				_shallow_cells.append(cell)
-			elif y == surf_y:
-				water_layer.set_cell(cell, 0, Vector2i(0, 2))
-				_surf_cells.append(cell)
-
-			# Ground bands (M0-02)
-			if y == surf_y - 1:
-				# Wet beach sand strip cleanly meeting surf foam
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 5))
-			elif y >= 13 and y < surf_y - 1:
-				# Cohesive wavy dry beach sand (no checkerboard!)
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 0))
-			elif y == 12:
-				# Organic meadow-to-sand transition
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(8, 9), 0))
-			elif y <= 11:
-				# Lush meadow grass with wildflower accents
-				var roll: float = rng.randf()
-				if roll < 0.08:
-					ground_layer.set_cell(cell, 0, Vector2i(0, 2)) # white daisies
-				elif roll < 0.14:
-					ground_layer.set_cell(cell, 0, Vector2i(1, 2)) # yellow flowers
-				elif roll < 0.19:
-					ground_layer.set_cell(cell, 0, Vector2i(2, 2)) # purple lupines
-				elif roll < 0.25:
-					ground_layer.set_cell(cell, 0, Vector2i(3, 2)) # leafy patch
-				else:
-					ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
-
-			# Slate cliff plateau along North edge with stone stairs at center (cols 19-20)
-			if y <= 2:
-				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
-			elif y == 3:
-				if x == 19 or x == 20:
-					cliff_layer.set_cell(cell, 0, Vector2i(4 + (x - 19), 5)) # upper stairs
-				else:
-					cliff_layer.set_cell(cell, 0, Vector2i(4 + (x % 5), 3)) # grass cliff top edge
-			elif y == cliff_bot_y:
-				if x == 19 or x == 20:
-					cliff_layer.set_cell(cell, 0, Vector2i(6 + (x - 19), 5)) # lower stairs
-				else:
-					cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 3)) # slate cliff mid-wall
-			elif y == 5 and (x < 19 or x > 20):
-				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 4)) # lower rock wall accent
-
-	# Winding dirt path & stepping stones from beach -> campfire -> stone stairs
-	for py in range(5, 8):
-		ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py % 2 == 0 else Vector2i(5, 2))
-		ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py % 2 == 1 else Vector2i(9, 2))
-	for py in range(11, 13):
-		ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py == 12 else Vector2i(5, 2))
-		ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py == 11 else Vector2i(9, 2))
-
-	# Organic grass-to-dirt rounded clearing around campfire hearth (cols 17..23, rows 7..11)
-	# Row 6 border atlas coords: 0=N, 1=S, 2=W, 3=E, 4=NW, 5=NE, 6=SW, 7=SE
-	ground_layer.set_cell(Vector2i(17, 7), 0, Vector2i(4, 6))
-	for cx in range(18, 23):
-		if cx == 19 or cx == 20:
-			ground_layer.set_cell(Vector2i(cx, 7), 0, Vector2i(9, 2)) # open north entry to stairs
-		else:
-			ground_layer.set_cell(Vector2i(cx, 7), 0, Vector2i(0, 6))
-	ground_layer.set_cell(Vector2i(23, 7), 0, Vector2i(5, 6))
-
-	for cy in range(8, 11):
-		ground_layer.set_cell(Vector2i(17, cy), 0, Vector2i(2, 6))
-		for cx in range(18, 23):
-			ground_layer.set_cell(Vector2i(cx, cy), 0, Vector2i(9, 2))
-		ground_layer.set_cell(Vector2i(23, cy), 0, Vector2i(3, 6))
-
-	ground_layer.set_cell(Vector2i(17, 11), 0, Vector2i(6, 6))
-	for cx in range(18, 23):
-		if cx == 19 or cx == 20:
-			ground_layer.set_cell(Vector2i(cx, 11), 0, Vector2i(9, 2)) # open south path to beach
-		else:
-			ground_layer.set_cell(Vector2i(cx, 11), 0, Vector2i(1, 6))
-	ground_layer.set_cell(Vector2i(23, 11), 0, Vector2i(7, 6))
-
-	# Subtle stepping stones leading to lanterns
-	ground_layer.set_cell(Vector2i(18, 10), 0, Vector2i(0, 3))
-	ground_layer.set_cell(Vector2i(22, 10), 0, Vector2i(1, 3))
-
-	# Coastal clutter (M0-03: 0=shells, 1=driftwood, 2=pebbles, 3=grass tuft, 4=white flowers, 5=lupines, 6=seaweed, 7=mossy stone, 8=pine litter)
-	for _i in range(24):
-		var sx: int = rng.randi_range(2, MAP_W - 3)
-		var sy: int = rng.randi_range(13, 14)
-		if sx >= 18 and sx <= 21:
-			continue
-		var s_pick: int = [0, 1, 2, 6][rng.randi_range(0, 3)]
-		clutter_layer.set_cell(Vector2i(sx, sy), s_pick, Vector2i.ZERO)
-	for _i in range(32):
-		var mx: int = rng.randi_range(2, MAP_W - 3)
-		var my: int = rng.randi_range(6, 11)
-		if (mx >= 17 and mx <= 23 and my >= 8 and my <= 11):
-			continue
-		var m_pick: int = [3, 4, 5, 7, 8][rng.randi_range(0, 4)]
-		clutter_layer.set_cell(Vector2i(mx, my), m_pick, Vector2i.ZERO)
-
-
-func _populate_props() -> void:
+func _populate_camp_props() -> void:
 	var redwood_0: Texture2D = load("res://assets/art_sliced/props/m0_04/r0_c0.png") as Texture2D
 	var redwood_1: Texture2D = load("res://assets/art_sliced/props/m0_04/r0_c1.png") as Texture2D
 	var shadow_lg: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_lg.png") as Texture2D
@@ -274,24 +449,17 @@ func _populate_props() -> void:
 	var shadow_sm: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
 
 	var tree_spots: Array[Array] = [
-		[Vector2(76, 54), 0, 1.05],
 		[Vector2(142, 48), 1, 1.0],
 		[Vector2(226, 46), 0, 0.96],
 		[Vector2(416, 48), 1, 1.02],
 		[Vector2(488, 52), 0, 1.08],
-		[Vector2(564, 56), 1, 0.98],
-		[Vector2(66, 152), 0, 1.1],
 		[Vector2(128, 134), 1, 0.95],
 		[Vector2(512, 140), 0, 1.06],
-		[Vector2(578, 162), 1, 1.0],
 		[Vector2(194, 118), 1, 0.92],
 		[Vector2(448, 116), 0, 0.95],
 	]
 	for t in tree_spots:
-		var pos: Vector2 = t[0] as Vector2
-		var variant: int = int(t[1])
-		var sc: float = float(t[2])
-		_spawn_prop(redwood_0 if variant == 0 else redwood_1, shadow_lg, pos, Vector2(0, -40), sc, true, 6.0)
+		_spawn_prop(redwood_0 if int(t[1]) == 0 else redwood_1, shadow_lg, t[0] as Vector2, Vector2(0, -40), float(t[2]), true, 6.0)
 
 	var boulder: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c0.png") as Texture2D
 	var fern: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c1.png") as Texture2D
@@ -299,20 +467,14 @@ func _populate_props() -> void:
 	var log_tex: Texture2D = load("res://assets/art_sliced/props/m0_05/r1_c1.png") as Texture2D
 
 	var small_props: Array[Array] = [
-		[boulder, shadow_md, Vector2(106, 194), 1.0, true, 10.0],
-		[boulder, shadow_md, Vector2(534, 196), 0.95, true, 9.0],
 		[boulder, shadow_md, Vector2(252, 112), 0.85, true, 8.0],
 		[boulder, shadow_md, Vector2(404, 118), 0.9, true, 9.0],
-		[log_tex, shadow_md, Vector2(264, 196), 1.0, true, 6.0],
+		[log_tex, shadow_md, Vector2(262, 196), 1.0, true, 6.0],
 		[log_tex, shadow_md, Vector2(394, 190), 0.95, true, 6.0],
 		[shrub, shadow_sm, Vector2(166, 150), 0.95, false, 0.0],
 		[shrub, shadow_sm, Vector2(462, 156), 1.0, false, 0.0],
-		[shrub, shadow_sm, Vector2(92, 172), 0.9, false, 0.0],
-		[fern, shadow_sm, Vector2(148, 174), 0.85, false, 0.0],
 		[fern, shadow_sm, Vector2(226, 162), 0.78, false, 0.0],
 		[fern, shadow_sm, Vector2(414, 152), 0.82, false, 0.0],
-		[fern, shadow_sm, Vector2(492, 176), 0.86, false, 0.0],
-		[fern, shadow_sm, Vector2(560, 186), 0.8, false, 0.0],
 	]
 	for p in small_props:
 		_spawn_prop(p[0] as Texture2D, p[1] as Texture2D, p[2] as Vector2, Vector2(0, -16), float(p[3]), bool(p[4]), float(p[5]))
@@ -335,7 +497,7 @@ func _spawn_prop(tex: Texture2D, shadow_tex: Texture2D, pos: Vector2, offset: Ve
 
 	var sh := Sprite2D.new()
 	sh.texture = shadow_tex
-	sh.modulate = Color(1, 1, 1, 0.62)
+	sh.modulate = Color(1, 1, 1, 0.56)
 	sh.position = Vector2(0, -1)
 	sh.scale = Vector2.ONE * sc
 	sh.z_index = -1
@@ -354,26 +516,21 @@ func _setup_bounds() -> void:
 	var bounds := StaticBody2D.new()
 	bounds.name = "WorldBounds"
 	add_child(bounds)
-	var walls: Array[Array] = [
-		[Vector2(320, 276), Vector2(640, 16)],  # Ocean surf south limit
-		[Vector2(320, 82), Vector2(260, 16)],   # Cliff west
-		[Vector2(320, 82), Vector2(0, 0)],
-		[Vector2(148, 86), Vector2(296, 16)],   # Left cliff wall
-		[Vector2(492, 86), Vector2(296, 16)],   # Right cliff wall
-		[Vector2(320, 10), Vector2(640, 20)],   # Top edge
-		[Vector2(8, 192), Vector2(16, 384)],    # West edge
-		[Vector2(632, 192), Vector2(16, 384)],  # East edge
-	]
-	for w in walls:
-		var sz: Vector2 = w[1] as Vector2
-		if sz == Vector2.ZERO:
-			continue
-		var cs := CollisionShape2D.new()
-		var rect := RectangleShape2D.new()
-		rect.size = sz
-		cs.shape = rect
-		cs.position = w[0] as Vector2
-		bounds.add_child(cs)
+	var surf_y: int = ChunkManager.get_shoreline_row(TimeManager.current_tide)
+
+	_south_wall_shape = CollisionShape2D.new()
+	var south_rect := RectangleShape2D.new()
+	south_rect.size = Vector2(20000.0, 16.0)
+	_south_wall_shape.shape = south_rect
+	_south_wall_shape.position = Vector2(320.0, float(surf_y * TILE_PX + 4))
+	bounds.add_child(_south_wall_shape)
+
+	var north_wall := CollisionShape2D.new()
+	var north_rect := RectangleShape2D.new()
+	north_rect.size = Vector2(20000.0, 16.0)
+	north_wall.shape = north_rect
+	north_wall.position = Vector2(320.0, 82.0)
+	bounds.add_child(north_wall)
 
 
 func _setup_sunbeams() -> void:
@@ -384,21 +541,47 @@ func _setup_sunbeams() -> void:
 			_sunbeam_base_xs.append(s.position.x)
 
 
+func _try_harvest_nearest() -> bool:
+	var best: HarvestNode = null
+	var best_dist: float = 42.0
+	for hn in _harvest_nodes:
+		if not is_instance_valid(hn) or hn.already_harvested or not hn.visible:
+			continue
+		var d: float = survivor.global_position.distance_to(hn.global_position)
+		if d < best_dist:
+			best_dist = d
+			best = hn
+	if best != null:
+		var finished: bool = best.interact()
+		if not finished:
+			hud.call("show_toast", "Hit %s (%d left)" % [best.display_name, best.hits_left])
+		return true
+	return false
+
+
+func _on_node_harvested(item_id: String, qty: int, display_name: String) -> void:
+	hud.call("show_toast", "+%d %s (%s)" % [qty, item_id.capitalize(), display_name])
+
+
 func _on_survivor_action(action_name: String) -> void:
 	match action_name:
+		"interact", "attack":
+			if not _try_harvest_nearest():
+				hud.call("show_toast", "Move near trees, ore, bushes, or tide loot." if action_name == "interact" else "M1 gathering active! Combat unlocks in M3.")
 		"rest":
-			if survivor.global_position.distance_to(HEARTH_POS) <= 72.0:
+			if survivor.global_position.distance_to(HEARTH_POS) <= 78.0:
 				var hrs: int = TimeManager.rest_fast_forward(6.0)
 				hud.call("show_toast", "Rested %d hours until 06:00 Dawn." % hrs)
 			else:
 				hud.call("show_toast", "Move closer to the campfire hearth to rest.")
-		"attack":
-			hud.call("show_toast", "M0 slice: combat unlocks in Milestone 3.")
-		"interact":
-			hud.call("show_toast", "Gathering unlocks in Milestone 1.")
 		"build":
 			hud.call("show_toast", "Base building unlocks in Milestone 2.")
 		"inventory":
-			hud.call("show_toast", "Inventory unlocks in Milestone 2.")
+			var w: int = SaveManager.get_item_count("wood")
+			var s: int = SaveManager.get_item_count("stone")
+			var b: int = SaveManager.get_item_count("berries")
+			var o: int = SaveManager.get_item_count("ore")
+			var p: int = SaveManager.get_item_count("pearl")
+			hud.call("show_toast", "Bag: Wood %d · Stone %d · Berry %d · Ore %d · Pearl %d" % [w, s, b, o, p])
 		"map":
 			hud.call("show_toast", "Parchment map unlocks in Milestone 4.")

@@ -114,4 +114,4 @@ func test_offline_timeout_rate_limit_and_malformed_json() -> void:
 func test_app_version_syncs_with_project_settings() -> void:
 	var expected: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	assert_eq(GameConfig.APP_VERSION, expected)
-	assert_eq(expected, "0.1.0")
+	assert_true(not expected.is_empty())

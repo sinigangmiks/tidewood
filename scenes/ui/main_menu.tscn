@@ -167,9 +167,9 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -132.0
+offset_left = -142.0
 offset_top = 8.0
-offset_right = -8.0
+offset_right = -12.0
 offset_bottom = 32.0
 grow_horizontal = 0
 theme_override_constants/separation = 6
@@ -177,12 +177,12 @@ alignment = 2
 
 [node name="UpdateBadge" type="Button" parent="MenuLayer/TopRightBar"]
 visible = false
-custom_minimum_size = Vector2(72, 22)
+custom_minimum_size = Vector2(76, 24)
 layout_mode = 2
 text = "Update Available"
 
 [node name="SoundButton" type="TextureButton" parent="MenuLayer/TopRightBar"]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
 texture_normal = ExtResource("7_snd")
 ignore_texture_size = true
@@ -193,9 +193,9 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 8.0
+offset_left = 12.0
 offset_top = -18.0
-offset_right = 88.0
+offset_right = 92.0
 offset_bottom = -4.0
 grow_vertical = 0
 text = "v0.1.0"

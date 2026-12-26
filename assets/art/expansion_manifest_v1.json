@@ -1,0 +1,329 @@
+{
+  "pack": "tidewood_expansion_pack_v1",
+  "starting_from": "M0-14",
+  "total_new_assets": 17,
+  "assets": [
+    {
+      "id": "M0-14",
+      "milestone": "M1",
+      "category": "characters",
+      "slice_mode": "raw",
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "notes": "10-row modular character customization layers: base skin tones, hairstyles, headwear, outerwear, legwear, backpacks, face details, and starter tools.",
+      "path": "assets/art/characters/m0_14_character_custom_modular_sprites.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-15",
+      "milestone": "M1",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "notes": "4x4 grid of 16 framed character creation UI portraits.",
+      "path": "assets/art/characters/m0_15_character_custom_portraits_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M0-16",
+      "milestone": "M1",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "Carved wood and slate display fonts, 16x16 and 8x8 pixel fonts, status icons, touch button glyphs, and carved wood numerals.",
+      "path": "assets/art/ui/m0_16_pixel_fonts_typography.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-17",
+      "milestone": "M1",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 7,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "7-row character expressions, camping/resting, harvesting, fishing/boating, crafting, pet interactions, and overhead emote bubbles.",
+      "path": "assets/art/characters/m0_17_custom_character_expressions_actions.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M1-07",
+      "milestone": "M1",
+      "category": "entities",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 ambient coastal wildlife: seagull, woodland deer, sea otter, sand crab, leaping fish, butterfly.",
+      "path": "assets/art/entities/m1_07_coastal_wildlife_4x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M2-08",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        24,
+        24
+      ],
+      "pivot": "bottom_center",
+      "notes": "4x4 multi-stage farming crops: coastal berries, sea-salt root tubers, golden flax fiber, glowing moon-kelp.",
+      "path": "assets/art/base/m2_08_farming_crops_4stages_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-12",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        40,
+        40
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "3x4 nocturnal enemies: Coastal Reef Spitter, Moss-Back Tusk Boar, Driftwood Bog Wraith.",
+      "path": "assets/art/enemies/m3_12_mid_late_beasts_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-04",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "3x4 friendly NPCs: Old Salt Maritime Merchant, Wandering Coastal Herbalist, Castaway helper, Market Stall tent, Dock Trade Bell.",
+      "path": "assets/art/characters/m4_04_traders_castaway_stall_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M5-02",
+      "milestone": "M5",
+      "category": "terrain",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "notes": "4x4 biome expansion tiles: Deep Redwood floor/mushrooms, Sea Cave entrance/caverns, Misty Marsh bogs/boardwalks, bridges/ladders/stairs.",
+      "path": "assets/art/terrain/m5_02_biomes_caves_bridges_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "UI-07",
+      "milestone": "M1",
+      "category": "ui",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        24,
+        24
+      ],
+      "pivot": "center",
+      "scale_mode": "per_sprite",
+      "notes": "4x4 HUD status effects (Wet/Electrified/Burning/Poisoned), survival buffs, Fight/Work/Home/Crimson badges, and 4 map landmark pins.",
+      "path": "assets/art/ui/ui_07_status_buffs_map_pins_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M1-08",
+      "milestone": "M1",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        40,
+        40
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 survivor swimming, log raft paddling, rowboat rowing, and bamboo rod fishing animations.",
+      "path": "assets/art/characters/m1_08_maritime_fishing_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M1-09",
+      "milestone": "M1",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 ambient wind/water loops: swaying redwood pine, rustling berry bush, shimmering starfish tide pool, crashing rock waves.",
+      "path": "assets/art/props/m1_09_ambient_nature_loops_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M2-09",
+      "milestone": "M2",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 animated camp structures: fish smoker rack, flapping camp banner, filling rainwater barrel, spinning wooden windmill.",
+      "path": "assets/art/base/m2_09_animated_camp_structures_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-14",
+      "milestone": "M3",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "notes": "4x4 elemental Relic Synergy VFX: Chain Lightning, Tidal Wave Surge, Ember Firestorm Vortex, Rune Ward Dome Shield.",
+      "path": "assets/art/vfx/m3_14_relic_synergy_spells_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M4-05",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 adult Ollie fishing, Fenn foraging/hissing, Chubby barking/hauling logs, and Forest Wisp healing/scouting.",
+      "path": "assets/art/characters/m4_05_companions_utility_actions_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M5-03",
+      "milestone": "M5",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        64,
+        64
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "3x4 Day-10 Deep Forest Boss: Elder Redwood Treant Guardian walk, glowing root slam, leaf vortex roar, claw slash, stagger, stump defeat.",
+      "path": "assets/art/enemies/m5_03_elder_treant_boss_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-06",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 auto-chore pet animations: Ollie picking up sticks & chest drop-off, Fenn gathering berries & basket drop-off, Chubby pulling timber cart & unloading, Wisp tractor-beaming loot & lantern rest.",
+      "path": "assets/art/characters/m4_06_companions_auto_chores_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    }
+  ]
+}

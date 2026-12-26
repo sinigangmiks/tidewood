@@ -124,31 +124,32 @@ func _apply_palette() -> void:
 
 
 func _setup_lantern_texture() -> void:
+	# Soft wide cubic falloff so player lantern gently lifts night tones without clipping cloak/face.
+	var offsets := PackedFloat32Array()
+	var colors := PackedColorArray()
+	var steps: int = 8
+	for i in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var inv: float = 1.0 - t
+		var falloff: float = inv * inv * inv
+		offsets.append(t)
+		var col: Color = Color(1.0, 0.92, 0.78).lerp(Color(0.88, 0.64, 0.42), t)
+		colors.append(Color(col.r, col.g, col.b, falloff))
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	grad.colors = PackedColorArray([
-		Color(1.0, 0.85, 0.55, 1.0),
-		Color(0.95, 0.62, 0.28, 0.42),
-		Color(0.0, 0.0, 0.0, 0.0),
-	])
+	grad.offsets = offsets
+	grad.colors = colors
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL
 	tex.fill_from = Vector2(0.5, 0.5)
 	tex.fill_to = Vector2(0.5, 0.0)
-	tex.width = 96
-	tex.height = 96
+	tex.width = 160
+	tex.height = 160
 	lantern_light.texture = tex
-	lantern_light.color = Color("#FFCF82")
+	lantern_light.color = Color("#FFE0B5")
 
 
 func _update_lantern_light() -> void:
-	var want_energy: float = 0.0
-	if TimeManager.crimson_tide_active:
-		want_energy = 0.9
-	elif TimeManager.current_phase == TimeManager.Phase.NIGHT:
-		want_energy = 0.72
-	elif TimeManager.current_phase == TimeManager.Phase.DUSK:
-		want_energy = lerpf(0.0, 0.65, clampf((TimeManager.current_hour - TimeManager.DUSK_START) / 3.0, 0.0, 1.0))
+	var want_energy: float = TimeManager.get_player_lantern_energy()
 	lantern_light.energy = want_energy
-	lantern_light.visible = want_energy > 0.02
+	lantern_light.visible = want_energy > 0.01

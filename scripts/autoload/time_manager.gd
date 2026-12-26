@@ -29,13 +29,13 @@ const NIGHT_START: float = 20.0
 const LANTERN_ON_HOUR: float = 17.5
 const LANTERN_OFF_HOUR: float = 5.5
 
-const COLOR_DAWN: Color = Color("#E8B98E")
-const COLOR_DAY_WARM: Color = Color("#FFFDF7")
+const COLOR_DAWN: Color = Color("#E6C5A8")
+const COLOR_DAY_WARM: Color = Color("#FFFBF2")
 const COLOR_DAY: Color = Color("#FFFFFF")
-const COLOR_DUSK_EARLY: Color = Color("#E0895A")
-const COLOR_DUSK_LATE: Color = Color("#6B5A8E")
-const COLOR_NIGHT: Color = Color("#2E3B59")
-const COLOR_CRIMSON_TIDE: Color = Color("#5C2230")
+const COLOR_DUSK_EARLY: Color = Color("#DFA074")
+const COLOR_DUSK_LATE: Color = Color("#786D99")
+const COLOR_NIGHT: Color = Color("#3B4C73")
+const COLOR_CRIMSON_TIDE: Color = Color("#5E3342")
 
 var day: int = 1
 var current_hour: float = 10.5
@@ -90,13 +90,13 @@ func get_ambient_color() -> Color:
 	var t: float = get_normalized_time()
 	var base: Color = get_cycle_gradient().sample(t)
 	if crimson_tide_active:
-		base = base.lerp(COLOR_CRIMSON_TIDE, 0.85 if not crimson_tide_forced else 1.0)
+		base = base.lerp(COLOR_CRIMSON_TIDE, 0.88 if not crimson_tide_forced else 1.0)
 	elif current_weather == WeatherState.FOG:
-		base = base.lerp(Color(0.76, 0.84, 0.86, 1.0), 0.22)
+		base = base.lerp(Color(0.82, 0.88, 0.90, 1.0), 0.20)
 	elif current_weather == WeatherState.RAIN:
-		base = base.lerp(Color(0.62, 0.68, 0.78, 1.0), 0.28)
+		base = base.lerp(Color(0.68, 0.74, 0.84, 1.0), 0.26)
 	elif current_weather == WeatherState.STORM:
-		base = base.lerp(Color(0.45, 0.42, 0.54, 1.0), 0.35)
+		base = base.lerp(Color(0.54, 0.52, 0.66, 1.0), 0.34)
 	return base
 
 
@@ -104,15 +104,35 @@ func get_sunbeam_alpha() -> float:
 	if crimson_tide_active or current_weather == WeatherState.RAIN or current_weather == WeatherState.STORM:
 		return 0.0
 	if current_hour >= 8.0 and current_hour <= 16.5:
-		return 0.26
+		return 0.22
 	if current_hour >= 6.0 and current_hour < 8.0:
-		return lerpf(0.0, 0.26, (current_hour - 6.0) / 2.0)
+		return lerpf(0.0, 0.22, (current_hour - 6.0) / 2.0)
 	if current_hour > 16.5 and current_hour < 18.0:
-		return lerpf(0.26, 0.0, (current_hour - 16.5) / 1.5)
+		return lerpf(0.22, 0.0, (current_hour - 16.5) / 1.5)
 	return 0.0
 
 
+func get_vignette_alpha() -> float:
+	if crimson_tide_active:
+		return 0.32
+	match current_phase:
+		Phase.NIGHT:
+			return 0.32
+		Phase.DUSK:
+			return lerpf(0.18, 0.32, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
+		Phase.DAWN:
+			return lerpf(0.30, 0.18, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
+		_:
+			return 0.18
+
+
+func is_wet_weather() -> bool:
+	return current_weather == WeatherState.RAIN or current_weather == WeatherState.STORM or crimson_tide_active
+
+
 func get_firefly_intensity() -> float:
+	if current_weather == WeatherState.RAIN or current_weather == WeatherState.STORM:
+		return 0.0
 	if current_hour >= 19.5 or current_hour <= 4.5:
 		return 1.0
 	if current_hour >= 17.5 and current_hour < 19.5:
@@ -124,16 +144,30 @@ func get_firefly_intensity() -> float:
 
 func get_hearth_light_energy() -> float:
 	if crimson_tide_active:
-		return 1.55
+		return 0.65
 	match current_phase:
 		Phase.NIGHT:
-			return 1.35
+			return 0.65
 		Phase.DUSK:
-			return lerpf(0.35, 1.25, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.18, 0.65, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
 		Phase.DAWN:
-			return lerpf(1.15, 0.30, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.58, 0.18, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
 		_:
-			return 0.25
+			return 0.14
+
+
+func get_player_lantern_energy() -> float:
+	if crimson_tide_active:
+		return 0.35
+	match current_phase:
+		Phase.NIGHT:
+			return 0.35
+		Phase.DUSK:
+			return lerpf(0.0, 0.35, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
+		Phase.DAWN:
+			return lerpf(0.30, 0.0, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
+		_:
+			return 0.0
 
 
 func is_crimson_tide_day(check_day: int = -1) -> bool:
@@ -341,7 +375,7 @@ func _emit_minute_if_changed() -> void:
 
 func _build_cycle_gradient() -> Gradient:
 	var g := Gradient.new()
-	# Exact looped endpoints: offset 0.0 and 1.0 are both COLOR_NIGHT (#2E3B59).
+	# Exact looped endpoints: offset 0.0 and 1.0 are both COLOR_NIGHT (#3B4C73).
 	g.offsets = PackedFloat32Array([
 		0.000,
 		0.195,
