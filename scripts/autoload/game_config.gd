@@ -5,8 +5,8 @@ extends Node
 
 signal customization_changed
 
-const GITHUB_OWNER: String = "<GITHUB_OWNER>"
-const GITHUB_REPO: String = "<GITHUB_REPO>"
+const GITHUB_OWNER: String = "sinigangmiks"
+const GITHUB_REPO: String = "tidewood"
 const TARGET_FPS: int = 60
 
 var APP_VERSION: String = str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
