@@ -125,7 +125,7 @@ jobs:
             exit 1
           fi
           KEYSTORE_PATH="${RUNNER_TEMP}/tidewood-release.keystore"
-          echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n\t ' | base64 --decode > "${KEYSTORE_PATH}"
           echo "path=${KEYSTORE_PATH}" >> "${GITHUB_OUTPUT}"
 
       - name: Export signed release ARM64 APK
