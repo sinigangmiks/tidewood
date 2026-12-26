@@ -38,3 +38,4 @@
 ## 6. Verification & Scope Discipline
 - Complete ONE milestone at a time. Never build Milestone 1–5 systems while Milestone 0 is incomplete.
 - Before finishing any milestone, run headless Godot script validation and GUT tests (`tests/`), fixing all errors and warnings.
+- **Release Versioning Rule:** Never bump `config/version` in `project.godot` on minor WIP commits. Only bump `config/version` (`0.1.0` -> `0.2.0`, `0.3.0`, `1.0.0`, etc.) when a major update or milestone is verified and ready to ship to Android via GitHub Releases (`android-release.yml` automatically skips builds when tag `vX.Y.Z` already exists).

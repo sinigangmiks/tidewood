@@ -1,22 +1,25 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coastal_hud.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/m0_10/clock_dial.png" id="2_dial"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/m0_10/clock_dial_clean.png" id="2_dial"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/m0_10/tide_pips_bar.png" id="3_pips"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/m0_10/tide_0.png" id="4_tide"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/m0_10/weather_0.png" id="5_weather"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_hp_medallion.png" id="6_hp_med"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_stamina_medallion.png" id="7_st_med"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_comfort_medallion.png" id="8_cf_med"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/compass_strip.png" id="9_compass"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/pin_home.png" id="10_pin"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/icon_pause.png" id="11_pause"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_sword.png" id="12_sword"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_interact.png" id="13_int"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_build.png" id="14_bld"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_rest.png" id="15_rst"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_bag.png" id="16_bag"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_map.png" id="17_map"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_hp_frame.png" id="6_hp_fr"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_hp_fill.png" id="7_hp_fl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_stamina_frame.png" id="8_st_fr"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_stamina_fill.png" id="9_st_fl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_comfort_frame.png" id="10_cf_fr"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/bar_comfort_fill.png" id="11_cf_fl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/compass_strip.png" id="12_compass"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/pin_home.png" id="13_pin"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/icon_pause.png" id="14_pause"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_sword.png" id="15_sword"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_interact.png" id="16_int"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_build.png" id="17_bld"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_rest.png" id="18_rst"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_bag.png" id="19_bag"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_map.png" id="20_map"]
 
 [node name="CoastalHUD" type="CanvasLayer"]
 layer = 10
@@ -45,6 +48,7 @@ theme_override_constants/separation = 5
 [node name="DialWrap" type="Control" parent="Root/ClockCluster/HBox"]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
+size_flags_vertical = 4
 
 [node name="DialTex" type="TextureRect" parent="Root/ClockCluster/HBox/DialWrap"]
 layout_mode = 1
@@ -59,17 +63,17 @@ stretch_mode = 5
 
 [node name="ClockHand" type="Line2D" parent="Root/ClockCluster/HBox/DialWrap"]
 position = Vector2(20, 20)
-points = PackedVector2Array(0, 2, 0, -13)
-width = 2.0
-default_color = Color(1, 0.89, 0.58, 1)
+points = PackedVector2Array(0, 2, 0, -10.5)
+width = 1.8
+default_color = Color(1, 0.9, 0.62, 1)
 
 [node name="PinDot" type="ColorRect" parent="Root/ClockCluster/HBox/DialWrap"]
 layout_mode = 0
-offset_left = 18.0
-offset_top = 18.0
-offset_right = 22.0
-offset_bottom = 22.0
-color = Color(0.71, 0.45, 0.31, 1)
+offset_left = 18.5
+offset_top = 18.5
+offset_right = 21.5
+offset_bottom = 21.5
+color = Color(0.55, 0.34, 0.2, 1)
 
 [node name="InfoVBox" type="VBoxContainer" parent="Root/ClockCluster/HBox"]
 layout_mode = 2
@@ -127,64 +131,85 @@ alignment = 1
 [node name="BarsColumn" type="VBoxContainer" parent="Root"]
 layout_mode = 0
 offset_left = 6.0
-offset_top = 80.0
-offset_right = 92.0
-offset_bottom = 136.0
-theme_override_constants/separation = 3
-
-[node name="HPRow" type="HBoxContainer" parent="Root/BarsColumn"]
-layout_mode = 2
+offset_top = 74.0
+offset_right = 88.0
+offset_bottom = 165.0
 theme_override_constants/separation = 2
 
-[node name="Icon" type="TextureRect" parent="Root/BarsColumn/HPRow"]
-custom_minimum_size = Vector2(16, 16)
+[node name="HPWrap" type="Control" parent="Root/BarsColumn"]
+custom_minimum_size = Vector2(82, 29)
 layout_mode = 2
-texture = ExtResource("6_hp_med")
+
+[node name="Frame" type="TextureRect" parent="Root/BarsColumn/HPWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("6_hp_fr")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="Root/BarsColumn/HPRow"]
-custom_minimum_size = Vector2(60, 8)
-layout_mode = 2
-size_flags_vertical = 4
+[node name="Bar" type="TextureProgressBar" parent="Root/BarsColumn/HPWrap"]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 9.0
+offset_right = 75.0
+offset_bottom = 21.0
 value = 100.0
-show_percentage = false
+nine_patch_stretch = true
+texture_progress = ExtResource("7_hp_fl")
 
-[node name="StaminaRow" type="HBoxContainer" parent="Root/BarsColumn"]
+[node name="StaminaWrap" type="Control" parent="Root/BarsColumn"]
+custom_minimum_size = Vector2(82, 29)
 layout_mode = 2
-theme_override_constants/separation = 2
 
-[node name="Icon" type="TextureRect" parent="Root/BarsColumn/StaminaRow"]
-custom_minimum_size = Vector2(16, 16)
-layout_mode = 2
-texture = ExtResource("7_st_med")
+[node name="Frame" type="TextureRect" parent="Root/BarsColumn/StaminaWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("8_st_fr")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="Root/BarsColumn/StaminaRow"]
-custom_minimum_size = Vector2(60, 8)
-layout_mode = 2
-size_flags_vertical = 4
+[node name="Bar" type="TextureProgressBar" parent="Root/BarsColumn/StaminaWrap"]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 9.0
+offset_right = 75.0
+offset_bottom = 21.0
 value = 92.0
-show_percentage = false
+nine_patch_stretch = true
+texture_progress = ExtResource("9_st_fl")
 
-[node name="ComfortRow" type="HBoxContainer" parent="Root/BarsColumn"]
+[node name="ComfortWrap" type="Control" parent="Root/BarsColumn"]
+custom_minimum_size = Vector2(82, 29)
 layout_mode = 2
-theme_override_constants/separation = 2
 
-[node name="Icon" type="TextureRect" parent="Root/BarsColumn/ComfortRow"]
-custom_minimum_size = Vector2(16, 16)
-layout_mode = 2
-texture = ExtResource("8_cf_med")
+[node name="Frame" type="TextureRect" parent="Root/BarsColumn/ComfortWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("10_cf_fr")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="Root/BarsColumn/ComfortRow"]
-custom_minimum_size = Vector2(60, 8)
-layout_mode = 2
-size_flags_vertical = 4
+[node name="Bar" type="TextureProgressBar" parent="Root/BarsColumn/ComfortWrap"]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 9.0
+offset_right = 75.0
+offset_bottom = 20.0
 value = 85.0
-show_percentage = false
+nine_patch_stretch = true
+texture_progress = ExtResource("11_cf_fl")
 
 [node name="CompassWrap" type="Control" parent="Root"]
 layout_mode = 1
@@ -204,7 +229,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("9_compass")
+texture = ExtResource("12_compass")
 expand_mode = 1
 stretch_mode = 5
 
@@ -214,7 +239,7 @@ offset_left = 70.0
 offset_top = 7.0
 offset_right = 82.0
 offset_bottom = 24.0
-texture = ExtResource("10_pin")
+texture = ExtResource("13_pin")
 expand_mode = 1
 stretch_mode = 5
 
@@ -259,7 +284,7 @@ text = "DBG"
 [node name="MenuButton" type="TextureButton" parent="Root/TopRight/Row"]
 custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-texture_normal = ExtResource("11_pause")
+texture_normal = ExtResource("14_pause")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -320,7 +345,7 @@ offset_left = 70.0
 offset_top = 34.0
 offset_right = 100.0
 offset_bottom = 64.0
-texture_normal = ExtResource("12_sword")
+texture_normal = ExtResource("15_sword")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -330,7 +355,7 @@ offset_left = 36.0
 offset_top = 38.0
 offset_right = 64.0
 offset_bottom = 66.0
-texture_normal = ExtResource("13_int")
+texture_normal = ExtResource("16_int")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -340,7 +365,7 @@ offset_left = 72.0
 offset_top = 2.0
 offset_right = 98.0
 offset_bottom = 28.0
-texture_normal = ExtResource("14_bld")
+texture_normal = ExtResource("17_bld")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -350,7 +375,7 @@ offset_left = 38.0
 offset_top = 8.0
 offset_right = 64.0
 offset_bottom = 34.0
-texture_normal = ExtResource("15_rst")
+texture_normal = ExtResource("18_rst")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -360,7 +385,7 @@ offset_left = 6.0
 offset_top = 42.0
 offset_right = 28.0
 offset_bottom = 64.0
-texture_normal = ExtResource("16_bag")
+texture_normal = ExtResource("19_bag")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -370,7 +395,7 @@ offset_left = 6.0
 offset_top = 14.0
 offset_right = 28.0
 offset_bottom = 36.0
-texture_normal = ExtResource("17_map")
+texture_normal = ExtResource("20_map")
 ignore_texture_size = true
 stretch_mode = 5
 

@@ -46,6 +46,11 @@ func _ready() -> void:
 	_show_tab(false)
 
 
+func _exit_tree() -> void:
+	if UpdateManager.status_changed.is_connected(_on_update_status_changed):
+		UpdateManager.status_changed.disconnect(_on_update_status_changed)
+
+
 func open_audio_tab() -> void:
 	_sync_audio_sliders()
 	_show_tab(false)

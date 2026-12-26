@@ -30,9 +30,9 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var weather_icon: TextureRect = $Root/ClockCluster/HBox/InfoVBox/IconsRow/WeatherIcon
 @onready var pips_row: HBoxContainer = $Root/ClockCluster/HBox/InfoVBox/PipsFrame/PipsRow
 
-@onready var hp_bar: ProgressBar = $Root/BarsColumn/HPRow/Bar
-@onready var stamina_bar: ProgressBar = $Root/BarsColumn/StaminaRow/Bar
-@onready var comfort_bar: ProgressBar = $Root/BarsColumn/ComfortRow/Bar
+@onready var hp_bar: TextureProgressBar = $Root/BarsColumn/HPWrap/Bar
+@onready var stamina_bar: TextureProgressBar = $Root/BarsColumn/StaminaWrap/Bar
+@onready var comfort_bar: TextureProgressBar = $Root/BarsColumn/ComfortWrap/Bar
 
 @onready var compass_pin: TextureRect = $Root/CompassWrap/HomePin
 @onready var compass_dir_lbl: Label = $Root/CompassWrap/DirLabel
@@ -109,15 +109,38 @@ func _ready() -> void:
 	btn_bag.pressed.connect(func() -> void: _forward_action("inventory"))
 	btn_map.pressed.connect(func() -> void: _forward_action("map"))
 
-	TimeManager.minute_changed.connect(func(_h: int, _m: int) -> void: _refresh_clock())
-	TimeManager.day_changed.connect(func(_d: int) -> void: _refresh_clock())
-	TimeManager.tide_changed.connect(func(_t: int) -> void: _refresh_clock())
-	TimeManager.weather_changed.connect(func(_w: int) -> void: _refresh_clock())
-	TimeManager.crimson_tide_started.connect(func(_d: int) -> void: _refresh_clock())
-	TimeManager.crimson_tide_ended.connect(func(_d: int) -> void: _refresh_clock())
+	TimeManager.minute_changed.connect(_on_time_event_2)
+	TimeManager.day_changed.connect(_on_time_event_1)
+	TimeManager.tide_changed.connect(_on_time_event_1)
+	TimeManager.weather_changed.connect(_on_time_event_1)
+	TimeManager.crimson_tide_started.connect(_on_time_event_1)
+	TimeManager.crimson_tide_ended.connect(_on_time_event_1)
 
 	_refresh_clock()
 	_highlight_debug_buttons()
+
+
+func _exit_tree() -> void:
+	if TimeManager.minute_changed.is_connected(_on_time_event_2):
+		TimeManager.minute_changed.disconnect(_on_time_event_2)
+	if TimeManager.day_changed.is_connected(_on_time_event_1):
+		TimeManager.day_changed.disconnect(_on_time_event_1)
+	if TimeManager.tide_changed.is_connected(_on_time_event_1):
+		TimeManager.tide_changed.disconnect(_on_time_event_1)
+	if TimeManager.weather_changed.is_connected(_on_time_event_1):
+		TimeManager.weather_changed.disconnect(_on_time_event_1)
+	if TimeManager.crimson_tide_started.is_connected(_on_time_event_1):
+		TimeManager.crimson_tide_started.disconnect(_on_time_event_1)
+	if TimeManager.crimson_tide_ended.is_connected(_on_time_event_1):
+		TimeManager.crimson_tide_ended.disconnect(_on_time_event_1)
+
+
+func _on_time_event_1(_v: int) -> void:
+	_refresh_clock()
+
+
+func _on_time_event_2(_h: int, _m: int) -> void:
+	_refresh_clock()
 
 
 func bind_world(survivor_node: Node2D, hearth_node: Node2D) -> void:
@@ -162,29 +185,10 @@ func _style_hud() -> void:
 	TidewoodUITheme.style_label(toast_label, 8, TidewoodUITheme.COL_CREAM, 2)
 	toast_label.add_theme_stylebox_override("normal", TidewoodUITheme.make_panel_style(Color(0.12, 0.08, 0.06, 0.84), TidewoodUITheme.COL_BRASS, 1, 3))
 
-	_style_meter(hp_bar, Color("#C94A2A"))
-	_style_meter(stamina_bar, Color("#F2C14E"))
-	_style_meter(comfort_bar, Color("#F29F3D"))
-
 	for b in [dbg_toggle_btn, btn_1x, btn_20x, btn_dusk, btn_night, btn_crimson]:
 		TidewoodUITheme.style_small_button(b, TidewoodUITheme.COL_BRASS)
 		b.add_theme_font_size_override("font_size", 6)
 		b.add_theme_stylebox_override("normal", TidewoodUITheme.make_button_style(Color("#382119"), TidewoodUITheme.COL_BRASS, 4.0, 2.0))
-
-
-func _style_meter(bar: ProgressBar, fill_col: Color) -> void:
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#241914")
-	bg.border_color = TidewoodUITheme.COL_BRASS
-	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(2)
-	var fg := StyleBoxFlat.new()
-	fg.bg_color = fill_col
-	fg.border_color = Color(0, 0, 0, 0)
-	fg.set_border_width_all(1)
-	fg.set_corner_radius_all(2)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fg)
 
 
 func _setup_joystick_theme() -> void:

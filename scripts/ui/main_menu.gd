@@ -48,6 +48,11 @@ func _ready() -> void:
 	_sync_update_badge()
 
 
+func _exit_tree() -> void:
+	if UpdateManager.status_changed.is_connected(_on_update_status_changed):
+		UpdateManager.status_changed.disconnect(_on_update_status_changed)
+
+
 func _process(delta: float) -> void:
 	_bob_time += delta
 	logo.position.y = _logo_base_y + sin(_bob_time * 1.4) * 1.8

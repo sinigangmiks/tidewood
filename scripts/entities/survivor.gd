@@ -24,6 +24,11 @@ func _ready() -> void:
 	_update_lantern_light()
 
 
+func _exit_tree() -> void:
+	if GameConfig.customization_changed.is_connected(_apply_palette):
+		GameConfig.customization_changed.disconnect(_apply_palette)
+
+
 func _physics_process(_delta: float) -> void:
 	var input_vec: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = input_vec * MOVE_SPEED

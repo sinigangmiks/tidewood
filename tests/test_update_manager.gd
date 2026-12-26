@@ -109,3 +109,9 @@ func test_offline_timeout_rate_limit_and_malformed_json() -> void:
 
 	assert_false(_um.apply_release_response(HTTPRequest.RESULT_SUCCESS, 200, "{not valid json"))
 	assert_eq(_um.status, UM_SCRIPT.UpdateStatus.ERROR)
+
+
+func test_app_version_syncs_with_project_settings() -> void:
+	var expected: String = str(ProjectSettings.get_setting("application/config/version", ""))
+	assert_eq(GameConfig.APP_VERSION, expected)
+	assert_eq(expected, "0.1.0")

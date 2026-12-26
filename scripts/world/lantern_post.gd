@@ -23,6 +23,11 @@ func _ready() -> void:
 	_set_lit(TimeManager.lanterns_lit)
 
 
+func _exit_tree() -> void:
+	if TimeManager.lanterns_should_ignite_changed.is_connected(_set_lit):
+		TimeManager.lanterns_should_ignite_changed.disconnect(_set_lit)
+
+
 func _process(delta: float) -> void:
 	if not _is_lit:
 		return

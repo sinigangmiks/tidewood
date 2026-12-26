@@ -2,8 +2,11 @@ name: Android Release APK
 
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches:
+      - main
+    paths:
+      - "project.godot"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,13 +17,55 @@ env:
   APK_DIR: "build/android"
 
 jobs:
-  build-and-release:
-    name: Build Signed ARM64 APK
+  check_version:
+    name: Check Release Version Tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      apk_name: ${{ steps.ver.outputs.apk_name }}
+      should_release: ${{ steps.ver.outputs.should_release }}
+
+    steps:
+      - name: Checkout repository with tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Parse config/version and check existing tag
+        id: ver
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          VERSION="$(grep -E '^config/version=' project.godot | head -n1 | sed -E 's/^config\/version="([^"]+)"/\1/' | tr -d '\r')"
+          if [ -z "${VERSION}" ]; then
+            echo "::error::Could not parse config/version from project.godot."
+            exit 1
+          fi
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "apk_name=Tidewood-${TAG}-arm64.apk" >> "${GITHUB_OUTPUT}"
+
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Tag ${TAG} already exists — skipping release build cleanly."
+            echo "should_release=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "New release version detected: ${TAG} — proceeding to test and release."
+            echo "should_release=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+  test_and_release:
+    name: Test, Sign ARM64 APK, Tag & Release
+    needs: check_version
+    if: needs.check_version.outputs.should_release == 'true'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -31,7 +76,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Godot 4.8 and Android export templates
+      - name: Install Godot 4.8.stable and Android export templates
         run: |
           set -euo pipefail
           GODOT_ZIP="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
@@ -50,6 +95,12 @@ jobs:
           mv /tmp/godot_templates/templates/* "${TEMPLATE_DEST}/"
           rm -rf "/tmp/${GODOT_ZIP}" "/tmp/${TEMPLATES_TPZ}" /tmp/godot_bin /tmp/godot_templates
 
+      - name: Import project assets & run headless GUT tests
+        run: |
+          set -euo pipefail
+          godot --headless --editor --quit --path "${GITHUB_WORKSPACE}"
+          godot --headless --path "${GITHUB_WORKSPACE}" -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json -gexit
+
       - name: Decode release keystore
         id: keystore
         env:
@@ -64,20 +115,6 @@ jobs:
           echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
           echo "path=${KEYSTORE_PATH}" >> "${GITHUB_OUTPUT}"
 
-      - name: Extract version tag
-        id: meta
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "apk_name=Tidewood-${TAG}-arm64.apk" >> "${GITHUB_OUTPUT}"
-
-      - name: Import project assets & run GUT tests
-        run: |
-          godot --headless --editor --quit --path "${GITHUB_WORKSPACE}"
-          godot --headless -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json -gexit
-
       - name: Export signed release ARM64 APK
         env:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ steps.keystore.outputs.path }}
@@ -87,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${APK_DIR}"
-          OUT_APK="${APK_DIR}/${{ steps.meta.outputs.apk_name }}"
+          OUT_APK="${APK_DIR}/${{ needs.check_version.outputs.apk_name }}"
           godot --headless --path "${GITHUB_WORKSPACE}" --export-release "Android ARM64" "${OUT_APK}"
           ls -lh "${OUT_APK}"
 
@@ -95,10 +132,21 @@ jobs:
         if: always()
         run: rm -f "${RUNNER_TEMP}/tidewood-release.keystore"
 
-      - name: Publish GitHub Release with APK
+      - name: Create and push annotated release tag
+        env:
+          RELEASE_TAG: ${{ needs.check_version.outputs.tag }}
+          RELEASE_VER: ${{ needs.check_version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${RELEASE_TAG}" -m "Tidewood ${RELEASE_TAG} (version ${RELEASE_VER})"
+          git push origin "${RELEASE_TAG}"
+
+      - name: Publish GitHub Release with signed APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: "Tidewood ${{ steps.meta.outputs.tag }}"
+          tag_name: ${{ needs.check_version.outputs.tag }}
+          name: "Tidewood ${{ needs.check_version.outputs.tag }}"
           generate_release_notes: true
-          files: "${{ env.APK_DIR }}/${{ steps.meta.outputs.apk_name }}"
+          files: "${{ env.APK_DIR }}/${{ needs.check_version.outputs.apk_name }}"

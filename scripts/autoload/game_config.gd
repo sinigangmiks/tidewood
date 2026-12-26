@@ -5,10 +5,11 @@ extends Node
 
 signal customization_changed
 
-const APP_VERSION: String = "0.1.0"
 const GITHUB_OWNER: String = "<GITHUB_OWNER>"
 const GITHUB_REPO: String = "<GITHUB_REPO>"
 const TARGET_FPS: int = 60
+
+var APP_VERSION: String = str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
 
 const SKIN_PRESETS: Array[Dictionary] = [
 	{"name": "Sandstone", "color": Color(0.95, 0.78, 0.62, 1.0)},

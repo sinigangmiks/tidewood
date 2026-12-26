@@ -127,7 +127,7 @@ func _setup_tilesets() -> void:
 	var ground_src := TileSetAtlasSource.new()
 	ground_src.texture = load(ATLAS_GROUND_PATH) as Texture2D
 	ground_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
-	for y in range(6):
+	for y in range(7):
 		for x in range(12):
 			ground_src.create_tile(Vector2i(x, y))
 	ground_ts.add_source(ground_src, 0)
@@ -214,18 +214,40 @@ func _populate_map() -> void:
 				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 4)) # lower rock wall accent
 
 	# Winding dirt path & stepping stones from beach -> campfire -> stone stairs
-	for py in range(5, 13):
+	for py in range(5, 8):
 		ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py % 2 == 0 else Vector2i(5, 2))
 		ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py % 2 == 1 else Vector2i(9, 2))
-	# Clean seamless dirt campfire clearing around hearth (18..22, 8..10)
+	for py in range(11, 13):
+		ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py == 12 else Vector2i(5, 2))
+		ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py == 11 else Vector2i(9, 2))
+
+	# Organic grass-to-dirt rounded clearing around campfire hearth (cols 17..23, rows 7..11)
+	# Row 6 border atlas coords: 0=N, 1=S, 2=W, 3=E, 4=NW, 5=NE, 6=SW, 7=SE
+	ground_layer.set_cell(Vector2i(17, 7), 0, Vector2i(4, 6))
+	for cx in range(18, 23):
+		if cx == 19 or cx == 20:
+			ground_layer.set_cell(Vector2i(cx, 7), 0, Vector2i(9, 2)) # open north entry to stairs
+		else:
+			ground_layer.set_cell(Vector2i(cx, 7), 0, Vector2i(0, 6))
+	ground_layer.set_cell(Vector2i(23, 7), 0, Vector2i(5, 6))
+
 	for cy in range(8, 11):
+		ground_layer.set_cell(Vector2i(17, cy), 0, Vector2i(2, 6))
 		for cx in range(18, 23):
 			ground_layer.set_cell(Vector2i(cx, cy), 0, Vector2i(9, 2))
-	# Branching stepping stone paths to lanterns
-	ground_layer.set_cell(Vector2i(17, 10), 0, Vector2i(9, 2))
-	ground_layer.set_cell(Vector2i(16, 10), 0, Vector2i(0, 3))
-	ground_layer.set_cell(Vector2i(23, 10), 0, Vector2i(1, 3))
-	ground_layer.set_cell(Vector2i(24, 10), 0, Vector2i(9, 2))
+		ground_layer.set_cell(Vector2i(23, cy), 0, Vector2i(3, 6))
+
+	ground_layer.set_cell(Vector2i(17, 11), 0, Vector2i(6, 6))
+	for cx in range(18, 23):
+		if cx == 19 or cx == 20:
+			ground_layer.set_cell(Vector2i(cx, 11), 0, Vector2i(9, 2)) # open south path to beach
+		else:
+			ground_layer.set_cell(Vector2i(cx, 11), 0, Vector2i(1, 6))
+	ground_layer.set_cell(Vector2i(23, 11), 0, Vector2i(7, 6))
+
+	# Subtle stepping stones leading to lanterns
+	ground_layer.set_cell(Vector2i(18, 10), 0, Vector2i(0, 3))
+	ground_layer.set_cell(Vector2i(22, 10), 0, Vector2i(1, 3))
 
 	# Coastal clutter (M0-03: 0=shells, 1=driftwood, 2=pebbles, 3=grass tuft, 4=white flowers, 5=lupines, 6=seaweed, 7=mossy stone, 8=pine litter)
 	for _i in range(24):
