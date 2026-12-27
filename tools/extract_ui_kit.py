@@ -119,20 +119,22 @@ def main():
     inv_panel = resize_nn(inv_raw, 320, 212)
     ip_arr = np.array(inv_panel)
     orig_top = ip_arr.copy()
-    wood_tile_patch = np.array(ui02.crop((145, 420, 360, 480)).resize((290, 176), Image.Resampling.NEAREST))[:, :, :3]
+    wood_tile_patch = np.array(ui02.crop((145, 420, 360, 480)).resize((290, 184), Image.Resampling.NEAREST))[:, :, :3]
     dark_walnut = np.clip(wood_tile_patch.astype(np.float32) * 0.44 + np.array([14, 9, 7]), 0, 255).astype(np.uint8)
-    ip_arr[20:196, 15:305, :3] = dark_walnut
-    ip_arr[20:196, 15:305, 3] = 255
+    # Cover interior cleanly starting below top beam (y=19) so zero horizontal seam or corner notch appears.
+    ip_arr[19:198, 15:305, :3] = dark_walnut[5:, :]
+    ip_arr[19:198, 15:305, 3] = 255
+    ip_arr[0:19, 28:292] = orig_top[0:19, 28:292]
     ip_arr[0:22, 0:30] = orig_top[0:22, 0:30]
     ip_arr[0:22, 290:320] = orig_top[0:22, 290:320]
-    plaque_crop = inv_raw.crop((116, 0, 463, 56))
-    plaque_sm = resize_nn(plaque_crop, 192, 29)
+    plaque_crop = inv_raw.crop((116, 0, 463, 45))
+    plaque_sm = resize_nn(plaque_crop, 192, 23)
     p_np = np.array(plaque_sm)
     px0 = (320 - 192) // 2
     mask_p = p_np[:, :, 3] > 20
-    region = ip_arr[0:29, px0:px0 + 192]
+    region = ip_arr[0:23, px0:px0 + 192]
     region[mask_p] = p_np[mask_p]
-    ip_arr[0:29, px0:px0 + 192] = region
+    ip_arr[0:23, px0:px0 + 192] = region
     Image.fromarray(ip_arr).save(KIT_DIR / "panel_modal_wood.png")
 
     # Symmetrical parchment inner card backing mirrored cleanly from right half of Crafting panel

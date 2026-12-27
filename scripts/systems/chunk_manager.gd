@@ -1,16 +1,35 @@
 class_name ChunkManager
 extends Node
 
-## Deterministic seed-based 16x16-tile chunk streaming manager for Tidewood.
-## Uses a per-chunk tile occupancy grid + minimum prop spacing so driftwood,
-## boulders, ore crystals, tide pools, and wildlife never double-stack or overlap.
+## True 2D All-Direction deterministic 16x16-tile chunk streaming manager (v0.5.0).
+## Supports (cx, cy) streaming outward from starter cove (1, 0) / Hearth (20, 9),
+## layered elevation & moisture noise biomes, curved coastline + offshore islets,
+## meandering freshwater river + wooden bridge + stepping-stone fords, open north
+## cliff trail pass, M4-07 feathered transitions, M4-08 scenic props, M5-01 rare
+## landmarks, and zero prop/wildlife overlap spacing.
 
 const CHUNK_TILES: int = 16
 const TILE_PX: int = 16
 const CHUNK_PX: int = CHUNK_TILES * TILE_PX
 
 const STREAM_RADIUS_X: int = 2
+const STREAM_RADIUS_Y: int = 1
+const CAMP_CHUNK_X: int = 1
+const CAMP_CHUNK_Y: int = 0
 const CAMP_HEARTH_TILE: Vector2i = Vector2i(20, 9)
+const TRAIL_CENTER_X: int = 19 # 2-tile-wide main north trail at x=19, 20
+
+enum Biome {
+	OCEAN_DEEP,
+	OCEAN_SHALLOW,
+	BEACH,
+	COASTAL_MEADOW,
+	WILDFLOWER_HIGHLAND,
+	DEEP_REDWOOD,
+	MISTY_MARSH,
+	SLATE_HIGHLAND,
+	RUIN_GROVE,
+}
 
 # Resource node catalog (M1-01, skipping r0_c2 clipped trunk per AGENTS.md)
 const RESOURCE_DEFS: Dictionary = {
@@ -55,15 +74,47 @@ const LOW_TIDE_LOOT_DEFS: Dictionary = {
 	},
 }
 
+# M4-08 scenic inland props catalog
+const SCENIC_PROP_DEFS: Array[Dictionary] = [
+	{"id": "old_campfire", "tex": "res://assets/art_sliced/props/m4_08/r0_c0.png", "solid": true, "biome": "redwood"},
+	{"id": "signpost", "tex": "res://assets/art_sliced/props/m4_08/r0_c1.png", "solid": true, "biome": "meadow"},
+	{"id": "hollow_log", "tex": "res://assets/art_sliced/props/m4_08/r0_c2.png", "solid": true, "biome": "redwood"},
+	{"id": "monolith", "tex": "res://assets/art_sliced/props/m4_08/r0_c3.png", "solid": true, "biome": "ruin"},
+	{"id": "spring_pool", "tex": "res://assets/art_sliced/props/m4_08/r1_c0.png", "solid": false, "biome": "meadow"},
+	{"id": "mushroom_ring", "tex": "res://assets/art_sliced/props/m4_08/r1_c1.png", "solid": false, "biome": "redwood"},
+	{"id": "trail_cairn", "tex": "res://assets/art_sliced/props/m4_08/r1_c2.png", "solid": true, "biome": "highland"},
+	{"id": "ivy_wagon", "tex": "res://assets/art_sliced/props/m4_08/r1_c3.png", "solid": true, "biome": "meadow"},
+	{"id": "mossy_boulder_lg", "tex": "res://assets/art_sliced/props/m4_08/r2_c0.png", "solid": true, "biome": "highland"},
+	{"id": "ruin_arch", "tex": "res://assets/art_sliced/props/m4_08/r2_c1.png", "solid": false, "biome": "ruin"},
+	{"id": "berry_bramble", "tex": "res://assets/art_sliced/props/m4_08/r2_c2.png", "solid": false, "biome": "meadow"},
+	{"id": "crystal_beacon", "tex": "res://assets/art_sliced/props/m4_08/r2_c3.png", "solid": true, "biome": "cave"},
+]
+
+# Outer landmarks (M5-01 + Sea Cave entrance from M5-02)
+const LANDMARK_PLACEMENTS: Array[Dictionary] = [
+	{"id": "shipwreck_west", "cx": -1, "cy": 0, "local": Vector2i(8, 15), "type": "shipwreck", "name": "Weathered Shipwreck", "tex": "res://assets/art_sliced/landmarks/m5_01/r0_c0.png"},
+	{"id": "mossy_shrine_ne", "cx": 2, "cy": -1, "local": Vector2i(8, 7), "type": "shrine", "name": "Ancient Mossy Shrine", "tex": "res://assets/art_sliced/landmarks/m5_01/r0_c1.png"},
+	{"id": "watchtower_nw", "cx": 0, "cy": -1, "local": Vector2i(7, 6), "type": "watchtower", "name": "Ruined Watchtower", "tex": "res://assets/art_sliced/landmarks/m5_01/r0_c2.png"},
+	{"id": "sea_cave_north", "cx": 1, "cy": -2, "local": Vector2i(10, 8), "type": "cave", "name": "Glowing Sea Cave", "tex": "res://assets/art_sliced/props/m4_08/r2_c3.png"},
+]
+
 var world_seed: int = 4082026
 
 
-static func chunk_key(cx: int) -> String:
-	return "%d,0" % cx
+static func chunk_key(cx: int, cy: int = 0) -> String:
+	return "%d,%d" % [cx, cy]
 
 
 static func world_to_chunk_x(world_pos: Vector2) -> int:
 	return int(floor(world_pos.x / float(CHUNK_PX)))
+
+
+static func world_to_chunk_y(world_pos: Vector2) -> int:
+	return int(floor(world_pos.y / float(CHUNK_PX)))
+
+
+static func world_to_chunk(world_pos: Vector2) -> Vector2i:
+	return Vector2i(world_to_chunk_x(world_pos), world_to_chunk_y(world_pos))
 
 
 static func get_shoreline_row(tide: int) -> int:
@@ -76,19 +127,155 @@ static func get_shoreline_row(tide: int) -> int:
 			return 16
 
 
+static func get_curved_shore_row(tx: int, tide: int, base_seed: int = 4082026) -> int:
+	var base_y: int = get_shoreline_row(tide)
+	var dx: float = float(tx - CAMP_HEARTH_TILE.x)
+	# Keep starter cove sandy beach wide & serene across initial camera views
+	if absf(dx) <= 13.0:
+		return base_y
+	var blend: float = clampf((absf(dx) - 13.0) / 14.0, 0.0, 1.0)
+	var phase: float = float((base_seed % 997)) * 0.017
+	var curve: float = sin(dx * 0.095 + phase) * 3.0 + cos(dx * 0.042 - phase * 0.6) * 2.2
+	return base_y + int(round(curve * blend))
+
+
+static func is_offshore_islet(tx: int, ty: int, shore_y: int, base_seed: int = 4082026) -> bool:
+	if ty < shore_y + 4 or ty > shore_y + 11:
+		return false
+	# Deterministic small sandy/pine islets in bays west & east of camp
+	var phase: float = float(base_seed % 313) * 0.03
+	var islet_w := Vector2(float(tx - 4), float(ty - (shore_y + 7)))
+	var islet_e := Vector2(float(tx - 42), float(ty - (shore_y + 6 + int(round(sin(phase))))))
+	return islet_w.length() <= 3.1 or islet_e.length() <= 3.4
+
+
+static func get_river_center_y(tx: int, base_seed: int = 4082026) -> int:
+	var phase: float = float((base_seed % 509)) * 0.013
+	# Smooth single-tile meandering creek directly north of camp bridge pass
+	if abs(tx - TRAIL_CENTER_X) <= 8:
+		return -3
+	return -3 + int(round(sin(float(tx - TRAIL_CENTER_X) * 0.14 + phase) * 1.4))
+
+
+static func is_river_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
+	return ty == get_river_center_y(tx, base_seed)
+
+
+static func is_bridge_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
+	if not is_river_tile(tx, ty, base_seed):
+		return false
+	# Main wooden bridge directly north of the starter camp!
+	if tx == TRAIL_CENTER_X or tx == TRAIL_CENTER_X + 1:
+		return true
+	# Additional wooden bridge west & east along secondary trails
+	if tx == -2 or tx == 40:
+		return true
+	return false
+
+
+static func is_ford_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
+	if not is_river_tile(tx, ty, base_seed) or is_bridge_tile(tx, ty, base_seed):
+		return false
+	# Stepping-stone fords spaced cleanly across the river
+	var mod_x: int = posmod(tx - 8, 22)
+	return mod_x == 0
+
+
+static func is_main_trail_tile(tx: int, ty: int) -> bool:
+	# Continuous walkable dirt trail running directly north from starter camp beach into deep woods!
+	if tx == TRAIL_CENTER_X or tx == TRAIL_CENTER_X + 1:
+		if ty <= 13 and ty >= -28:
+			return true
+	# East-west crossroads just north of the river bridge and south near camp
+	if (ty == 6 or ty == -10) and tx >= -24 and tx <= 60:
+		return true
+	return false
+
+
+static func _value_noise_2d(x: int, y: int, base_seed: int) -> float:
+	var h: int = base_seed ^ (x * 374761393) ^ (y * 668265263)
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7FFFFFFF
+	return float(h) / 2147483647.0
+
+
+static func smooth_noise_2d(tx: float, ty: float, scale: float, base_seed: int) -> float:
+	var sx: float = tx / scale
+	var sy: float = ty / scale
+	var x0: int = int(floor(sx))
+	var y0: int = int(floor(sy))
+	var fx: float = sx - float(x0)
+	var fy: float = sy - float(y0)
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fy = fy * fy * (3.0 - 2.0 * fy)
+	var n00: float = _value_noise_2d(x0, y0, base_seed)
+	var n10: float = _value_noise_2d(x0 + 1, y0, base_seed)
+	var n01: float = _value_noise_2d(x0, y0 + 1, base_seed)
+	var n11: float = _value_noise_2d(x0 + 1, y0 + 1, base_seed)
+	var nx0: float = lerpf(n00, n10, fx)
+	var nx1: float = lerpf(n01, n11, fx)
+	return lerpf(nx0, nx1, fy)
+
+
+static func get_biome(base_seed: int, tx: int, ty: int, tide: int = TimeManager.TideState.LOW) -> int:
+	var shore_y: int = get_curved_shore_row(tx, tide, base_seed)
+	if ty >= shore_y:
+		if is_offshore_islet(tx, ty, shore_y, base_seed):
+			var dist_edge: bool = not is_offshore_islet(tx - 1, ty, shore_y, base_seed) or not is_offshore_islet(tx + 1, ty, shore_y, base_seed) or not is_offshore_islet(tx, ty - 1, shore_y, base_seed) or not is_offshore_islet(tx, ty + 1, shore_y, base_seed)
+			return Biome.BEACH if dist_edge else Biome.COASTAL_MEADOW
+		if ty >= shore_y + 3:
+			return Biome.OCEAN_DEEP
+		return Biome.OCEAN_SHALLOW
+
+	if ty >= 13 and ty < shore_y:
+		return Biome.BEACH
+
+	# Keep starter cove clearing & immediate flanks sunny coastal meadow
+	if tx >= 6 and tx <= 34 and ty >= -2 and ty <= 12:
+		return Biome.COASTAL_MEADOW
+
+	var ry: int = get_river_center_y(tx, base_seed)
+	var elev: float = smooth_noise_2d(float(tx), float(ty), 16.0, base_seed + 11)
+	var moist: float = smooth_noise_2d(float(tx), float(ty), 14.0, base_seed + 53)
+
+	# Smooth cohesive northern forest belt north of the meandering river!
+	if ty < ry:
+		if elev > 0.78 and ty <= -12:
+			return Biome.SLATE_HIGHLAND
+		if moist > 0.68 and tx >= 36:
+			return Biome.MISTY_MARSH
+		if elev > 0.62 and moist < 0.30 and ty <= -10:
+			return Biome.RUIN_GROVE
+		return Biome.DEEP_REDWOOD
+
+	# Coastal highlands & eastern marsh transition smoothly beyond the cove
+	if tx >= 36 and moist > 0.56:
+		return Biome.MISTY_MARSH
+	if elev > 0.68 and ty <= 10:
+		return Biome.WILDFLOWER_HIGHLAND
+	if moist > 0.62 and tx <= 2:
+		return Biome.DEEP_REDWOOD
+	return Biome.COASTAL_MEADOW
+
+
+static func is_water_biome(b: int) -> bool:
+	return b == Biome.OCEAN_DEEP or b == Biome.OCEAN_SHALLOW
+
+
 static func is_low_tide_loot_exposed(tide: int) -> bool:
 	return tide == TimeManager.TideState.LOW
 
 
-static func hash_chunk_seed(base_seed: int, cx: int) -> int:
-	var h: int = base_seed ^ (cx * 73856093)
+static func hash_chunk_seed(base_seed: int, cx: int, cy: int = 0) -> int:
+	var h: int = base_seed ^ (cx * 73856093) ^ (cy * 19349663)
 	h = ((h ^ (h >> 13)) * 1274126177) & 0x7FFFFFFF
 	return h if h > 0 else 1
 
 
 static func _can_place(tile: Vector2i, occupied: Dictionary, min_spacing: int, is_camp_chunk: bool) -> bool:
-	# Always preserve camp clearing, hearth, lanterns, stairs, and approach path.
 	if is_camp_chunk and tile.x >= 16 and tile.x <= 24 and tile.y >= 4 and tile.y <= 12:
+		return false
+	# Protect main north trail, bridges, and river channel from blocking spawns
+	if (tile.x == TRAIL_CENTER_X or tile.x == TRAIL_CENTER_X + 1) and tile.y <= 13 and tile.y >= -20:
 		return false
 	for existing_var in occupied.keys():
 		var other: Vector2i = existing_var as Vector2i
@@ -101,20 +288,26 @@ static func _can_place(tile: Vector2i, occupied: Dictionary, min_spacing: int, i
 	return true
 
 
-static func generate_chunk_data(base_seed: int, cx: int) -> Dictionary:
+static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash_chunk_seed(base_seed, cx)
-	var is_camp_chunk: bool = (cx == 1)
+	rng.seed = hash_chunk_seed(base_seed, cx, cy)
+	var is_camp_chunk: bool = (cx == CAMP_CHUNK_X and cy == CAMP_CHUNK_Y)
 
 	var resources: Array[Dictionary] = []
 	var loot_nodes: Array[Dictionary] = []
 	var wildlife: Array[Dictionary] = []
 	var nature_loops: Array[Dictionary] = []
+	var scenic_props: Array[Dictionary] = []
+	var landmarks: Array[Dictionary] = []
 
 	var tile_start_x: int = cx * CHUNK_TILES
-	var occupied: Dictionary = {} # Vector2i -> String
+	var tile_start_y: int = cy * CHUNK_TILES
+	var occupied: Dictionary = {}
 
-	# Reserve camp fixed props on starting chunk so nothing spawns on top of them.
+	# Compute dominant biome at chunk center for parchment map coloring
+	var center_biome: int = get_biome(base_seed, tile_start_x + 8, tile_start_y + 8)
+
+	# Reserve fixed camp clearing & north pass tiles on starter chunk
 	if is_camp_chunk:
 		occupied[Vector2i(16, 8)] = "camp_prop"
 		occupied[Vector2i(25, 8)] = "camp_prop"
@@ -122,102 +315,196 @@ static func generate_chunk_data(base_seed: int, cx: int) -> Dictionary:
 		occupied[Vector2i(23, 10)] = "lantern"
 		occupied[Vector2i(20, 9)] = "hearth"
 
-	# 1. Nature loops (M1-09) placed FIRST with varied offsets across chunks.
-	var pool_offset: int = (abs(cx * 5 + 3) + rng.randi_range(0, 3)) % 11 + 2
-	var pool_tile := Vector2i(tile_start_x + pool_offset, 14)
-	if _can_place(pool_tile, occupied, 2, is_camp_chunk):
-		occupied[pool_tile] = "tide_pool"
-		nature_loops.append({"type": "tide_pool", "tile": pool_tile})
+	# 0. Check rare outer landmarks (M5-01 / Sea Cave)
+	for lm in LANDMARK_PLACEMENTS:
+		if int(lm["cx"]) == cx and int(lm["cy"]) == cy:
+			var lloc: Vector2i = lm["local"] as Vector2i
+			var lt := Vector2i(tile_start_x + lloc.x, tile_start_y + lloc.y)
+			occupied[lt] = "landmark"
+			landmarks.append({
+				"id": str(lm["id"]),
+				"type": str(lm["type"]),
+				"name": str(lm["name"]),
+				"tex": str(lm["tex"]),
+				"tile": lt,
+			})
 
-	# Rock waves vary cleanly across chunks (absent or shifted per chunk hash).
-	if (abs(hash_chunk_seed(base_seed + 19, cx)) % 3) != 0:
-		var wave_tx: int = tile_start_x + ((abs(cx * 7 + 11) + rng.randi_range(0, 2)) % 12) + 2
-		var wave_tile := Vector2i(wave_tx, 17)
-		if _can_place(wave_tile, occupied, 2, false):
-			occupied[wave_tile] = "rock_waves"
-			nature_loops.append({"type": "rock_waves", "tile": wave_tile})
+	# Skip land props on pure deep ocean chunks (cy >= 2)
+	var is_ocean_chunk: bool = (cy >= 2)
+	if is_ocean_chunk:
+		return {
+			"cx": cx,
+			"cy": cy,
+			"key": chunk_key(cx, cy),
+			"biome": Biome.OCEAN_DEEP,
+			"tile_start_x": tile_start_x,
+			"tile_start_y": tile_start_y,
+			"resources": resources,
+			"loot": loot_nodes,
+			"wildlife": wildlife,
+			"nature_loops": nature_loops,
+			"scenic_props": scenic_props,
+			"landmarks": landmarks,
+		}
 
-	var pine_tx: int = tile_start_x + rng.randi_range(1, CHUNK_TILES - 2)
-	for _attempt in range(8):
-		var pt := Vector2i(pine_tx, rng.randi_range(6, 9))
-		if _can_place(pt, occupied, 3, is_camp_chunk):
-			occupied[pt] = "sway_pine"
-			nature_loops.append({"type": "sway_pine", "tile": pt})
-			break
-		pine_tx = tile_start_x + rng.randi_range(1, CHUNK_TILES - 2)
+	# Coastal belt chunks (cy == 0): tide pools, rock waves, beach loot, driftwood!
+	if cy == 0:
+		var pool_offset: int = (abs(cx * 5 + 3) + rng.randi_range(0, 3)) % 11 + 2
+		var pool_tile := Vector2i(tile_start_x + pool_offset, 14)
+		if _can_place(pool_tile, occupied, 2, is_camp_chunk):
+			occupied[pool_tile] = "tide_pool"
+			nature_loops.append({"type": "tide_pool", "tile": pool_tile})
 
-	var bush_tx: int = tile_start_x + (1 if is_camp_chunk else rng.randi_range(2, CHUNK_TILES - 3))
-	var bt := Vector2i(bush_tx, 10)
-	if _can_place(bt, occupied, 2, is_camp_chunk):
-		occupied[bt] = "rustle_bush"
-		nature_loops.append({"type": "rustle_bush", "tile": bt})
+		if (abs(hash_chunk_seed(base_seed + 19, cx, cy)) % 3) != 0:
+			var wave_tx: int = tile_start_x + ((abs(cx * 7 + 11) + rng.randi_range(0, 2)) % 12) + 2
+			var wave_tile := Vector2i(wave_tx, 17)
+			if _can_place(wave_tile, occupied, 2, false):
+				occupied[wave_tile] = "rock_waves"
+				nature_loops.append({"type": "rock_waves", "tile": wave_tile})
 
-	# 2. Low-Tide Beach Loot (ADD-04) spaced apart cleanly along wet sand belt (y=15).
-	var loot_keys: Array[String] = ["sunken_crate", "pearl_clam", "anchor_lockbox", "tide_ore"]
-	var loot_count: int = 2
-	for i in range(loot_count):
+		var loot_keys: Array[String] = ["sunken_crate", "pearl_clam", "anchor_lockbox", "tide_ore"]
+		for i in range(2):
+			for _attempt in range(10):
+				var lx: int = tile_start_x + (2 + i * 7 + rng.randi_range(0, 3))
+				lx = clampi(lx, tile_start_x + 1, tile_start_x + CHUNK_TILES - 2)
+				var lt := Vector2i(lx, 15)
+				if _can_place(lt, occupied, 3, false):
+					occupied[lt] = "loot"
+					loot_nodes.append({
+						"id": "loot_%d_%d" % [cx, i],
+						"type": loot_keys[(abs(cx) * 2 + i + rng.randi_range(0, 1)) % loot_keys.size()],
+						"tile": lt,
+					})
+					break
+
+	# Nature loops (swaying pine & rustling bush) on non-ocean land chunks
+	if cy <= 0:
+		var py_min: int = tile_start_y + 2
+		var py_max: int = (9 if cy == 0 else tile_start_y + CHUNK_TILES - 3)
 		for _attempt in range(10):
-			var lx: int = tile_start_x + (2 + i * 7 + rng.randi_range(0, 3))
-			lx = clampi(lx, tile_start_x + 1, tile_start_x + CHUNK_TILES - 2)
-			var lt := Vector2i(lx, 15)
-			if _can_place(lt, occupied, 3, false):
-				var ltype: String = loot_keys[(abs(cx) * 2 + i + rng.randi_range(0, 1)) % loot_keys.size()]
-				occupied[lt] = "loot"
-				loot_nodes.append({
-					"id": "loot_%d_%d" % [cx, i],
-					"type": ltype,
-					"tile": lt,
-				})
+			var pt := Vector2i(tile_start_x + rng.randi_range(1, CHUNK_TILES - 2), rng.randi_range(py_min, py_max))
+			if not is_river_tile(pt.x, pt.y, base_seed) and _can_place(pt, occupied, 3, is_camp_chunk):
+				occupied[pt] = "sway_pine"
+				nature_loops.append({"type": "sway_pine", "tile": pt})
 				break
 
-	# 3. Resource nodes (M1-01) enforcing min spacing >= 3 so driftwood never double-stacks!
+		var bt := Vector2i(tile_start_x + (1 if is_camp_chunk else rng.randi_range(2, CHUNK_TILES - 3)), 10 if cy == 0 else rng.randi_range(tile_start_y + 2, tile_start_y + CHUNK_TILES - 3))
+		if not is_river_tile(bt.x, bt.y, base_seed) and _can_place(bt, occupied, 2, is_camp_chunk):
+			occupied[bt] = "rustle_bush"
+			nature_loops.append({"type": "rustle_bush", "tile": bt})
+
+	# M4-08 scenic inland props on cy <= 0 (always place a signpost right beside the camp north trail!)
+	if is_camp_chunk:
+		var sp_tile := Vector2i(21, 5)
+		occupied[sp_tile] = "signpost"
+		scenic_props.append({"id": "signpost", "tex": "res://assets/art_sliced/props/m4_08/r0_c1.png", "solid": true, "tile": sp_tile})
+	elif cy < 0:
+		var prop_count: int = 3
+		for i in range(prop_count):
+			for _attempt in range(12):
+				var tx: int = tile_start_x + rng.randi_range(2, CHUNK_TILES - 3)
+				var ty: int = tile_start_y + rng.randi_range(2, CHUNK_TILES - 3)
+				var pt := Vector2i(tx, ty)
+				if is_river_tile(tx, ty, base_seed) or is_main_trail_tile(tx, ty):
+					continue
+				if _can_place(pt, occupied, 3, false):
+					var b: int = get_biome(base_seed, tx, ty)
+					var pool: Array[Dictionary] = _scenic_pool_for_biome(b)
+					var pick: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+					occupied[pt] = "scenic"
+					scenic_props.append({"id": str(pick["id"]), "tex": str(pick["tex"]), "solid": bool(pick["solid"]), "tile": pt})
+					break
+
+	# Resource nodes (M1-01) enforcing min spacing >= 3
 	var res_keys: Array[String] = ["driftwood", "berry_bush", "pine", "iron_ore", "copper_ore", "boulder", "salvage"]
+	if cy < 0:
+		res_keys = ["pine", "pine", "berry_bush", "iron_ore", "copper_ore", "boulder", "berry_bush"]
 	var target_res: int = 4 if is_camp_chunk else 5
 	for i in range(target_res):
-		var placed: bool = false
 		for _attempt in range(16):
 			var rtype: String = res_keys[rng.randi_range(0, res_keys.size() - 1)]
 			var tx: int = tile_start_x + rng.randi_range(1, CHUNK_TILES - 2)
-			var ty: int = 13 if (rtype == "driftwood" or rtype == "salvage") else rng.randi_range(6, 11)
+			var ty: int
+			if cy == 0:
+				ty = 13 if (rtype == "driftwood" or rtype == "salvage") else rng.randi_range(6, 11)
+			else:
+				ty = tile_start_y + rng.randi_range(1, CHUNK_TILES - 2)
+			if is_river_tile(tx, ty, base_seed) or is_main_trail_tile(tx, ty):
+				continue
+			if is_water_biome(get_biome(base_seed, tx, ty, TimeManager.TideState.LOW)):
+				continue
 			var rt := Vector2i(tx, ty)
 			if _can_place(rt, occupied, 3, is_camp_chunk):
 				occupied[rt] = rtype
-				resources.append({
-					"id": "res_%d_%d" % [cx, i],
-					"type": rtype,
-					"tile": rt,
-				})
-				placed = true
+				var rid: String = ("res_%d_%d" % [cx, i]) if cy == 0 else ("res_%d_%d_%d" % [cx, cy, i])
+				resources.append({"id": rid, "type": rtype, "tile": rt})
 				break
-		if not placed:
-			continue
 
-	# 4. Ambient wildlife (M1-07) enforcing min spacing >= 2 from ALL props, rocks, and ore!
+	# Ambient wildlife (M1-07) enforcing min spacing >= 2 from ALL props, rocks, and ore!
 	var critter_types: Array[String] = ["seagull", "deer", "otter", "sand_crab"]
+	if cy != 0:
+		critter_types = ["deer", "seagull", "deer", "otter"]
 	for i in range(2):
-		var wtype: String = critter_types[(abs(cx) + i * 2) % critter_types.size()]
+		var wtype: String = critter_types[(abs(cx) + abs(cy) + i * 2) % critter_types.size()]
 		for _attempt in range(16):
 			var wx: int = tile_start_x + rng.randi_range(2, CHUNK_TILES - 3)
-			var wy: int = 18 if wtype == "otter" else (15 if wtype == "sand_crab" else (14 if wtype == "seagull" else rng.randi_range(7, 10)))
+			var wy: int
+			if cy == 0:
+				wy = 18 if wtype == "otter" else (15 if wtype == "sand_crab" else (14 if wtype == "seagull" else rng.randi_range(7, 10)))
+			else:
+				wy = tile_start_y + rng.randi_range(2, CHUNK_TILES - 3)
+			var wb: int = get_biome(base_seed, wx, wy, TimeManager.TideState.LOW)
+			if wtype != "otter" and (is_water_biome(wb) or is_river_tile(wx, wy, base_seed)):
+				continue
+			if wtype == "otter" and not is_water_biome(wb):
+				continue
 			var wt := Vector2i(wx, wy)
 			if _can_place(wt, occupied, 2, is_camp_chunk):
 				occupied[wt] = wtype
-				wildlife.append({
-					"id": "wild_%d_%d" % [cx, i],
-					"type": wtype,
-					"tile": wt,
-				})
+				wildlife.append({"id": "wild_%d_%d_%d" % [cx, cy, i], "type": wtype, "tile": wt})
 				break
 
 	return {
 		"cx": cx,
-		"key": chunk_key(cx),
+		"cy": cy,
+		"key": chunk_key(cx, cy),
+		"biome": center_biome,
 		"tile_start_x": tile_start_x,
+		"tile_start_y": tile_start_y,
 		"resources": resources,
 		"loot": loot_nodes,
 		"wildlife": wildlife,
 		"nature_loops": nature_loops,
+		"scenic_props": scenic_props,
+		"landmarks": landmarks,
 	}
+
+
+static func _scenic_pool_for_biome(b: int) -> Array[Dictionary]:
+	var tag: String = "meadow"
+	match b:
+		Biome.DEEP_REDWOOD:
+			tag = "redwood"
+		Biome.SLATE_HIGHLAND, Biome.WILDFLOWER_HIGHLAND:
+			tag = "highland"
+		Biome.RUIN_GROVE:
+			tag = "ruin"
+		Biome.MISTY_MARSH:
+			tag = "redwood"
+	var out: Array[Dictionary] = []
+	for p in SCENIC_PROP_DEFS:
+		if str(p["biome"]) == tag or str(p["biome"]) == "meadow":
+			out.append(p)
+	return out if not out.is_empty() else [SCENIC_PROP_DEFS[0]]
+
+
+func get_active_chunk_coords_2d(center_world_pos: Vector2) -> Array[Vector2i]:
+	var c: Vector2i = world_to_chunk(center_world_pos)
+	var out: Array[Vector2i] = []
+	for dy in range(-STREAM_RADIUS_Y, STREAM_RADIUS_Y + 1):
+		for dx in range(-STREAM_RADIUS_X, STREAM_RADIUS_X + 1):
+			out.append(Vector2i(c.x + dx, c.y + dy))
+	return out
 
 
 func get_active_chunk_coords(center_world_pos: Vector2) -> Array[int]:

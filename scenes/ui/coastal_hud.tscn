@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3]
+[gd_scene load_steps=47 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coastal_hud.gd" id="1_script"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_container.gd" id="2_safe"]
@@ -37,6 +37,15 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="35_inv"]
 [ext_resource type="PackedScene" path="res://scenes/ui/crafting_modal.tscn" id="36_craft"]
 [ext_resource type="PackedScene" path="res://scenes/ui/relic_upgrade_modal.tscn" id="37_relic"]
+[ext_resource type="PackedScene" path="res://scenes/ui/trade_modal.tscn" id="38_trade"]
+[ext_resource type="PackedScene" path="res://scenes/ui/world_map_modal.tscn" id="39_map"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c0.png" id="40_p_ollie"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c1.png" id="41_p_fenn"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c2.png" id="42_p_chubby"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c3.png" id="43_p_wisp"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_07/r2_c0.png" id="44_auto_fight"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_07/r2_c1.png" id="45_auto_work"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_07/r2_c2.png" id="46_auto_home"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xp_bg"]
 texture = ExtResource("4_pips")
@@ -350,9 +359,9 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -36.0
-offset_top = -3.0
+offset_top = -5.0
 offset_right = 36.0
-offset_bottom = 8.0
+offset_bottom = 5.0
 grow_horizontal = 2
 grow_vertical = 0
 text = "HEARTH"
@@ -364,10 +373,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -108.0
-offset_top = 34.0
-offset_right = 108.0
-offset_bottom = 78.0
+offset_left = -92.0
+offset_top = 30.0
+offset_right = 92.0
+offset_bottom = 64.0
 grow_horizontal = 2
 mouse_filter = 2
 
@@ -376,9 +385,9 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -80.0
-offset_top = -6.0
-offset_right = 80.0
+offset_left = -74.0
+offset_top = -5.0
+offset_right = 74.0
 offset_bottom = 6.0
 grow_horizontal = 2
 text = "REEF LEVIATHAN"
@@ -397,10 +406,10 @@ stretch_mode = 5
 
 [node name="BossBar" type="TextureProgressBar" parent="SafeArea/Root/BossBarWrap"]
 layout_mode = 0
-offset_left = 18.0
-offset_top = 17.5
-offset_right = 198.0
-offset_bottom = 27.0
+offset_left = 15.0
+offset_top = 13.5
+offset_right = 169.0
+offset_bottom = 21.0
 max_value = 650.0
 value = 650.0
 nine_patch_stretch = true
@@ -499,6 +508,35 @@ texture_normal = ExtResource("15_pause")
 ignore_texture_size = true
 stretch_mode = 5
 
+[node name="AutopilotRow" type="HBoxContainer" parent="SafeArea/Root/TopRight"]
+layout_mode = 2
+theme_override_constants/separation = 3
+alignment = 2
+
+[node name="BtnAutoFight" type="TextureButton" parent="SafeArea/Root/TopRight/AutopilotRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Auto-Fight"
+texture_normal = ExtResource("44_auto_fight")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BtnAutoWork" type="TextureButton" parent="SafeArea/Root/TopRight/AutopilotRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Auto-Work"
+texture_normal = ExtResource("45_auto_work")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BtnAutoHome" type="TextureButton" parent="SafeArea/Root/TopRight/AutopilotRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Auto-Home"
+texture_normal = ExtResource("46_auto_home")
+ignore_texture_size = true
+stretch_mode = 5
+
 [node name="DebugBar" type="HBoxContainer" parent="SafeArea/Root/TopRight"]
 visible = false
 layout_mode = 2
@@ -544,6 +582,48 @@ offset_right = 66.0
 offset_bottom = -10.0
 grow_vertical = 0
 
+[node name="CompanionStrip" type="GridContainer" parent="SafeArea/Root"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 132.0
+offset_right = 46.0
+offset_bottom = 176.0
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="OlliePort" type="TextureRect" parent="SafeArea/Root/CompanionStrip"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Ollie"
+texture = ExtResource("40_p_ollie")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FennPort" type="TextureRect" parent="SafeArea/Root/CompanionStrip"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Fenn"
+texture = ExtResource("41_p_fenn")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ChubbyPort" type="TextureRect" parent="SafeArea/Root/CompanionStrip"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Chubby"
+texture = ExtResource("42_p_chubby")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WispPort" type="TextureRect" parent="SafeArea/Root/CompanionStrip"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Wisp"
+texture = ExtResource("43_p_wisp")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="BuildBarPanel" type="PanelContainer" parent="SafeArea/Root"]
 visible = false
 layout_mode = 1
@@ -552,9 +632,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -168.0
-offset_top = -38.0
-offset_right = 114.0
+offset_left = -170.0
+offset_top = -36.0
+offset_right = 124.0
 offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -567,9 +647,14 @@ theme_override_constants/separation = 2
 layout_mode = 2
 theme_override_constants/separation = 1
 
-[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildBarPanel/HBox"]
+[node name="StepLeftBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
+custom_minimum_size = Vector2(11, 24)
 layout_mode = 2
-size_flags_horizontal = 3
+text = "<"
+
+[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildBarPanel/HBox"]
+custom_minimum_size = Vector2(102, 26)
+layout_mode = 2
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 
@@ -577,13 +662,18 @@ vertical_scroll_mode = 0
 layout_mode = 2
 theme_override_constants/separation = 2
 
+[node name="StepRightBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
+custom_minimum_size = Vector2(11, 24)
+layout_mode = 2
+text = ">"
+
 [node name="DemoBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(20, 26)
+custom_minimum_size = Vector2(18, 24)
 layout_mode = 2
 text = "Del"
 
 [node name="CloseBuildBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(16, 26)
+custom_minimum_size = Vector2(14, 24)
 layout_mode = 2
 text = "X"
 
@@ -742,4 +832,10 @@ layout_mode = 1
 layout_mode = 1
 
 [node name="RelicUpgradeModal" parent="SafeArea/Root" instance=ExtResource("37_relic")]
+layout_mode = 1
+
+[node name="TradeModal" parent="SafeArea/Root" instance=ExtResource("38_trade")]
+layout_mode = 1
+
+[node name="WorldMapModal" parent="SafeArea/Root" instance=ExtResource("39_map")]
 layout_mode = 1

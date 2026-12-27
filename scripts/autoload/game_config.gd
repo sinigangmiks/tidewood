@@ -67,8 +67,31 @@ var hair_index: int = 0
 var cloak_index: int = 0
 var starter_charm_index: int = 0
 var next_scene_path: String = "res://scenes/world/m0_coastal_slice.tscn"
+var loading_theme: String = "coast"
+var unlocked_outfits: Array[int] = [0]
+var active_outfit_index: int = -1  # -1 = custom palette-swapped M0-06, 0..3 = M0-18/M0-19 outfit
 var muted_all: bool = false
 var show_debug_bar: bool = false
+
+const OUTFIT_DEFS: Array[Dictionary] = [
+	{"id": 0, "name": "Sou'wester", "desc": "Yellow storm slicker & rain hat"},
+	{"id": 1, "name": "Scout Vest", "desc": "Wool beanie & coastal scout vest"},
+	{"id": 2, "name": "Trapper", "desc": "Fur trapper cap & woven poncho"},
+	{"id": 3, "name": "Rune Mantle", "desc": "Rune-woven deepwoods mantle"},
+]
+
+signal outfit_changed(outfit_idx: int)
+
+
+func set_outfit(idx: int) -> void:
+	active_outfit_index = clampi(idx, -1, 3)
+	outfit_changed.emit(active_outfit_index)
+
+
+func unlock_outfit(idx: int) -> void:
+	var c: int = clampi(idx, 0, 3)
+	if not unlocked_outfits.has(c):
+		unlocked_outfits.append(c)
 
 
 func _ready() -> void:

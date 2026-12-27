@@ -251,6 +251,7 @@ func _on_back_pressed() -> void:
 func _on_start_pressed() -> void:
 	AudioManager.play_ui_tap()
 	GameConfig.set_appearance(_skin_idx, _hair_idx, _cloak_idx, _charm_idx)
+	GameConfig.set_outfit(-1)
 	GameConfig.next_scene_path = "res://scenes/world/m0_coastal_slice.tscn"
 	visible = false
 	confirmed.emit()

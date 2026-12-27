@@ -10,6 +10,7 @@ extends Control
 
 const TEX_DAWN: String = "res://assets/art_sliced/loading/ui_03/ui_03.png"
 const TEX_CRIMSON: String = "res://assets/art_sliced/loading/ui_04/ui_04.png"
+const TEX_INLAND: String = "res://assets/art_sliced/loading/ui_10/ui_10.png"
 const MIN_DISPLAY_SECONDS: float = 0.55
 
 var _target_path: String = ""
@@ -24,14 +25,20 @@ func _ready() -> void:
 		_target_path = "res://scenes/world/m0_coastal_slice.tscn"
 
 	var use_crimson: bool = TimeManager.is_crimson_tide_day() or TimeManager.crimson_tide_active
-	backdrop.texture = load(TEX_CRIMSON if use_crimson else TEX_DAWN) as Texture2D
-
+	var use_inland: bool = (not use_crimson) and (GameConfig.loading_theme == "inland")
 	if use_crimson:
+		backdrop.texture = load(TEX_CRIMSON) as Texture2D
 		title_label.text = "Crimson Tide Approaches..."
 		TidewoodUITheme.style_label(title_label, 11, Color("#FFB3A6"), 2)
+	elif use_inland:
+		backdrop.texture = load(TEX_INLAND) as Texture2D
+		title_label.text = "Crossing into the Redwoods..."
+		TidewoodUITheme.style_label(title_label, 11, TidewoodUITheme.COL_CREAM, 2)
 	else:
+		backdrop.texture = load(TEX_DAWN) as Texture2D
 		title_label.text = "Sailing to Tidewood..."
 		TidewoodUITheme.style_label(title_label, 11, TidewoodUITheme.COL_CREAM, 2)
+	GameConfig.loading_theme = "coast"
 	TidewoodUITheme.style_label(status_label, 7, TidewoodUITheme.COL_SURF, 2)
 
 	wave_bar.value = 0.0

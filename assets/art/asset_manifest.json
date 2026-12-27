@@ -9,7 +9,7 @@
   ],
   "base_tile_px": 16,
   "grid": "square_top_down_3_4_oblique",
-  "total_assets": 75,
+  "total_assets": 83,
   "assets": [
     {
       "id": "M0-00",
@@ -1121,7 +1121,7 @@
     },
     {
       "id": "M1-08",
-      "milestone": "M1",
+      "milestone": "M4",
       "category": "characters",
       "slice_mode": "alpha_rows",
       "expected_rows": 4,
@@ -1131,7 +1131,7 @@
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_row",
-      "notes": "4x4 survivor swimming, log raft paddling, rowboat rowing, and bamboo rod fishing animations.",
+      "notes": "REDONE v2: Survivor swimming, log raft paddling, rowboat rowing (brown backpack locked on all 16 frames; loop col 0,1,3 for side rowing and col 2 for north rowing), and bamboo rod fishing.",
       "path": "assets/art/characters/m1_08_maritime_fishing_4x4.png",
       "raw_resolution": [
         1024,
@@ -1209,7 +1209,7 @@
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_row",
-      "notes": "4x4 adult Ollie fishing, Fenn foraging/hissing, Chubby barking/hauling logs, and Forest Wisp healing/scouting.",
+      "notes": "REDONE v2: Adult Ollie fishing, Fenn foraging/hissing (strict consistent yellow-left / blue-right eyes on all 4 frames), Chubby barking/hauling (floppy ears locked), and Forest Wisp healing/scouting.",
       "path": "assets/art/characters/m4_05_companions_utility_actions_4x4.png",
       "raw_resolution": [
         1024,
@@ -1383,6 +1383,157 @@
       "raw_resolution": [
         1152,
         864
+      ]
+    },
+    {
+      "id": "M4-07",
+      "milestone": "M4",
+      "category": "terrain",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        16,
+        16
+      ],
+      "pivot": "center",
+      "notes": "4x4 inland terrain expansion: Row 0 dirt trails (H, V, corner, crossroads), Row 1 freshwater rivers & stepping-stone ford, Row 2 feathered grass-to-pine transitions (N/S/W/E), Row 3 wildflower meadow, slate highland, marsh transition, stone ruin path.",
+      "path": "assets/art/terrain/m4_07_inland_rivers_trails_transitions_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M4-08",
+      "milestone": "M4",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        40,
+        40
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "3x4 inland scenic landmarks & props: abandoned campfire, signpost, hollow log, monolith, forest spring pool, glowing mushroom ring, trail cairn, ivy wagon, mossy boulders, ruin archway, berry bramble, crystal cave beacon.",
+      "path": "assets/art/props/m4_08_inland_scenic_props_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M0-19",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "4x4 walk cycles (front L/R, right stride 1/2; flip H for left) matching M0-18 unlockable outfits: Yellow Sou'wester, Wool Beanie & Scout Vest, Fur Trapper Cap & Poncho, Rune-Woven Mantle.",
+      "path": "assets/art/characters/m0_19_survivor_outfits_walk_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M4-09",
+      "milestone": "M4",
+      "category": "vfx",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        40,
+        40
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Row 0 4-frame Waystone ignition, Row 1 4-frame cyan-gold teleport vortex VFX, Row 2 4 circular wood-brass floating world prompt badges (gather, talk, board boat, fast-travel).",
+      "path": "assets/art/vfx/m4_09_waystone_teleport_prompts_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "UI-09",
+      "milestone": "M4",
+      "category": "ui",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 2,
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "scale_mode": "shared_row",
+      "notes": "Row 0 carved wood-brass NPC portraits (Old Salt Merchant, Coastal Herbalist, Shipwreck Castaway) + Tide-Coin emblem; Row 1 Buy, Sell, Exchange, and Rare Stock shop button badges.",
+      "path": "assets/art/ui/ui_09_npc_portraits_trade_kit_2x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M5-05",
+      "milestone": "M5",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Row 0 Sea Cave props (crystal stalagmite, glowing kelp, sunken treasure coffer, rune arch), Row 1 4-frame Crystal Cavern Bat, Row 2 4-frame Bioluminescent Tide-Ooze Slime.",
+      "path": "assets/art/enemies/m5_05_sea_cave_props_mobs_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M5-06",
+      "milestone": "M5",
+      "category": "items",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        20,
+        20
+      ],
+      "pivot": "center",
+      "scale_mode": "per_sprite",
+      "notes": "16 endgame item icons: Row 0 boss trophies & astrolabe, Row 1 legendary weapons/tools, Row 2 mythic gear & storm lantern, Row 3 grand seafood platter, berry tart, and master elixirs.",
+      "path": "assets/art/items/m5_06_endgame_loot_gear_feasts_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "UI-10",
+      "milestone": "M4",
+      "category": "loading",
+      "slice_mode": "scale_full",
+      "target_cell_px": [
+        480,
+        270
+      ],
+      "notes": "16:9 loading screen showing the survivor, Ollie, Fenn, and Chubby crossing a wooden forest river bridge toward a Waystone and glowing Sea Cave.",
+      "path": "assets/art/loading/ui_10_loading_inland_forest_bridge.jpg",
+      "raw_resolution": [
+        1344,
+        756
       ]
     }
   ]

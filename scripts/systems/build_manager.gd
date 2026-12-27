@@ -56,6 +56,7 @@ const BUILD_ITEMS: Array[Dictionary] = [
 	{"id": "camp_banner", "cat": "Stations", "name": "Banner", "icon": "res://assets/art_sliced/base/m2_09/r1_c0.png", "kind": "camp_anim", "solid": false, "row": 1, "sheet": "m2_09", "cost": {"driftwood": 2, "flax_reeds": 2}},
 	{"id": "rain_barrel", "cat": "Stations", "name": "Barrel", "icon": "res://assets/art_sliced/base/m2_09/r2_c0.png", "kind": "camp_anim", "solid": true, "row": 2, "sheet": "m2_09", "cost": {"redwood_log": 2}},
 	{"id": "windmill", "cat": "Stations", "name": "Mill", "icon": "res://assets/art_sliced/base/m2_09/r3_c0.png", "kind": "camp_anim", "solid": true, "row": 3, "sheet": "m2_09", "cost": {"redwood_log": 3, "flax_reeds": 2}},
+	{"id": "waystone", "cat": "Stations", "name": "Waystone", "icon": "res://assets/art_sliced/vfx/m4_09/r0_c2.png", "kind": "waystone", "solid": true, "cost": {"stone": 4, "sea_crystal": 1}},
 	# Defenses (M3-03, M3-06, M3-07, M3-08, canonical M3-09B)
 	{"id": "spike_barrier", "cat": "Defenses", "name": "Spikes", "icon": "res://assets/art_sliced/base/m3_03/r0_c2.png", "kind": "defense", "solid": false, "cost": {"driftwood": 3}},
 	{"id": "saw_trap", "cat": "Defenses", "name": "Saw", "icon": "res://assets/art_sliced/vfx/m3_06/r0_c0.png", "kind": "defense", "solid": false, "cost": {"driftwood": 2, "iron_ore": 2}},
@@ -179,8 +180,11 @@ static func check_placement(item_id: String, tile: Vector2i, structures: Diction
 			return {"state": "blocked", "reason": "Occupied", "ghost_tex": GHOST_BLOCKED, "target_tier": 1}
 		return {"state": "valid", "reason": "Valid surf trap", "ghost_tex": GHOST_VALID, "target_tier": 1}
 
-	if tile.y < 6 or tile.y >= surf_row:
+	if tile.y >= surf_row:
 		return {"state": "blocked", "reason": "Must place on dry ground", "ghost_tex": GHOST_BLOCKED, "target_tier": 1}
+
+	if kind == "waystone" and SaveManager.waystones.size() >= SaveManager.MAX_WAYSTONES and not SaveManager.waystones.has(SaveManager.tile_key(tile)):
+		return {"state": "blocked", "reason": "Waystone cap reached (5 max)", "ghost_tex": GHOST_BLOCKED, "target_tier": 1}
 
 	if kind == "floor":
 		var cur_floor: String = str(floors.get(SaveManager.tile_key(tile), ""))
@@ -257,6 +261,8 @@ static func place_or_upgrade(item_id: String, tile: Vector2i, surf_row: int, hea
 	if state == "upgrade":
 		var existing: Dictionary = SaveManager.get_structure(tile)
 		entry["items"] = existing.get("items", {})
+	if kind == "waystone":
+		SaveManager.register_waystone(tile, "Outpost Waystone", true)
 	SaveManager.set_structure(tile, entry)
 	return {"ok": true, "action": state, "item": item_id, "tier": target_tier}
 
@@ -266,6 +272,9 @@ static func demolish(tile: Vector2i) -> Dictionary:
 	if not st.is_empty():
 		var sid: String = str(st.get("id", ""))
 		var def: Dictionary = find_def(sid)
+		if sid == "waystone":
+			SaveManager.waystones.erase(SaveManager.tile_key(tile))
+			SaveManager.map_updated.emit()
 		SaveManager.remove_structure(tile)
 		if not def.is_empty():
 			var cost: Dictionary = def.get("cost", {}) as Dictionary

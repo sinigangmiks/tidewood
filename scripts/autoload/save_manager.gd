@@ -10,16 +10,25 @@ signal chunk_modified(chunk_key: String)
 signal structures_changed
 
 const SAVE_PATH: String = "user://tidewood_save.json"
+const MAX_WAYSTONES: int = 5
 
 var world_seed: int = 4082026
 var inventory: Dictionary = {}
 var modified_chunks: Dictionary = {}
+var discovered_chunks: Dictionary = {}  # "cx,cy" -> true
+var waystones: Dictionary = {}          # "tx,ty" -> { "name": String, "lit": bool }
+var landmarks_found: Dictionary = {}    # id -> { "type": String, "tile": [x,y], "name": String }
+var trader_bought_rare: Dictionary = {} # item_id -> bool
+var coins: int = 45
 # Map "x,y" tile key -> Dictionary describing placed floor/structure/crop/trap
 var placed_floors: Dictionary = {}      # "tx,ty" -> floor_id
 var placed_structures: Dictionary = {}  # "tx,ty" -> { id, tier, hp, max_hp, stage, filled, items }
 var player_hp: float = 100.0
 var player_stamina: float = 100.0
 var well_rested_hours: int = 0
+
+signal coins_changed(new_coins: int)
+signal map_updated
 
 
 func _ready() -> void:
@@ -48,6 +57,8 @@ func _reset_inventory_dict() -> void:
 		"mallet": 0,
 		"lantern": 0,
 		"boots": 0,
+		"log_raft": 0,
+		"rowboat": 0,
 		"raw_fish": 0,
 		"grilled_fish": 0,
 		"berry_stew": 0,
@@ -56,6 +67,11 @@ func _reset_inventory_dict() -> void:
 		"healing_tonic": 0,
 		"iron_ingot": 0,
 		"rune_core": 0,
+		"outfit_souwester": 1,
+		"outfit_scout": 0,
+		"outfit_trapper": 0,
+		"outfit_rune": 0,
+		"waystone_kit": 0,
 	}
 
 
@@ -63,6 +79,11 @@ func reset_world_state(new_seed: int = 4082026) -> void:
 	world_seed = new_seed
 	_reset_inventory_dict()
 	modified_chunks.clear()
+	discovered_chunks.clear()
+	waystones.clear()
+	landmarks_found.clear()
+	trader_bought_rare.clear()
+	coins = 45
 	placed_floors.clear()
 	placed_structures.clear()
 	player_hp = 100.0
@@ -70,6 +91,8 @@ func reset_world_state(new_seed: int = 4082026) -> void:
 	well_rested_hours = 0
 	inventory_changed.emit()
 	structures_changed.emit()
+	coins_changed.emit(coins)
+	map_updated.emit()
 
 
 static func tile_key(tile: Vector2i) -> String:
@@ -211,9 +234,88 @@ func has_structure(tile: Vector2i) -> bool:
 
 func _mark_chunk_dirty_for_tile(tile: Vector2i) -> void:
 	var cx: int = int(floor(float(tile.x) / 16.0))
-	var ck: String = "%d,0" % cx
+	var cy: int = int(floor(float(tile.y) / 16.0))
+	var ck: String = "%d,%d" % [cx, cy]
 	_ensure_chunk_entry(ck)
 	chunk_modified.emit(ck)
+
+
+# --- Coins, Discovery, Waystones (Cap 5) & Landmarks (Milestone 4) ---
+
+func add_coins(amount: int) -> void:
+	if amount <= 0:
+		return
+	coins += amount
+	coins_changed.emit(coins)
+
+
+func spend_coins(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if coins < amount:
+		return false
+	coins -= amount
+	coins_changed.emit(coins)
+	return true
+
+
+func mark_chunk_discovered(cx: int, cy: int) -> bool:
+	var ck: String = "%d,%d" % [cx, cy]
+	if discovered_chunks.has(ck):
+		return false
+	discovered_chunks[ck] = true
+	map_updated.emit()
+	return true
+
+
+func is_chunk_discovered(cx: int, cy: int) -> bool:
+	return discovered_chunks.has("%d,%d" % [cx, cy])
+
+
+func get_discovered_chunk_count() -> int:
+	return discovered_chunks.size()
+
+
+func register_waystone(tile: Vector2i, label: String, lit: bool = true) -> bool:
+	var k: String = tile_key(tile)
+	if waystones.has(k):
+		var cur: Dictionary = waystones[k] as Dictionary
+		if lit and not bool(cur.get("lit", false)):
+			cur["lit"] = true
+			map_updated.emit()
+		return true
+	if waystones.size() >= MAX_WAYSTONES:
+		return false
+	waystones[k] = {"name": label, "lit": lit, "tile": [tile.x, tile.y]}
+	map_updated.emit()
+	return true
+
+
+func light_waystone(tile: Vector2i) -> bool:
+	var k: String = tile_key(tile)
+	if not waystones.has(k):
+		return false
+	(waystones[k] as Dictionary)["lit"] = true
+	map_updated.emit()
+	return true
+
+
+func get_waystones_list() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for k_var in waystones.keys():
+		var k: String = str(k_var)
+		var d: Dictionary = waystones[k] as Dictionary
+		var t: Vector2i = parse_tile_key(k)
+		out.append({"key": k, "tile": t, "name": str(d.get("name", "Waystone")), "lit": bool(d.get("lit", false))})
+	return out
+
+
+func mark_landmark_found(landmark_id: String, landmark_type: String, tile: Vector2i, label: String) -> bool:
+	if landmarks_found.has(landmark_id):
+		return false
+	landmarks_found[landmark_id] = {"type": landmark_type, "tile": [tile.x, tile.y], "name": label}
+	map_updated.emit()
+	return true
 
 
 func _ensure_chunk_entry(chunk_key: String) -> Dictionary:
@@ -273,6 +375,11 @@ func save_game() -> bool:
 		"hour": TimeManager.current_hour,
 		"inventory": inventory,
 		"modified_chunks": modified_chunks,
+		"discovered_chunks": discovered_chunks,
+		"waystones": waystones,
+		"landmarks_found": landmarks_found,
+		"trader_bought_rare": trader_bought_rare,
+		"coins": coins,
 		"placed_floors": placed_floors,
 		"placed_structures": placed_structures,
 		"player_hp": player_hp,
@@ -308,6 +415,15 @@ func load_game() -> bool:
 			inventory[str(k_var)] = int(inv_loaded[k_var])
 	if typeof(data.get("modified_chunks")) == TYPE_DICTIONARY:
 		modified_chunks = (data["modified_chunks"] as Dictionary).duplicate(true)
+	if typeof(data.get("discovered_chunks")) == TYPE_DICTIONARY:
+		discovered_chunks = (data["discovered_chunks"] as Dictionary).duplicate(true)
+	if typeof(data.get("waystones")) == TYPE_DICTIONARY:
+		waystones = (data["waystones"] as Dictionary).duplicate(true)
+	if typeof(data.get("landmarks_found")) == TYPE_DICTIONARY:
+		landmarks_found = (data["landmarks_found"] as Dictionary).duplicate(true)
+	if typeof(data.get("trader_bought_rare")) == TYPE_DICTIONARY:
+		trader_bought_rare = (data["trader_bought_rare"] as Dictionary).duplicate(true)
+	coins = int(data.get("coins", 45))
 	if typeof(data.get("placed_floors")) == TYPE_DICTIONARY:
 		placed_floors = (data["placed_floors"] as Dictionary).duplicate(true)
 	if typeof(data.get("placed_structures")) == TYPE_DICTIONARY:

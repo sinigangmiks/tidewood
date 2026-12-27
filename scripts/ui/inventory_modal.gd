@@ -155,16 +155,28 @@ func _update_footer() -> void:
 	var nm: String = RecipeCatalog.get_item_name(_selected_id)
 	sel_label.text = ("%s  Bag:%d Chest:%d" % [nm, bag_cnt, chest_cnt]) if chest_cnt > 0 else ("%s  x%d" % [nm, bag_cnt])
 
-	var can_use: bool = RecipeCatalog.is_consumable(_selected_id) and bag_cnt > 0
-	use_btn.visible = RecipeCatalog.is_consumable(_selected_id)
+	var is_outfit: bool = _selected_id.begins_with("outfit_")
+	var can_use: bool = (RecipeCatalog.is_consumable(_selected_id) or is_outfit) and bag_cnt > 0
+	use_btn.visible = RecipeCatalog.is_consumable(_selected_id) or is_outfit
+	use_btn.text = "Equip" if is_outfit else "Use"
 	use_btn.disabled = not can_use
 
 	var chest_tile: Vector2i = _find_nearby_chest()
-	deposit_btn.visible = (chest_tile.x > -9000)
+	deposit_btn.visible = (chest_tile.x > -9000) and not is_outfit
 	deposit_btn.disabled = (bag_cnt <= 0)
 
 
 func _on_use_pressed() -> void:
+	if _selected_id.begins_with("outfit_") and RecipeCatalog.ITEM_INFO.has(_selected_id):
+		var oi: int = int((RecipeCatalog.ITEM_INFO[_selected_id] as Dictionary).get("outfit_idx", -1))
+		if oi >= 0 and SaveManager.get_item_count(_selected_id) > 0:
+			GameConfig.unlock_outfit(oi)
+			var next_oi: int = -1 if GameConfig.active_outfit_index == oi else oi
+			GameConfig.set_outfit(next_oi)
+			AudioManager.play_craft_done()
+			action_feedback.emit("Equipped %s!" % RecipeCatalog.get_item_name(_selected_id) if next_oi >= 0 else "Switched to custom cloak!")
+			_rebuild()
+		return
 	var res: Dictionary = RecipeCatalog.use_consumable(_selected_id)
 	if bool(res.get("ok", false)):
 		AudioManager.play_craft_done()

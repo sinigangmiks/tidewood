@@ -35,6 +35,14 @@ const ITEM_INFO: Dictionary = {
 	"healing_tonic": {"name": "Healing Tonic", "icon": "res://assets/art_sliced/items/m2_04/r3_c1.png", "kind": "tonic", "hp": 65.0, "stamina": 15.0},
 	"iron_ingot": {"name": "Iron Ingot", "icon": "res://assets/art_sliced/items/m2_04/r3_c2.png", "kind": "refined"},
 	"rune_core": {"name": "Rune Core", "icon": "res://assets/art_sliced/items/m2_04/r3_c3.png", "kind": "refined"},
+	# M4 Maritime & Outfits
+	"log_raft": {"name": "Log Raft", "icon": "res://assets/art_sliced/props/m1_02/r0_c0.png", "kind": "gear"},
+	"rowboat": {"name": "Coastal Rowboat", "icon": "res://assets/art_sliced/props/m1_02/r0_c2.png", "kind": "gear"},
+	"outfit_souwester": {"name": "Sou'wester Coat", "icon": "res://assets/art_sliced/characters/m0_18/r0_c0.png", "kind": "outfit", "outfit_idx": 0},
+	"outfit_scout": {"name": "Scout Vest", "icon": "res://assets/art_sliced/characters/m0_18/r1_c0.png", "kind": "outfit", "outfit_idx": 1},
+	"outfit_trapper": {"name": "Trapper Poncho", "icon": "res://assets/art_sliced/characters/m0_18/r2_c0.png", "kind": "outfit", "outfit_idx": 2},
+	"outfit_rune": {"name": "Rune Mantle", "icon": "res://assets/art_sliced/characters/m0_18/r3_c0.png", "kind": "outfit", "outfit_idx": 3},
+	"waystone_kit": {"name": "Waystone Kit", "icon": "res://assets/art_sliced/vfx/m4_09/r0_c2.png", "kind": "gear"},
 }
 
 const RAW_ORDER: Array[String] = [
@@ -45,9 +53,10 @@ const RAW_ORDER: Array[String] = [
 
 const CRAFTED_ORDER: Array[String] = [
 	"hatchet", "pickaxe", "iron_sword", "mallet",
-	"lantern", "boots", "raw_fish", "grilled_fish",
-	"berry_stew", "hearth_roast", "stamina_tonic", "healing_tonic",
-	"iron_ingot", "rune_core",
+	"lantern", "boots", "log_raft", "rowboat",
+	"raw_fish", "grilled_fish", "berry_stew", "hearth_roast",
+	"stamina_tonic", "healing_tonic", "iron_ingot", "rune_core",
+	"outfit_souwester", "outfit_scout", "outfit_trapper", "outfit_rune",
 ]
 
 const RECIPES: Array[Dictionary] = [
@@ -56,9 +65,14 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "pickaxe", "pillar": "Tools", "station": "hand", "station_label": "Camp", "out": "pickaxe", "qty": 1, "cost": {"driftwood": 2, "stone": 3}},
 	{"id": "mallet", "pillar": "Tools", "station": "hand", "station_label": "Camp", "out": "mallet", "qty": 1, "cost": {"redwood_log": 1, "driftwood": 2}},
 	{"id": "iron_sword", "pillar": "Tools", "station": "workbench", "station_label": "Workbench", "out": "iron_sword", "qty": 1, "cost": {"redwood_log": 1, "iron_ingot": 2}},
-	# Pillar 2: Gear
+	# Pillar 2: Gear & Maritime
 	{"id": "lantern", "pillar": "Gear", "station": "workbench", "station_label": "Workbench", "out": "lantern", "qty": 1, "cost": {"driftwood": 2, "brass_gear": 1}},
 	{"id": "boots", "pillar": "Gear", "station": "workbench", "station_label": "Workbench", "out": "boots", "qty": 1, "cost": {"flax_reeds": 3, "driftwood": 1}},
+	{"id": "log_raft", "pillar": "Gear", "station": "hand", "station_label": "Camp", "out": "log_raft", "qty": 1, "cost": {"driftwood": 4, "flax_reeds": 2}},
+	{"id": "rowboat", "pillar": "Gear", "station": "workbench", "station_label": "Workbench", "out": "rowboat", "qty": 1, "cost": {"redwood_log": 5, "iron_ore": 2, "flax_reeds": 2}},
+	{"id": "outfit_scout", "pillar": "Gear", "station": "workbench", "station_label": "Workbench", "out": "outfit_scout", "qty": 1, "cost": {"flax_reeds": 4, "driftwood": 2}},
+	{"id": "outfit_trapper", "pillar": "Gear", "station": "workbench", "station_label": "Workbench", "out": "outfit_trapper", "qty": 1, "cost": {"flax_reeds": 4, "redwood_log": 2, "resin": 1}},
+	{"id": "outfit_rune", "pillar": "Gear", "station": "rune_anvil", "station_label": "Rune Anvil", "out": "outfit_rune", "qty": 1, "cost": {"sea_crystal": 2, "flax_reeds": 4, "rune_core": 1}},
 	# Pillar 3: Cooking
 	{"id": "grilled_fish", "pillar": "Cooking", "station": "hand", "station_label": "Hearth", "out": "grilled_fish", "qty": 1, "cost": {"raw_fish": 1}},
 	{"id": "berry_stew", "pillar": "Cooking", "station": "hand", "station_label": "Hearth", "out": "berry_stew", "qty": 1, "cost": {"berries": 3, "tubers": 1}},

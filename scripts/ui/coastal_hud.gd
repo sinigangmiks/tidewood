@@ -10,6 +10,8 @@ signal build_mode_toggled(active: bool)
 signal build_selection_changed(item_id: String, demolish_mode: bool)
 signal debug_boss_requested
 signal relic_selected(relic_id: String)
+signal autopilot_toggled(flag_name: String)
+signal waystone_travel_requested(tile: Vector2i, label: String)
 
 const TIDE_ICONS: Array[Texture2D] = [
 	preload("res://assets/art_sliced/ui/m0_10/tide_0.png"),
@@ -83,8 +85,19 @@ const CAT_SHORT_LABELS: Dictionary = {
 @onready var btn_crimson: Button = $SafeArea/Root/TopRight/DebugBar/BtnCrimson
 @onready var btn_boss: Button = $SafeArea/Root/TopRight/DebugBar/BtnBoss
 
+@onready var btn_auto_fight: TextureButton = $SafeArea/Root/TopRight/AutopilotRow/BtnAutoFight
+@onready var btn_auto_work: TextureButton = $SafeArea/Root/TopRight/AutopilotRow/BtnAutoWork
+@onready var btn_auto_home: TextureButton = $SafeArea/Root/TopRight/AutopilotRow/BtnAutoHome
+@onready var ollie_port: TextureRect = $SafeArea/Root/CompanionStrip/OlliePort
+@onready var fenn_port: TextureRect = $SafeArea/Root/CompanionStrip/FennPort
+@onready var chubby_port: TextureRect = $SafeArea/Root/CompanionStrip/ChubbyPort
+@onready var wisp_port: TextureRect = $SafeArea/Root/CompanionStrip/WispPort
+
 @onready var build_bar_panel: PanelContainer = $SafeArea/Root/BuildBarPanel
 @onready var cat_tabs: HBoxContainer = $SafeArea/Root/BuildBarPanel/HBox/CatScroll
+@onready var step_left_btn: Button = $SafeArea/Root/BuildBarPanel/HBox/StepLeftBtn
+@onready var step_right_btn: Button = $SafeArea/Root/BuildBarPanel/HBox/StepRightBtn
+@onready var items_scroll: ScrollContainer = $SafeArea/Root/BuildBarPanel/HBox/ItemsScroll
 @onready var demo_btn: Button = $SafeArea/Root/BuildBarPanel/HBox/DemoBtn
 @onready var close_build_btn: Button = $SafeArea/Root/BuildBarPanel/HBox/CloseBuildBtn
 @onready var items_row: HBoxContainer = $SafeArea/Root/BuildBarPanel/HBox/ItemsScroll/ItemsRow
@@ -106,6 +119,8 @@ const CAT_SHORT_LABELS: Dictionary = {
 @onready var inventory_modal: Control = $SafeArea/Root/InventoryModal
 @onready var crafting_modal: Control = $SafeArea/Root/CraftingModal
 @onready var relic_modal: Control = $SafeArea/Root/RelicUpgradeModal
+@onready var trade_modal: Control = $SafeArea/Root/TradeModal
+@onready var world_map_modal: Control = $SafeArea/Root/WorldMapModal
 
 var _survivor: Node2D = null
 var _hearth: Node2D = null
@@ -180,6 +195,26 @@ func _ready() -> void:
 		AudioManager.play_ui_tap()
 		debug_boss_requested.emit()
 	)
+	btn_auto_fight.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		autopilot_toggled.emit("fight")
+	)
+	btn_auto_work.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		autopilot_toggled.emit("work")
+	)
+	btn_auto_home.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		autopilot_toggled.emit("home")
+	)
+	step_left_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		items_scroll.scroll_horizontal = maxi(0, items_scroll.scroll_horizontal - 52)
+	)
+	step_right_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		items_scroll.scroll_horizontal += 52
+	)
 
 	demo_btn.pressed.connect(func() -> void:
 		AudioManager.play_ui_tap()
@@ -206,6 +241,10 @@ func _ready() -> void:
 	relic_modal.connect("relic_chosen", func(rid: String) -> void:
 		get_tree().paused = false
 		relic_selected.emit(rid)
+	)
+	trade_modal.connect("action_feedback", show_toast)
+	world_map_modal.connect("waystone_travel_requested", func(tile: Vector2i, label: String) -> void:
+		waystone_travel_requested.emit(tile, label)
 	)
 
 	GameConfig.debug_bar_toggled.connect(_sync_debug_bar_visibility)
@@ -276,6 +315,7 @@ func set_xp_state(xp_val: int, xp_next: int, level_val: int) -> void:
 
 func set_boss_state(visible_flag: bool, hp_val: float, max_hp_val: float, boss_name: String = "REEF LEVIATHAN") -> void:
 	boss_bar_wrap.visible = visible_flag
+	compass_dir_lbl.visible = not visible_flag
 	if visible_flag:
 		boss_name_label.text = boss_name
 		boss_bar.max_value = maxf(1.0, max_hp_val)
@@ -295,8 +335,48 @@ func show_banner(is_victory: bool, text: String, duration: float = 3.6) -> void:
 func open_relic_upgrade(choices: Array[Dictionary], level_num: int) -> void:
 	inventory_modal.visible = false
 	crafting_modal.visible = false
+	trade_modal.visible = false
+	world_map_modal.visible = false
 	set_build_mode(false)
 	relic_modal.call("open_choices", choices, level_num)
+
+
+func open_trade_modal(trader_id: String = "merchant", tab: String = "buy") -> void:
+	inventory_modal.visible = false
+	crafting_modal.visible = false
+	world_map_modal.visible = false
+	set_build_mode(false)
+	trade_modal.call("open_trader", trader_id, tab)
+
+
+func open_world_map(player_tile: Vector2i, comp_positions: Array[Vector2] = []) -> void:
+	inventory_modal.visible = false
+	crafting_modal.visible = false
+	trade_modal.visible = false
+	set_build_mode(false)
+	world_map_modal.call("open_map", player_tile, comp_positions)
+
+
+func set_autopilot_ui(auto_fight: bool, auto_work: bool, auto_home: bool) -> void:
+	btn_auto_fight.modulate = Color(1.22, 1.15, 0.72, 1.0) if auto_fight else Color(0.88, 0.84, 0.78, 0.82)
+	btn_auto_work.modulate = Color(1.22, 1.15, 0.72, 1.0) if auto_work else Color(0.88, 0.84, 0.78, 0.82)
+	btn_auto_home.modulate = Color(1.22, 1.15, 0.72, 1.0) if auto_home else Color(0.88, 0.84, 0.78, 0.82)
+
+
+func update_companion_portraits(states: Dictionary) -> void:
+	for pair in [["ollie", ollie_port], ["fenn", fenn_port], ["chubby", chubby_port], ["wisp", wisp_port]]:
+		var cid: String = str(pair[0])
+		var rect: TextureRect = pair[1] as TextureRect
+		var lbl: String = str(states.get(cid, "Camp"))
+		rect.tooltip_text = "%s: %s" % [cid.capitalize(), lbl]
+		if lbl == "Alert!":
+			rect.modulate = Color(1.3, 0.75, 0.7, 1.0)
+		elif lbl == "Healing":
+			rect.modulate = Color(0.75, 1.25, 1.0, 1.0)
+		elif lbl == "Napping":
+			rect.modulate = Color(0.82, 0.84, 0.96, 0.88)
+		else:
+			rect.modulate = Color.WHITE
 
 
 func _player_tile() -> Vector2i:
@@ -307,16 +387,20 @@ func _player_tile() -> Vector2i:
 
 func open_inventory(show_crafted: bool = false) -> void:
 	crafting_modal.visible = false
+	trade_modal.visible = false
+	world_map_modal.visible = false
 	inventory_modal.call("open_modal", _player_tile(), show_crafted)
 
 
 func open_crafting(pillar: String = "Tools") -> void:
 	inventory_modal.visible = false
+	trade_modal.visible = false
+	world_map_modal.visible = false
 	crafting_modal.call("open_modal", _player_tile(), pillar)
 
 
 func is_modal_open() -> bool:
-	return inventory_modal.visible or crafting_modal.visible or relic_modal.visible
+	return inventory_modal.visible or crafting_modal.visible or relic_modal.visible or trade_modal.visible or world_map_modal.visible
 
 
 func toggle_build_mode() -> void:
@@ -371,7 +455,8 @@ func _process(delta: float) -> void:
 
 func _style_hud() -> void:
 	# Sleek single-row carved wood-brass Build Dock (zero flat brown box!)
-	build_bar_panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(4.0, 2.0))
+	build_bar_panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(3.0, 2.0))
+	set_autopilot_ui(false, false, false)
 
 	# Floating outlined text next to M0-10 clock dial (zero box backdrop!)
 	TidewoodUITheme.style_label(time_label, 8, TidewoodUITheme.COL_GOLD, 2)
@@ -404,6 +489,10 @@ func _style_hud() -> void:
 	for b in [dbg_toggle_btn, btn_1x, btn_20x, btn_rain, btn_dusk, btn_night, btn_crimson, btn_boss]:
 		TidewoodUITheme.style_small_button(b, TidewoodUITheme.COL_BRASS, false, 4.0, 1.0)
 		b.add_theme_font_size_override("font_size", 5)
+	TidewoodUITheme.style_mini_tab(step_left_btn, false, false)
+	TidewoodUITheme.style_mini_tab(step_right_btn, false, false)
+	step_left_btn.add_theme_font_size_override("font_size", 5)
+	step_right_btn.add_theme_font_size_override("font_size", 5)
 	TidewoodUITheme.style_mini_tab(close_build_btn, false, false)
 	close_build_btn.add_theme_font_size_override("font_size", 5)
 
@@ -415,13 +504,14 @@ func _build_category_tabs() -> void:
 	for cat in BuildManager.CATEGORIES:
 		var btn := Button.new()
 		btn.text = str(CAT_SHORT_LABELS.get(cat, cat))
-		btn.custom_minimum_size = Vector2(21, 26)
+		btn.custom_minimum_size = Vector2(18, 24)
 		btn.add_theme_font_size_override("font_size", 5)
 		var cap_cat: String = cat
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_ui_tap()
 			_build_cat = cap_cat
 			_demolish_mode = false
+			items_scroll.scroll_horizontal = 0
 			var list: Array[Dictionary] = BuildManager.get_items_for_category(cap_cat)
 			if not list.is_empty():
 				_selected_build_id = str(list[0]["id"])
@@ -449,7 +539,7 @@ func _rebuild_build_bar() -> void:
 	for item in BuildManager.get_items_for_category(_build_cat):
 		var iid: String = str(item["id"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(28, 28)
+		btn.custom_minimum_size = Vector2(24, 24)
 		var is_sel: bool = (not _demolish_mode and iid == _selected_build_id)
 		TidewoodUITheme.style_slot_button(btn, is_sel, false)
 		btn.tooltip_text = str(item["name"])
@@ -459,10 +549,10 @@ func _rebuild_build_bar() -> void:
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ic.offset_left = 4
-		ic.offset_top = 4
-		ic.offset_right = -4
-		ic.offset_bottom = -4
+		ic.offset_left = 3
+		ic.offset_top = 3
+		ic.offset_right = -3
+		ic.offset_bottom = -3
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(ic)
 
