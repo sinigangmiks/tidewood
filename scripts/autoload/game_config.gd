@@ -4,6 +4,7 @@ extends Node
 ## and survivor customization state for Tidewood.
 
 signal customization_changed
+signal debug_bar_toggled(enabled: bool)
 
 const GITHUB_OWNER: String = "sinigangmiks"
 const GITHUB_REPO: String = "tidewood"
@@ -67,6 +68,7 @@ var cloak_index: int = 0
 var starter_charm_index: int = 0
 var next_scene_path: String = "res://scenes/world/m0_coastal_slice.tscn"
 var muted_all: bool = false
+var show_debug_bar: bool = false
 
 
 func _ready() -> void:
@@ -148,3 +150,10 @@ func toggle_master_mute() -> bool:
 	if idx >= 0:
 		AudioServer.set_bus_mute(idx, muted_all)
 	return muted_all
+
+
+func set_debug_bar_enabled(enabled: bool) -> void:
+	if show_debug_bar == enabled:
+		return
+	show_debug_bar = enabled
+	debug_bar_toggled.emit(show_debug_bar)

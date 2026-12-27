@@ -91,6 +91,10 @@ func interact() -> bool:
 		return false
 
 	hits_left -= 1
+	if is_stone_like:
+		AudioManager.play_harvest_stone()
+	else:
+		AudioManager.play_harvest_wood()
 	_spawn_spark()
 	_play_hit_bounce()
 

@@ -1,22 +1,33 @@
 extends Node2D
 
-## Tidewood v0.2.0 — Milestone 1 Living Coastal World.
-## Integrates deterministic endless 16x16 chunk streaming (ChunkManager),
-## dynamic tides exposing ADD-04 Low-Tide loot, ADD-01 coastal weather particles,
-## M1-07 wildlife, M1-09 swaying nature loops, M1-01 harvestable resources,
-## filmic 24h CanvasModulate grading, and non-blocking VignetteLayer.
+## Tidewood v0.3.0 — Milestone 2 Base Building, Comfort, Farming & Crafting.
+## Integrates deterministic chunk streaming, dynamic tides, drag-to-place building
+## with M2-01 auto-tiled walls & Smart Gates, ADD-02 floors/ghosts/damage cracks,
+## EnclosureChecker BFS flood-fill & Base Comfort Score, Safe Rest fast-forward,
+## M2-08 4-stage crops, M2-02B fish traps, M2-05/M2-09 animated stations, ADD-03 decor,
+## UI-00 Inventory & Crafting modals, and proximity procedural AudioManager.
 
 const MAP_H: int = 24
 const TILE_PX: int = 16
 const ATLAS_WATER_PATH: String = "res://assets/art_sliced/terrain/m0_01_tiles/m0_01_seamless_atlas.png"
 const ATLAS_GROUND_PATH: String = "res://assets/art_sliced/terrain/m0_02_atlas.png"
 const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
+const HEARTH_TILE: Vector2i = Vector2i(20, 9)
+
+const FLOOR_IDS: Array[String] = ["floor_redwood", "floor_driftwood", "floor_cobble", "floor_reed"]
+const STATION_TO_PILLAR: Dictionary = {
+	"workbench": "Tools",
+	"furnace": "Refine",
+	"cooking_pot": "Cooking",
+	"alchemy_table": "Alchemy",
+	"rune_anvil": "Refine",
+}
 
 @onready var water_layer: TileMapLayer = $WaterLayer
 @onready var ground_layer: TileMapLayer = $GroundLayer
 @onready var cliff_layer: TileMapLayer = $CliffLayer
+@onready var floor_layer: TileMapLayer = $FloorLayer
 @onready var clutter_layer: TileMapLayer = $ClutterLayer
-@onready var chunk_nodes_root: Node2D = $ChunkNodes
 @onready var entities: Node2D = $Entities
 @onready var survivor: CharacterBody2D = $Entities/Survivor
 @onready var hearth: StaticBody2D = $Entities/CampfireHearth
@@ -33,11 +44,25 @@ const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
 @onready var hud: CanvasLayer = $CoastalHUD
 
 var _chunk_manager: ChunkManager = ChunkManager.new()
-var _loaded_chunk_containers: Dictionary = {}  # cx -> Array[Node] (direct children of Entities for true Y-sorting!)
+var _loaded_chunk_containers: Dictionary = {}  # cx -> Array[Node]
 var _chunk_water_cells: Dictionary = {}        # cx -> { deep, shallow, surf }
 var _harvest_nodes: Array[HarvestNode] = []
+var _structure_nodes: Dictionary = {}          # "tx,ty" -> Node2D
+var _gate_entries: Dictionary = {}             # "tx,ty" -> { spr, col, tier, open, pos }
 var _last_center_cx: int = 999999
 var _last_tide: int = -1
+
+var _enclosure_result: Dictionary = {"enclosed": false, "interior_tiles": [], "perimeter_tiles": [], "hit_bound": false}
+var _enclosure_dirty: bool = true
+
+var _build_item_id: String = "wall"
+var _build_demolish: bool = false
+var _build_dragging: bool = false
+var _last_drag_tile: Vector2i = Vector2i(-9999, -9999)
+var _hover_tile: Vector2i = Vector2i(20, 10)
+var _ghost_sprite: Sprite2D = null
+var _ghost_piece_preview: Sprite2D = null
+var _ghost_border: Line2D = null
 
 var _water_anim_timer: float = 0.0
 var _water_frame_idx: int = 0
@@ -52,6 +77,7 @@ func _ready() -> void:
 	_populate_camp_props()
 	_setup_bounds()
 	_setup_sunbeams()
+	_setup_build_ghost()
 
 	camera.limit_left = -1000000
 	camera.limit_top = 0
@@ -60,31 +86,403 @@ func _ready() -> void:
 
 	survivor.global_position = Vector2(320.0, 184.0)
 	hearth.global_position = HEARTH_POS
+
 	survivor.action_triggered.connect(_on_survivor_action)
 	TimeManager.tide_changed.connect(_on_tide_changed)
+	TimeManager.hour_passed.connect(_on_hour_passed)
+	SaveManager.structures_changed.connect(_on_structures_changed)
+	hud.connect("build_mode_toggled", _on_build_mode_toggled)
+	hud.connect("build_selection_changed", _on_build_selection_changed)
 
 	hud.call("bind_world", survivor, hearth)
 	_update_streamed_chunks(true)
+	_rebuild_all_placed_visuals()
+	_recompute_enclosure_and_comfort()
 	_apply_lighting()
+	AudioManager.start_ambience()
 
 
 func _exit_tree() -> void:
 	if TimeManager.tide_changed.is_connected(_on_tide_changed):
 		TimeManager.tide_changed.disconnect(_on_tide_changed)
+	if TimeManager.hour_passed.is_connected(_on_hour_passed):
+		TimeManager.hour_passed.disconnect(_on_hour_passed)
+	if SaveManager.structures_changed.is_connected(_on_structures_changed):
+		SaveManager.structures_changed.disconnect(_on_structures_changed)
+	AudioManager.stop_ambience()
 	if is_instance_valid(_chunk_manager):
 		_chunk_manager.free()
 
 
 func _process(delta: float) -> void:
 	_update_streamed_chunks(false)
+	_update_smart_gates()
+	_update_comfort_hud()
 	_apply_lighting()
 	_animate_water(delta)
 	_animate_sunbeams(delta)
 	atmosphere.position.x = survivor.global_position.x - 320.0
 
+	var surf_y: float = float(ChunkManager.get_shoreline_row(TimeManager.current_tide) * TILE_PX)
+	var beach_dist: float = maxf(0.0, surf_y - survivor.global_position.y)
+	var hearth_dist: float = survivor.global_position.distance_to(HEARTH_POS)
+	AudioManager.update_proximity(beach_dist, hearth_dist)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not bool(hud.call("is_build_mode_active")) or bool(hud.call("is_modal_open")):
+		_build_dragging = false
+		return
+
+	var screen_pos := Vector2.ZERO
+	var is_press: bool = false
+	var is_release: bool = false
+	var is_motion: bool = false
+
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		screen_pos = st.position
+		is_press = st.pressed
+		is_release = not st.pressed
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		screen_pos = sd.position
+		is_motion = true
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		screen_pos = mb.position
+		is_press = mb.pressed
+		is_release = not mb.pressed
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		screen_pos = mm.position
+		is_motion = true
+	else:
+		return
+
+	var world_pos: Vector2 = get_canvas_transform().affine_inverse() * screen_pos
+	var tile := Vector2i(int(floor(world_pos.x / float(TILE_PX))), int(floor(world_pos.y / float(TILE_PX))))
+	set_build_preview_tile(tile)
+
+	if is_press:
+		_build_dragging = true
+		_last_drag_tile = Vector2i(-9999, -9999)
+		_apply_build_at_tile(tile)
+	elif is_release:
+		_build_dragging = false
+		_last_drag_tile = Vector2i(-9999, -9999)
+	elif is_motion and _build_dragging:
+		_apply_build_at_tile(tile)
+
+
+func set_build_preview_tile(tile: Vector2i) -> void:
+	_hover_tile = tile
+	if _ghost_sprite == null:
+		return
+	var active: bool = bool(hud.call("is_build_mode_active"))
+	_ghost_sprite.visible = active
+	_ghost_piece_preview.visible = active and not _build_demolish
+	if _ghost_border != null:
+		_ghost_border.visible = active
+	if not active:
+		return
+
+	var center := Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 8))
+	_ghost_sprite.global_position = center
+	_ghost_piece_preview.global_position = center
+	if _ghost_border != null:
+		_ghost_border.global_position = center
+
+	if _build_demolish:
+		var has_any: bool = SaveManager.has_structure(tile) or not SaveManager.get_floor(tile).is_empty()
+		_ghost_sprite.texture = load(BuildManager.GHOST_BLOCKED if has_any else BuildManager.GHOST_VALID) as Texture2D
+		_ghost_sprite.modulate = Color(1.0, 0.55, 0.5, 0.90)
+		if _ghost_border != null:
+			_ghost_border.default_color = Color("#FF5A52")
+		return
+
+	var surf_y: int = ChunkManager.get_shoreline_row(TimeManager.current_tide)
+	var check: Dictionary = BuildManager.check_placement(_build_item_id, tile, SaveManager.placed_structures, SaveManager.placed_floors, surf_y, HEARTH_TILE)
+	var st_name: String = str(check["state"])
+	_ghost_sprite.texture = load(str(check["ghost_tex"])) as Texture2D
+	_ghost_sprite.modulate = Color(1.0, 1.0, 1.0, 0.92)
+	if _ghost_border != null:
+		_ghost_border.default_color = Color("#FFD859") if st_name == "upgrade" else (Color("#5CFF7A") if st_name == "valid" else Color("#FF5A52"))
+
+	var def: Dictionary = BuildManager.find_def(_build_item_id)
+	if not def.is_empty():
+		_ghost_piece_preview.texture = load(str(def["icon"])) as Texture2D
+		var kind: String = str(def["kind"])
+		_ghost_piece_preview.scale = Vector2.ONE * (0.85 if (kind == "wall" or kind == "gate") else (0.95 if kind == "floor" else 0.65))
+		_ghost_piece_preview.offset = Vector2.ZERO if (kind == "floor" or kind == "decor_flat") else Vector2(0, -6)
+		_ghost_piece_preview.modulate = Color(1.0, 1.0, 1.0, 0.72 if st_name != "blocked" else 0.38)
+
+
+func _apply_build_at_tile(tile: Vector2i) -> void:
+	if tile == _last_drag_tile:
+		return
+	_last_drag_tile = tile
+
+	if _build_demolish:
+		var d_res: Dictionary = BuildManager.demolish(tile)
+		if bool(d_res.get("ok", false)):
+			AudioManager.play_harvest_wood()
+			hud.call("show_toast", "Removed %s (refunded)" % str(d_res["removed"]).replace("_", " ").capitalize())
+		return
+
+	var surf_y: int = ChunkManager.get_shoreline_row(TimeManager.current_tide)
+	var p_tile: Vector2i = _world_to_tile(survivor.global_position)
+	var res: Dictionary = BuildManager.place_or_upgrade(_build_item_id, tile, surf_y, HEARTH_TILE, p_tile, true)
+	if bool(res.get("ok", false)):
+		AudioManager.play_build_snap()
+		if str(res.get("action", "")) == "upgrade":
+			var tier_idx: int = clampi(int(res.get("tier", 2)) - 1, 0, 3)
+			hud.call("show_toast", "Upgraded to %s!" % BuildManager.WALL_TIER_NAMES[tier_idx])
+		set_build_preview_tile(tile)
+	else:
+		hud.call("show_toast", str(res.get("reason", "Cannot place here.")))
+
+
+func _on_build_mode_toggled(active: bool) -> void:
+	if _ghost_sprite != null:
+		_ghost_sprite.visible = active
+	if _ghost_piece_preview != null:
+		_ghost_piece_preview.visible = active and not _build_demolish
+	if _ghost_border != null:
+		_ghost_border.visible = active
+	if active:
+		var p_tile: Vector2i = _world_to_tile(survivor.global_position)
+		set_build_preview_tile(p_tile + Vector2i(1, 0))
+
+
+func _on_build_selection_changed(item_id: String, demolish_mode: bool) -> void:
+	_build_item_id = item_id
+	_build_demolish = demolish_mode
+	set_build_preview_tile(_hover_tile)
+
+
+func _on_structures_changed() -> void:
+	_enclosure_dirty = true
+	_rebuild_all_placed_visuals()
+	_recompute_enclosure_and_comfort()
+
 
 func _on_tide_changed(_new_tide: int) -> void:
 	_refresh_all_chunk_tides()
+
+
+func _on_hour_passed(hour: int, _day: int) -> void:
+	var changed: bool = false
+	for k_var in SaveManager.placed_structures.keys():
+		var k: String = str(k_var)
+		var st: Dictionary = SaveManager.placed_structures[k] as Dictionary
+		var sid: String = str(st.get("id", ""))
+		var def: Dictionary = BuildManager.find_def(sid)
+		if def.is_empty():
+			continue
+		var kind: String = str(def["kind"])
+		if kind == "crop":
+			var stage: int = int(st.get("stage", 0))
+			if stage < 3:
+				var hg: int = int(st.get("hours_grown", 0)) + 1
+				st["hours_grown"] = hg
+				var next_stage: int = mini(3, int(floor(float(hg) / 3.0)))
+				if next_stage != stage:
+					st["stage"] = next_stage
+					changed = true
+		elif kind == "fish_trap":
+			if not bool(st.get("filled", false)):
+				var hrs: int = int(st.get("hours_grown", 0)) + 1
+				st["hours_grown"] = hrs
+				if hrs >= 4 or hour == 6:
+					st["filled"] = true
+					changed = true
+
+	if SaveManager.well_rested_hours > 0:
+		SaveManager.well_rested_hours = maxi(0, SaveManager.well_rested_hours - 1)
+
+	if changed:
+		_rebuild_all_placed_visuals()
+
+
+func _rebuild_all_placed_visuals() -> void:
+	# 1. Floors (ADD-02 opaque 16x16 tiles)
+	floor_layer.clear()
+	for k_var in SaveManager.placed_floors.keys():
+		var tile: Vector2i = SaveManager.parse_tile_key(str(k_var))
+		var fid: String = str(SaveManager.placed_floors[k_var])
+		var idx: int = FLOOR_IDS.find(fid)
+		if idx >= 0:
+			floor_layer.set_cell(tile, idx, Vector2i.ZERO)
+
+	# 2. Clear and rebuild placed structures for exact orthogonal auto-tiling & crack decals
+	for n_var in _structure_nodes.values():
+		var n: Node = n_var as Node
+		if is_instance_valid(n):
+			n.queue_free()
+	_structure_nodes.clear()
+	_gate_entries.clear()
+
+	for k_var in SaveManager.placed_structures.keys():
+		var k: String = str(k_var)
+		var tile: Vector2i = SaveManager.parse_tile_key(k)
+		var st: Dictionary = SaveManager.placed_structures[k] as Dictionary
+		var node: Node2D = _spawn_structure_node(k, tile, st)
+		if node != null:
+			entities.add_child(node)
+			_structure_nodes[k] = node
+
+
+func _spawn_structure_node(k: String, tile: Vector2i, st: Dictionary) -> Node2D:
+	var sid: String = str(st.get("id", ""))
+	var def: Dictionary = BuildManager.find_def(sid)
+	if def.is_empty():
+		return null
+
+	var kind: String = str(def["kind"])
+	var pos := Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 12))
+	var tier: int = int(st.get("tier", 1))
+	var hp: float = float(st.get("hp", 100.0))
+	var max_hp: float = float(st.get("max_hp", 100.0))
+
+	if kind == "wall" or kind == "gate":
+		var is_gate: bool = (kind == "gate")
+		var sb := StaticBody2D.new()
+		sb.position = pos
+		var col := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(16.0, 12.0)
+		col.shape = rect
+		col.position = Vector2(0, -4)
+		sb.add_child(col)
+
+		var spr := Sprite2D.new()
+		var piece: int = 3 if is_gate else BuildManager.compute_wall_piece(tile, SaveManager.placed_structures)
+		spr.texture = load(BuildManager.get_wall_texture_path(is_gate, tier, piece, false)) as Texture2D
+		spr.scale = Vector2(0.84, 0.84)
+		spr.offset = Vector2(0, -10)
+		sb.add_child(spr)
+
+		var crack_path: String = BuildManager.get_damage_crack_path(tier >= 3, hp, max_hp)
+		if not crack_path.is_empty():
+			var cr := Sprite2D.new()
+			cr.texture = load(crack_path) as Texture2D
+			cr.offset = Vector2(0, -8)
+			cr.modulate = Color(1, 1, 1, 0.85)
+			sb.add_child(cr)
+
+		if is_gate:
+			_gate_entries[k] = {"spr": spr, "col": col, "tier": tier, "open": false, "pos": pos}
+		return sb
+
+	var is_solid: bool = bool(def.get("solid", false))
+	var root: Node2D
+	if is_solid:
+		var body := StaticBody2D.new()
+		var cs := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(14.0, 10.0)
+		cs.shape = box
+		cs.position = Vector2(0, -3)
+		body.add_child(cs)
+		root = body
+	else:
+		root = Node2D.new()
+	root.position = pos
+
+	if kind == "decor_flat":
+		root.z_index = -1
+
+	if kind == "station_anim" or kind == "camp_anim":
+		var sheet: String = str(def["sheet"])
+		var row: int = int(def["row"])
+		var c0: int = int(def.get("c0", 0))
+		var fcnt: int = int(def.get("frames", 4))
+		var frames := SpriteFrames.new()
+		frames.add_animation(&"idle")
+		frames.set_animation_loop(&"idle", true)
+		frames.set_animation_speed(&"idle", 3.5)
+		for i in range(fcnt):
+			var tx: Texture2D = load("res://assets/art_sliced/base/%s/r%d_c%d.png" % [sheet, row, c0 + i]) as Texture2D
+			if tx != null:
+				frames.add_frame(&"idle", tx)
+		var anim := AnimatedSprite2D.new()
+		anim.sprite_frames = frames
+		var anim_sc: float = 0.86 if sid == "windmill" else (0.72 if kind == "camp_anim" else 0.64)
+		anim.scale = Vector2(anim_sc, anim_sc)
+		anim.offset = Vector2(0, -16 if sid == "windmill" or sid == "camp_banner" else -11)
+		anim.play(&"idle")
+		root.add_child(anim)
+		return root
+
+	var spr := Sprite2D.new()
+	if kind == "crop":
+		var crow: int = int(def["row"])
+		var stage: int = clampi(int(st.get("stage", 0)), 0, 3)
+		spr.texture = load("res://assets/art_sliced/base/m2_08/r%d_c%d.png" % [crow, stage]) as Texture2D
+		spr.scale = Vector2(0.76, 0.76)
+		spr.offset = Vector2(0, -8)
+	elif kind == "fish_trap":
+		var filled: bool = bool(st.get("filled", false))
+		spr.texture = load("res://assets/art_sliced/base/m2_02b/%s.png" % ("r0_c2" if filled else "r0_c1")) as Texture2D
+		spr.scale = Vector2(0.68, 0.68)
+		spr.offset = Vector2(0, -6)
+	else:
+		spr.texture = load(str(def["icon"])) as Texture2D
+		var sc: float = 0.68 if kind == "decor_flat" else 0.64
+		spr.scale = Vector2(sc, sc)
+		spr.offset = Vector2.ZERO if kind == "decor_flat" else Vector2(0, -10)
+	root.add_child(spr)
+	return root
+
+
+func _update_smart_gates() -> void:
+	for g_var in _gate_entries.values():
+		var gd: Dictionary = g_var as Dictionary
+		var d: float = survivor.global_position.distance_to(gd["pos"] as Vector2)
+		var cur_open: bool = bool(gd["open"])
+		var should_open: bool = (d <= 28.0) if not cur_open else (d <= 36.0)
+		if should_open != cur_open:
+			gd["open"] = should_open
+			var spr: Sprite2D = gd["spr"] as Sprite2D
+			var col: CollisionShape2D = gd["col"] as CollisionShape2D
+			if is_instance_valid(spr):
+				spr.texture = load(BuildManager.get_wall_texture_path(true, int(gd["tier"]), 3, should_open)) as Texture2D
+			if is_instance_valid(col):
+				col.disabled = should_open
+			AudioManager.play_gate_toggle()
+
+
+func _recompute_enclosure_and_comfort() -> void:
+	var origin: Vector2i = HEARTH_TILE
+	# Check from a placed bed if one exists and hearth isn't enclosed
+	var res: Dictionary = EnclosureChecker.check_enclosure(origin, SaveManager.placed_structures)
+	if not bool(res["enclosed"]):
+		for k_var in SaveManager.placed_structures.keys():
+			var st: Dictionary = SaveManager.placed_structures[k_var] as Dictionary
+			if str(st.get("id", "")) == "bed":
+				var bed_res: Dictionary = EnclosureChecker.check_enclosure(SaveManager.parse_tile_key(str(k_var)), SaveManager.placed_structures)
+				if bool(bed_res["enclosed"]):
+					res = bed_res
+					break
+	_enclosure_result = res
+	_enclosure_dirty = false
+	_update_comfort_hud()
+
+
+func _update_comfort_hud() -> void:
+	if _enclosure_dirty:
+		_recompute_enclosure_and_comfort()
+	var near_hearth: bool = survivor.global_position.distance_to(HEARTH_POS) <= 84.0
+	var enclosed: bool = bool(_enclosure_result.get("enclosed", false))
+	var score: int = EnclosureChecker.compute_comfort_score(enclosed, near_hearth, SaveManager.placed_floors.size(), SaveManager.placed_structures)
+	hud.call("set_comfort_state", score, enclosed)
+
+
+func _world_to_tile(world_pos: Vector2) -> Vector2i:
+	return Vector2i(int(floor(world_pos.x / float(TILE_PX))), int(floor(world_pos.y / float(TILE_PX))))
 
 
 func _update_streamed_chunks(force: bool) -> void:
@@ -113,12 +511,10 @@ func _load_chunk(cx: int) -> void:
 
 	var spawned: Array[Node] = []
 	_loaded_chunk_containers[cx] = spawned
-
 	_paint_chunk_terrain(cx, start_x, surf_y)
 
 	var loot_exposed: bool = ChunkManager.is_low_tide_loot_exposed(TimeManager.current_tide)
 
-	# 1. Harvestable M1-01 resource nodes (added directly to Entities for crisp Y-sorting with Survivor!)
 	for res_entry in (data["resources"] as Array):
 		var rd: Dictionary = res_entry as Dictionary
 		var r_id: String = str(rd["id"])
@@ -135,7 +531,6 @@ func _load_chunk(cx: int) -> void:
 		spawned.append(node)
 		_harvest_nodes.append(node)
 
-	# 2. ADD-04 Low-Tide Beach Loot
 	for loot_entry in (data["loot"] as Array):
 		var ld: Dictionary = loot_entry as Dictionary
 		var l_id: String = str(ld["id"])
@@ -152,7 +547,6 @@ func _load_chunk(cx: int) -> void:
 		spawned.append(node)
 		_harvest_nodes.append(node)
 
-	# 3. M1-07 Ambient Coastal Wildlife
 	for w_idx in range((data["wildlife"] as Array).size()):
 		var wd: Dictionary = (data["wildlife"] as Array)[w_idx] as Dictionary
 		var tile: Vector2i = wd["tile"] as Vector2i
@@ -161,7 +555,6 @@ func _load_chunk(cx: int) -> void:
 		entities.add_child(critter)
 		spawned.append(critter)
 
-	# 4. M1-09 Swaying Nature Loops
 	for nl_entry in (data["nature_loops"] as Array):
 		var nd: Dictionary = nl_entry as Dictionary
 		var tile: Vector2i = nd["tile"] as Vector2i
@@ -221,7 +614,6 @@ func _paint_chunk_terrain(cx: int, start_x: int, surf_y: int) -> void:
 			water_layer.erase_cell(cell)
 			cliff_layer.erase_cell(cell)
 
-			# Water & surf bands (M0-01 seamless periodic atlas)
 			if y >= surf_y + 3:
 				water_layer.set_cell(cell, 0, Vector2i(0, 0))
 				deep_cells.append(cell)
@@ -232,13 +624,12 @@ func _paint_chunk_terrain(cx: int, start_x: int, surf_y: int) -> void:
 				water_layer.set_cell(cell, 0, Vector2i(0, 2))
 				surf_cells.append(cell)
 
-			# Ground bands (M0-02)
 			if y >= surf_y - 1 and y < surf_y:
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 5)) # wet sand
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 5))
 			elif y >= 13 and y < surf_y - 1:
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 0)) # dry sand
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 0))
 			elif y == 12:
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(8, 9), 0)) # grass-sand edge
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(8, 9), 0))
 			elif y <= 11:
 				var roll: float = rng.randf()
 				if roll < 0.08:
@@ -252,7 +643,6 @@ func _paint_chunk_terrain(cx: int, start_x: int, surf_y: int) -> void:
 				else:
 					ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
 
-			# North slate cliff plateau (with stone stairs on camp chunk x=19,20)
 			if y <= 2:
 				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
 			elif y == 3:
@@ -269,7 +659,6 @@ func _paint_chunk_terrain(cx: int, start_x: int, surf_y: int) -> void:
 				cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 4))
 
 	if is_camp_chunk:
-		# Winding stone path & organic scalloped grass-to-dirt campfire clearing
 		for py in range(5, 8):
 			ground_layer.set_cell(Vector2i(19, py), 0, Vector2i(10, 2) if py % 2 == 0 else Vector2i(5, 2))
 			ground_layer.set_cell(Vector2i(20, py), 0, Vector2i(11, 2) if py % 2 == 1 else Vector2i(9, 2))
@@ -296,7 +685,6 @@ func _paint_chunk_terrain(cx: int, start_x: int, surf_y: int) -> void:
 		ground_layer.set_cell(Vector2i(18, 10), 0, Vector2i(0, 3))
 		ground_layer.set_cell(Vector2i(22, 10), 0, Vector2i(1, 3))
 
-	# Coastal clutter (M0-03)
 	for _i in range(6):
 		var sx: int = rng.randi_range(start_x + 1, start_x + ChunkManager.CHUNK_TILES - 2)
 		var sy: int = rng.randi_range(13, maxi(13, surf_y - 2))
@@ -424,6 +812,19 @@ func _setup_tilesets() -> void:
 	ground_layer.tile_set = ground_ts
 	cliff_layer.tile_set = ground_ts
 
+	var floor_ts := TileSet.new()
+	floor_ts.tile_size = Vector2i(TILE_PX, TILE_PX)
+	for i in range(FLOOR_IDS.size()):
+		var f_tex: Texture2D = load(str(BuildManager.FLOOR_TEXTURES[FLOOR_IDS[i]])) as Texture2D
+		if f_tex == null:
+			continue
+		var f_src := TileSetAtlasSource.new()
+		f_src.texture = f_tex
+		f_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
+		f_src.create_tile(Vector2i(0, 0))
+		floor_ts.add_source(f_src, i)
+	floor_layer.tile_set = floor_ts
+
 	var clutter_ts := TileSet.new()
 	clutter_ts.tile_size = Vector2i(TILE_PX, TILE_PX)
 	var src_id: int = 0
@@ -439,6 +840,32 @@ func _setup_tilesets() -> void:
 			clutter_ts.add_source(c_src, src_id)
 			src_id += 1
 	clutter_layer.tile_set = clutter_ts
+
+
+func _setup_build_ghost() -> void:
+	_ghost_sprite = Sprite2D.new()
+	_ghost_sprite.z_index = 6
+	_ghost_sprite.scale = Vector2(1.08, 1.08)
+	_ghost_sprite.visible = false
+	add_child(_ghost_sprite)
+
+	_ghost_piece_preview = Sprite2D.new()
+	_ghost_piece_preview.z_index = 7
+	_ghost_piece_preview.visible = false
+	add_child(_ghost_piece_preview)
+
+	_ghost_border = Line2D.new()
+	_ghost_border.z_index = 8
+	_ghost_border.width = 1.5
+	_ghost_border.closed = true
+	_ghost_border.points = PackedVector2Array([
+		Vector2(-8, -8),
+		Vector2(8, -8),
+		Vector2(8, 8),
+		Vector2(-8, 8),
+	])
+	_ghost_border.visible = false
+	add_child(_ghost_border)
 
 
 func _populate_camp_props() -> void:
@@ -541,6 +968,64 @@ func _setup_sunbeams() -> void:
 			_sunbeam_base_xs.append(s.position.x)
 
 
+func _try_interact_structure() -> bool:
+	var best_key: String = ""
+	var best_dist: float = 42.0
+	for k_var in SaveManager.placed_structures.keys():
+		var k: String = str(k_var)
+		var st: Dictionary = SaveManager.placed_structures[k] as Dictionary
+		var sid: String = str(st.get("id", ""))
+		var def: Dictionary = BuildManager.find_def(sid)
+		if def.is_empty():
+			continue
+		var kind: String = str(def["kind"])
+		var interactable: bool = (kind == "crop" and int(st.get("stage", 0)) >= 3) or (kind == "fish_trap" and bool(st.get("filled", false))) or sid == "chest" or sid == "bed" or STATION_TO_PILLAR.has(sid)
+		if not interactable:
+			continue
+		var tile: Vector2i = SaveManager.parse_tile_key(k)
+		var wp := Vector2(float(tile.x * TILE_PX + 8), float(tile.y * TILE_PX + 10))
+		var d: float = survivor.global_position.distance_to(wp)
+		if d < best_dist:
+			best_dist = d
+			best_key = k
+
+	if best_key.is_empty():
+		return false
+
+	var st: Dictionary = SaveManager.placed_structures[best_key] as Dictionary
+	var sid: String = str(st.get("id", ""))
+	var def: Dictionary = BuildManager.find_def(sid)
+	var kind: String = str(def["kind"])
+	if kind == "crop":
+		var yield_item: String = str(def["yield_item"])
+		var yield_qty: int = int(def["yield_qty"])
+		SaveManager.add_item(yield_item, yield_qty)
+		st["stage"] = 0
+		st["hours_grown"] = 0
+		AudioManager.play_harvest_wood()
+		_rebuild_all_placed_visuals()
+		hud.call("show_toast", "+%d %s harvested!" % [yield_qty, RecipeCatalog.get_item_name(yield_item)])
+		return true
+	if kind == "fish_trap":
+		SaveManager.add_item("raw_fish", 2)
+		st["filled"] = false
+		st["hours_grown"] = 0
+		AudioManager.play_craft_done()
+		_rebuild_all_placed_visuals()
+		hud.call("show_toast", "+2 Silver Fish from trap!")
+		return true
+	if sid == "chest":
+		hud.call("open_inventory", false)
+		return true
+	if sid == "bed":
+		_try_rest()
+		return true
+	if STATION_TO_PILLAR.has(sid):
+		hud.call("open_crafting", str(STATION_TO_PILLAR[sid]))
+		return true
+	return false
+
+
 func _try_harvest_nearest() -> bool:
 	var best: HarvestNode = null
 	var best_dist: float = 42.0
@@ -559,29 +1044,50 @@ func _try_harvest_nearest() -> bool:
 	return false
 
 
+func _try_rest() -> void:
+	var near_bed: bool = false
+	for k_var in SaveManager.placed_structures.keys():
+		var st: Dictionary = SaveManager.placed_structures[k_var] as Dictionary
+		if str(st.get("id", "")) == "bed":
+			var bt: Vector2i = SaveManager.parse_tile_key(str(k_var))
+			var wp := Vector2(float(bt.x * TILE_PX + 8), float(bt.y * TILE_PX + 10))
+			if survivor.global_position.distance_to(wp) <= 56.0:
+				near_bed = true
+				break
+	var near_hearth: bool = survivor.global_position.distance_to(HEARTH_POS) <= 78.0
+	if not near_bed and not near_hearth:
+		hud.call("show_toast", "Move near your Bed or Campfire Hearth to rest.")
+		return
+
+	if not bool(_enclosure_result.get("enclosed", false)):
+		hud.call("show_toast", "Enclose camp with walls & a Smart Gate for Safe Rest!")
+		return
+
+	var hrs: int = TimeManager.rest_fast_forward(6.0)
+	SaveManager.player_hp = 100.0
+	SaveManager.player_stamina = 100.0
+	SaveManager.well_rested_hours = 8
+	AudioManager.play_dawn_chime()
+	hud.call("show_toast", "Well-Rested %dh until 06:00 Dawn!" % hrs)
+
+
 func _on_node_harvested(item_id: String, qty: int, display_name: String) -> void:
-	hud.call("show_toast", "+%d %s (%s)" % [qty, item_id.capitalize(), display_name])
+	hud.call("show_toast", "+%d %s (%s)" % [qty, RecipeCatalog.get_item_name(item_id), display_name])
 
 
 func _on_survivor_action(action_name: String) -> void:
 	match action_name:
-		"interact", "attack":
+		"interact":
+			if not _try_interact_structure() and not _try_harvest_nearest():
+				hud.call("show_toast", "Approach crops, traps, stations, trees, or tide loot.")
+		"attack":
 			if not _try_harvest_nearest():
-				hud.call("show_toast", "Move near trees, ore, bushes, or tide loot." if action_name == "interact" else "M1 gathering active! Combat unlocks in M3.")
+				hud.call("show_toast", "Combat horde defense unlocks in Milestone 3.")
 		"rest":
-			if survivor.global_position.distance_to(HEARTH_POS) <= 78.0:
-				var hrs: int = TimeManager.rest_fast_forward(6.0)
-				hud.call("show_toast", "Rested %d hours until 06:00 Dawn." % hrs)
-			else:
-				hud.call("show_toast", "Move closer to the campfire hearth to rest.")
+			_try_rest()
 		"build":
-			hud.call("show_toast", "Base building unlocks in Milestone 2.")
+			hud.call("toggle_build_mode")
 		"inventory":
-			var w: int = SaveManager.get_item_count("wood")
-			var s: int = SaveManager.get_item_count("stone")
-			var b: int = SaveManager.get_item_count("berries")
-			var o: int = SaveManager.get_item_count("ore")
-			var p: int = SaveManager.get_item_count("pearl")
-			hud.call("show_toast", "Bag: Wood %d · Stone %d · Berry %d · Ore %d · Pearl %d" % [w, s, b, o, p])
+			hud.call("open_inventory", false)
 		"map":
 			hud.call("show_toast", "Parchment map unlocks in Milestone 4.")

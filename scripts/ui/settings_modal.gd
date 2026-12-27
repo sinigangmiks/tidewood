@@ -14,6 +14,7 @@ signal closed
 @onready var slider_music: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/MusicRow/Slider
 @onready var slider_ambience: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/AmbienceRow/Slider
 @onready var slider_sfx: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/SFXRow/Slider
+@onready var debug_bar_toggle: CheckButton = $CenterContainer/Panel/VBox/Body/AudioSection/DebugBarRow/Toggle
 
 @onready var updates_section: VBoxContainer = $CenterContainer/Panel/VBox/Body/UpdatesSection
 @onready var current_ver_label: Label = $CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid/CurrentVal
@@ -30,14 +31,24 @@ func _ready() -> void:
 	_sync_audio_sliders()
 	_sync_update_ui()
 
-	tab_audio_btn.pressed.connect(func() -> void: _show_tab(false))
-	tab_updates_btn.pressed.connect(func() -> void: _show_tab(true))
+	tab_audio_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		_show_tab(false)
+	)
+	tab_updates_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		_show_tab(true)
+	)
 	close_btn.pressed.connect(_on_close_pressed)
 
 	slider_master.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"Master", v))
 	slider_music.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"Music", v))
 	slider_ambience.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"Ambience", v))
 	slider_sfx.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"SFX", v))
+	debug_bar_toggle.toggled.connect(func(on: bool) -> void:
+		AudioManager.play_ui_tap()
+		GameConfig.set_debug_bar_enabled(on)
+	)
 
 	check_btn.pressed.connect(_on_check_pressed)
 	download_btn.pressed.connect(_on_download_pressed)
@@ -88,6 +99,7 @@ func _sync_audio_sliders() -> void:
 	slider_music.set_value_no_signal(GameConfig.get_bus_volume_linear(&"Music"))
 	slider_ambience.set_value_no_signal(GameConfig.get_bus_volume_linear(&"Ambience"))
 	slider_sfx.set_value_no_signal(GameConfig.get_bus_volume_linear(&"SFX"))
+	debug_bar_toggle.set_pressed_no_signal(GameConfig.show_debug_bar)
 
 
 func _sync_update_ui() -> void:
@@ -126,5 +138,6 @@ func _on_download_pressed() -> void:
 
 
 func _on_close_pressed() -> void:
+	AudioManager.play_ui_tap()
 	visible = false
 	closed.emit()

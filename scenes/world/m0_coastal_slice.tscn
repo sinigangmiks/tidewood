@@ -46,6 +46,9 @@ z_index = -2
 [node name="CliffLayer" type="TileMapLayer" parent="."]
 z_index = -1
 
+[node name="FloorLayer" type="TileMapLayer" parent="."]
+z_index = -1
+
 [node name="ClutterLayer" type="TileMapLayer" parent="."]
 
 [node name="ChunkNodes" type="Node2D" parent="."]
