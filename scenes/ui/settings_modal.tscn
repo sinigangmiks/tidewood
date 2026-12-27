@@ -1,7 +1,8 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/settings_modal.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/icon_close.png" id="2_close"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/panel_modal_wood.png" id="2_frame"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/icon_close.png" id="3_close"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dim"]
 bg_color = Color(0.05, 0.06, 0.1, 0.65)
@@ -33,188 +34,210 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(298, 204)
+[node name="Panel" type="TextureRect" parent="CenterContainer"]
+custom_minimum_size = Vector2(316, 212)
 layout_mode = 2
+texture = ExtResource("2_frame")
+expand_mode = 1
+stretch_mode = 0
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Header" type="HBoxContainer" parent="CenterContainer/Panel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="TitleLabel" type="Label" parent="CenterContainer/Panel/VBox/Header"]
-layout_mode = 2
+[node name="TitleLabel" type="Label" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -78.0
+offset_top = 4.0
+offset_right = 78.0
+offset_bottom = 24.0
+grow_horizontal = 2
 text = "SETTINGS"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Spacer" type="Control" parent="CenterContainer/Panel/VBox/Header"]
+[node name="CloseButton" type="TextureButton" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -28.0
+offset_top = 5.0
+offset_right = -9.0
+offset_bottom = 24.0
+grow_horizontal = 0
+texture_normal = ExtResource("3_close")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Pad" type="MarginContainer" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel/Pad"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/separation = 5
 
-[node name="TabAudioButton" type="Button" parent="CenterContainer/Panel/VBox/Header"]
-custom_minimum_size = Vector2(56, 20)
+[node name="HeaderTabs" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="TabAudioButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/HeaderTabs"]
+custom_minimum_size = Vector2(72, 20)
 layout_mode = 2
 theme_override_font_sizes/font_size = 7
 text = "Audio"
 
-[node name="TabUpdatesButton" type="Button" parent="CenterContainer/Panel/VBox/Header"]
-custom_minimum_size = Vector2(60, 20)
+[node name="TabUpdatesButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/HeaderTabs"]
+custom_minimum_size = Vector2(78, 20)
 layout_mode = 2
 theme_override_font_sizes/font_size = 7
 text = "Updates"
 
-[node name="CloseButton" type="TextureButton" parent="CenterContainer/Panel/VBox/Header"]
-custom_minimum_size = Vector2(20, 20)
-layout_mode = 2
-texture_normal = ExtResource("2_close")
-ignore_texture_size = true
-stretch_mode = 5
-
-[node name="Separator" type="HSeparator" parent="CenterContainer/Panel/VBox"]
-layout_mode = 2
-
-[node name="Body" type="MarginContainer" parent="CenterContainer/Panel/VBox"]
+[node name="BodyCard" type="PanelContainer" parent="CenterContainer/Panel/Pad/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/margin_left = 4
-theme_override_constants/margin_top = 2
-theme_override_constants/margin_right = 4
-theme_override_constants/margin_bottom = 2
 
-[node name="AudioSection" type="VBoxContainer" parent="CenterContainer/Panel/VBox/Body"]
+[node name="AudioSection" type="VBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard"]
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 6
 
-[node name="MasterRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/AudioSection"]
+[node name="MasterRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection"]
 layout_mode = 2
 
-[node name="Name" type="Label" parent="CenterContainer/Panel/VBox/Body/AudioSection/MasterRow"]
-custom_minimum_size = Vector2(72, 0)
+[node name="Name" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MasterRow"]
+custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 text = "Master"
 
-[node name="Slider" type="HSlider" parent="CenterContainer/Panel/VBox/Body/AudioSection/MasterRow"]
+[node name="Slider" type="HSlider" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MasterRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 1.0
 
-[node name="MusicRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/AudioSection"]
+[node name="MusicRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection"]
 layout_mode = 2
 
-[node name="Name" type="Label" parent="CenterContainer/Panel/VBox/Body/AudioSection/MusicRow"]
-custom_minimum_size = Vector2(72, 0)
+[node name="Name" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MusicRow"]
+custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 text = "Music"
 
-[node name="Slider" type="HSlider" parent="CenterContainer/Panel/VBox/Body/AudioSection/MusicRow"]
+[node name="Slider" type="HSlider" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MusicRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 0.85
 
-[node name="AmbienceRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/AudioSection"]
+[node name="AmbienceRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection"]
 layout_mode = 2
 
-[node name="Name" type="Label" parent="CenterContainer/Panel/VBox/Body/AudioSection/AmbienceRow"]
-custom_minimum_size = Vector2(72, 0)
+[node name="Name" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/AmbienceRow"]
+custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 text = "Ambience"
 
-[node name="Slider" type="HSlider" parent="CenterContainer/Panel/VBox/Body/AudioSection/AmbienceRow"]
+[node name="Slider" type="HSlider" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/AmbienceRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 0.85
 
-[node name="SFXRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/AudioSection"]
+[node name="SFXRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection"]
 layout_mode = 2
 
-[node name="Name" type="Label" parent="CenterContainer/Panel/VBox/Body/AudioSection/SFXRow"]
-custom_minimum_size = Vector2(72, 0)
+[node name="Name" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/SFXRow"]
+custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 text = "SFX"
 
-[node name="Slider" type="HSlider" parent="CenterContainer/Panel/VBox/Body/AudioSection/SFXRow"]
+[node name="Slider" type="HSlider" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/SFXRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 1.0
 
-[node name="DebugBarRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/AudioSection"]
+[node name="DebugBarRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection"]
 layout_mode = 2
 
-[node name="Name" type="Label" parent="CenterContainer/Panel/VBox/Body/AudioSection/DebugBarRow"]
+[node name="Name" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/DebugBarRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Developer Debug Bar"
 
-[node name="Toggle" type="CheckButton" parent="CenterContainer/Panel/VBox/Body/AudioSection/DebugBarRow"]
+[node name="Toggle" type="CheckButton" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/DebugBarRow"]
 layout_mode = 2
 
-[node name="UpdatesSection" type="VBoxContainer" parent="CenterContainer/Panel/VBox/Body"]
+[node name="UpdatesSection" type="VBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard"]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
-[node name="VersionsGrid" type="GridContainer" parent="CenterContainer/Panel/VBox/Body/UpdatesSection"]
+[node name="VersionsGrid" type="GridContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 2
 columns = 2
 
-[node name="CurrentKey" type="Label" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid"]
+[node name="CurrentKey" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/VersionsGrid"]
 layout_mode = 2
 text = "Current Version:"
 
-[node name="CurrentVal" type="Label" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid"]
+[node name="CurrentVal" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/VersionsGrid"]
 layout_mode = 2
-text = "v0.1.0"
+text = "v0.3.0"
 
-[node name="LatestKey" type="Label" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid"]
+[node name="LatestKey" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/VersionsGrid"]
 layout_mode = 2
 text = "Latest Release:"
 
-[node name="LatestVal" type="Label" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid"]
+[node name="LatestVal" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/VersionsGrid"]
 layout_mode = 2
 text = "—"
 
-[node name="StatusLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/UpdatesSection"]
+[node name="StatusLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection"]
 layout_mode = 2
 text = "Tap Check for Updates to look for a new release."
 autowrap_mode = 2
 
-[node name="NotesScroll" type="ScrollContainer" parent="CenterContainer/Panel/VBox/Body/UpdatesSection"]
-custom_minimum_size = Vector2(0, 56)
+[node name="NotesScroll" type="ScrollContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection"]
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="NotesLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/NotesScroll"]
+[node name="NotesLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/NotesScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Release notes appear here after a successful check."
 autowrap_mode = 2
 
-[node name="ButtonsRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/UpdatesSection"]
+[node name="ButtonsRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection"]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="CheckButton" type="Button" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/ButtonsRow"]
-custom_minimum_size = Vector2(114, 22)
+[node name="CheckButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/ButtonsRow"]
+custom_minimum_size = Vector2(106, 22)
 layout_mode = 2
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 6
 text = "Check for Updates"
 
-[node name="DownloadButton" type="Button" parent="CenterContainer/Panel/VBox/Body/UpdatesSection/ButtonsRow"]
-custom_minimum_size = Vector2(114, 22)
+[node name="DownloadButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/ButtonsRow"]
+custom_minimum_size = Vector2(106, 22)
 layout_mode = 2
 disabled = true
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 6
 text = "Download Update"

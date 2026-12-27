@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/crafting_modal.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_00/panel_wood_frame.png" id="2_frame"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/panel_modal_wood.png" id="2_frame"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_02/icon_close.png" id="3_close"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dim"]
@@ -35,11 +35,39 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Frame" type="TextureRect" parent="CenterContainer"]
-custom_minimum_size = Vector2(326, 208)
+custom_minimum_size = Vector2(336, 214)
 layout_mode = 2
 texture = ExtResource("2_frame")
 expand_mode = 1
 stretch_mode = 0
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Frame"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -78.0
+offset_top = 4.0
+offset_right = 78.0
+offset_bottom = 24.0
+grow_horizontal = 2
+text = "CRAFTING"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CloseButton" type="TextureButton" parent="CenterContainer/Frame"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -28.0
+offset_top = 5.0
+offset_right = -9.0
+offset_bottom = 24.0
+grow_horizontal = 0
+texture_normal = ExtResource("3_close")
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="Pad" type="MarginContainer" parent="CenterContainer/Frame"]
 layout_mode = 1
@@ -48,47 +76,35 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 14
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
 
 [node name="VBox" type="VBoxContainer" parent="CenterContainer/Frame/Pad"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Header" type="HBoxContainer" parent="CenterContainer/Frame/Pad/VBox"]
+[node name="TabsRow" type="HBoxContainer" parent="CenterContainer/Frame/Pad/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
-[node name="TitleLabel" type="Label" parent="CenterContainer/Frame/Pad/VBox/Header"]
-layout_mode = 2
-text = "CRAFTING"
-
-[node name="Spacer" type="Control" parent="CenterContainer/Frame/Pad/VBox/Header"]
+[node name="PillarTabs" type="HBoxContainer" parent="CenterContainer/Frame/Pad/VBox/TabsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
-[node name="OpenBagBtn" type="Button" parent="CenterContainer/Frame/Pad/VBox/Header"]
-custom_minimum_size = Vector2(38, 18)
+[node name="OpenBagBtn" type="Button" parent="CenterContainer/Frame/Pad/VBox/TabsRow"]
+custom_minimum_size = Vector2(40, 19)
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
 text = "Bag"
 
-[node name="CloseButton" type="TextureButton" parent="CenterContainer/Frame/Pad/VBox/Header"]
-custom_minimum_size = Vector2(18, 18)
-layout_mode = 2
-texture_normal = ExtResource("3_close")
-ignore_texture_size = true
-stretch_mode = 5
-
-[node name="PillarTabs" type="HBoxContainer" parent="CenterContainer/Frame/Pad/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
 [node name="RecipeScroll" type="ScrollContainer" parent="CenterContainer/Frame/Pad/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
 
 [node name="RecipeList" type="VBoxContainer" parent="CenterContainer/Frame/Pad/VBox/RecipeScroll"]
 layout_mode = 2
@@ -97,5 +113,5 @@ theme_override_constants/separation = 4
 
 [node name="HintLabel" type="Label" parent="CenterContainer/Frame/Pad/VBox"]
 layout_mode = 2
-text = "Ingredients pull automatically from Backpack + nearby Storage Chests."
+text = "Pulls ingredients from Backpack + nearby Storage Chests."
 horizontal_alignment = 1

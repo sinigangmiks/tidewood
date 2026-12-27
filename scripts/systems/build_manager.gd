@@ -3,12 +3,14 @@ extends RefCounted
 
 ## Base-building catalog, orthogonal auto-tiling for 4-tier M2-01 walls & Smart Gates,
 ## ADD-02 placement ghost validation & crack damage overlays, interior floors,
-## and SaveManager persistence for Tidewood Milestone 2.
+## Milestone 3 automated Defenses (using canonical M3-09B rolling spike drum!),
+## and wall damage / repair helpers.
 
 const CATEGORIES: Array[String] = [
 	"Walls & Gates",
 	"Floors",
 	"Stations",
+	"Defenses",
 	"Farming & Traps",
 	"Comfort Decor",
 ]
@@ -43,35 +45,45 @@ const BUILD_ITEMS: Array[Dictionary] = [
 	{"id": "floor_cobble", "cat": "Floors", "name": "Cobble", "icon": "res://assets/art_sliced/base/add_02/r0_c2.png", "kind": "floor", "cost": {"stone": 1}},
 	{"id": "floor_reed", "cat": "Floors", "name": "Reed Mat", "icon": "res://assets/art_sliced/base/add_02/r0_c3.png", "kind": "floor", "cost": {"flax_reeds": 1}},
 	# Stations (M2-02, M2-05, M2-09)
-	{"id": "workbench", "cat": "Stations", "name": "Workbench", "icon": "res://assets/art_sliced/base/m2_02/r0_c0.png", "kind": "station", "solid": true, "cost": {"driftwood": 3}},
+	{"id": "workbench", "cat": "Stations", "name": "Bench", "icon": "res://assets/art_sliced/base/m2_02/r0_c0.png", "kind": "station", "solid": true, "cost": {"driftwood": 3}},
 	{"id": "chest", "cat": "Stations", "name": "Chest", "icon": "res://assets/art_sliced/base/m2_02/r0_c1.png", "kind": "station", "solid": true, "cost": {"driftwood": 3}},
 	{"id": "shelter", "cat": "Stations", "name": "Canopy", "icon": "res://assets/art_sliced/base/m2_02/r1_c0.png", "kind": "decor", "solid": false, "cost": {"driftwood": 4, "flax_reeds": 2}},
 	{"id": "furnace", "cat": "Stations", "name": "Furnace", "icon": "res://assets/art_sliced/base/m2_05/r0_c0.png", "kind": "station_anim", "solid": true, "row": 0, "sheet": "m2_05", "cost": {"stone": 4}},
-	{"id": "cooking_pot", "cat": "Stations", "name": "Cook Pot", "icon": "res://assets/art_sliced/base/m2_05/r1_c0.png", "kind": "station_anim", "solid": true, "row": 1, "sheet": "m2_05", "cost": {"stone": 2, "driftwood": 2}},
+	{"id": "cooking_pot", "cat": "Stations", "name": "Pot", "icon": "res://assets/art_sliced/base/m2_05/r1_c0.png", "kind": "station_anim", "solid": true, "row": 1, "sheet": "m2_05", "cost": {"stone": 2, "driftwood": 2}},
 	{"id": "alchemy_table", "cat": "Stations", "name": "Alchemy", "icon": "res://assets/art_sliced/base/m2_05/r2_c0.png", "kind": "station_anim", "solid": true, "row": 2, "c0": 0, "frames": 2, "sheet": "m2_05", "cost": {"redwood_log": 2, "stone": 2}},
-	{"id": "rune_anvil", "cat": "Stations", "name": "Rune Anvil", "icon": "res://assets/art_sliced/base/m2_05/r2_c2.png", "kind": "station_anim", "solid": true, "row": 2, "c0": 2, "frames": 2, "sheet": "m2_05", "cost": {"stone": 3, "iron_ingot": 1}},
+	{"id": "rune_anvil", "cat": "Stations", "name": "Anvil", "icon": "res://assets/art_sliced/base/m2_05/r2_c2.png", "kind": "station_anim", "solid": true, "row": 2, "c0": 2, "frames": 2, "sheet": "m2_05", "cost": {"stone": 3, "iron_ingot": 1}},
 	{"id": "fish_smoker", "cat": "Stations", "name": "Smoker", "icon": "res://assets/art_sliced/base/m2_09/r0_c0.png", "kind": "camp_anim", "solid": true, "row": 0, "sheet": "m2_09", "cost": {"driftwood": 3, "stone": 1}},
 	{"id": "camp_banner", "cat": "Stations", "name": "Banner", "icon": "res://assets/art_sliced/base/m2_09/r1_c0.png", "kind": "camp_anim", "solid": false, "row": 1, "sheet": "m2_09", "cost": {"driftwood": 2, "flax_reeds": 2}},
-	{"id": "rain_barrel", "cat": "Stations", "name": "Rain Barrel", "icon": "res://assets/art_sliced/base/m2_09/r2_c0.png", "kind": "camp_anim", "solid": true, "row": 2, "sheet": "m2_09", "cost": {"redwood_log": 2}},
-	{"id": "windmill", "cat": "Stations", "name": "Windmill", "icon": "res://assets/art_sliced/base/m2_09/r3_c0.png", "kind": "camp_anim", "solid": true, "row": 3, "sheet": "m2_09", "cost": {"redwood_log": 3, "flax_reeds": 2}},
+	{"id": "rain_barrel", "cat": "Stations", "name": "Barrel", "icon": "res://assets/art_sliced/base/m2_09/r2_c0.png", "kind": "camp_anim", "solid": true, "row": 2, "sheet": "m2_09", "cost": {"redwood_log": 2}},
+	{"id": "windmill", "cat": "Stations", "name": "Mill", "icon": "res://assets/art_sliced/base/m2_09/r3_c0.png", "kind": "camp_anim", "solid": true, "row": 3, "sheet": "m2_09", "cost": {"redwood_log": 3, "flax_reeds": 2}},
+	# Defenses (M3-03, M3-06, M3-07, M3-08, canonical M3-09B)
+	{"id": "spike_barrier", "cat": "Defenses", "name": "Spikes", "icon": "res://assets/art_sliced/base/m3_03/r0_c2.png", "kind": "defense", "solid": false, "cost": {"driftwood": 3}},
+	{"id": "saw_trap", "cat": "Defenses", "name": "Saw", "icon": "res://assets/art_sliced/vfx/m3_06/r0_c0.png", "kind": "defense", "solid": false, "cost": {"driftwood": 2, "iron_ore": 2}},
+	{"id": "rolling_drum", "cat": "Defenses", "name": "Drum", "icon": "res://assets/art_sliced/base/m3_09b/r0_c0.png", "kind": "defense", "solid": false, "cost": {"redwood_log": 2, "iron_ore": 2}},
+	{"id": "rune_post", "cat": "Defenses", "name": "Rune", "icon": "res://assets/art_sliced/vfx/m3_06/r2_c0.png", "kind": "defense", "solid": true, "cost": {"stone": 2, "sea_crystal": 1}},
+	{"id": "ember_brazier", "cat": "Defenses", "name": "Brazier", "icon": "res://assets/art_sliced/vfx/m3_06/r2_c2.png", "kind": "defense", "solid": true, "cost": {"stone": 2, "driftwood": 2}},
+	{"id": "mist_totem", "cat": "Defenses", "name": "Mist", "icon": "res://assets/art_sliced/vfx/m3_06/r1_c0.png", "kind": "defense", "solid": true, "cost": {"stone": 2, "pearl_shell": 1}},
+	{"id": "storm_totem", "cat": "Defenses", "name": "Storm", "icon": "res://assets/art_sliced/vfx/m3_06/r1_c2.png", "kind": "defense", "solid": true, "cost": {"stone": 3, "sea_crystal": 1}},
+	{"id": "ballista", "cat": "Defenses", "name": "Ballista", "icon": "res://assets/art_sliced/base/m3_08/r0_c0.png", "kind": "defense", "solid": true, "cost": {"redwood_log": 3, "iron_ore": 2}},
+	{"id": "catapult", "cat": "Defenses", "name": "Catapult", "icon": "res://assets/art_sliced/base/m3_08/r2_c0.png", "kind": "defense", "solid": true, "cost": {"redwood_log": 4, "stone": 3}},
 	# Farming & Traps (M2-08, M2-02B canonical)
 	{"id": "crop_berry", "cat": "Farming & Traps", "name": "Berries", "icon": "res://assets/art_sliced/base/m2_08/r0_c3.png", "kind": "crop", "row": 0, "yield_item": "berries", "yield_qty": 3, "cost": {"berries": 1}},
 	{"id": "crop_tuber", "cat": "Farming & Traps", "name": "Tubers", "icon": "res://assets/art_sliced/base/m2_08/r1_c3.png", "kind": "crop", "row": 1, "yield_item": "tubers", "yield_qty": 3, "cost": {"driftwood": 1}},
 	{"id": "crop_flax", "cat": "Farming & Traps", "name": "Flax", "icon": "res://assets/art_sliced/base/m2_08/r2_c3.png", "kind": "crop", "row": 2, "yield_item": "flax_reeds", "yield_qty": 3, "cost": {"driftwood": 1}},
-	{"id": "crop_kelp", "cat": "Farming & Traps", "name": "Moon-Kelp", "icon": "res://assets/art_sliced/base/m2_08/r3_c3.png", "kind": "crop", "row": 3, "yield_item": "moon_kelp", "yield_qty": 2, "cost": {"berries": 1}},
+	{"id": "crop_kelp", "cat": "Farming & Traps", "name": "Kelp", "icon": "res://assets/art_sliced/base/m2_08/r3_c3.png", "kind": "crop", "row": 3, "yield_item": "moon_kelp", "yield_qty": 2, "cost": {"berries": 1}},
 	{"id": "fish_trap", "cat": "Farming & Traps", "name": "Fish Trap", "icon": "res://assets/art_sliced/base/m2_02b/r0_c1.png", "kind": "fish_trap", "solid": false, "cost": {"driftwood": 2, "flax_reeds": 1}},
 	# Comfort Decor (M2-02B canonical bed + ADD-03)
 	{"id": "bed", "cat": "Comfort Decor", "name": "Bed", "icon": "res://assets/art_sliced/base/m2_02b/r0_c0.png", "kind": "decor", "solid": true, "cost": {"redwood_log": 2, "flax_reeds": 2}},
 	{"id": "rug", "cat": "Comfort Decor", "name": "Rug", "icon": "res://assets/art_sliced/base/add_03/r0_c0.png", "kind": "decor_flat", "solid": false, "cost": {"flax_reeds": 2}},
-	{"id": "candle_table", "cat": "Comfort Decor", "name": "Candle Tbl", "icon": "res://assets/art_sliced/base/add_03/r0_c1.png", "kind": "decor", "solid": true, "cost": {"driftwood": 2}},
+	{"id": "candle_table", "cat": "Comfort Decor", "name": "Candle", "icon": "res://assets/art_sliced/base/add_03/r0_c1.png", "kind": "decor", "solid": true, "cost": {"driftwood": 2}},
 	{"id": "chair_l", "cat": "Comfort Decor", "name": "Chair L", "icon": "res://assets/art_sliced/base/add_03/r0_c2.png", "kind": "decor", "solid": true, "cost": {"driftwood": 1}},
 	{"id": "chair_r", "cat": "Comfort Decor", "name": "Chair R", "icon": "res://assets/art_sliced/base/add_03/r0_c3.png", "kind": "decor", "solid": true, "cost": {"driftwood": 1}},
 	{"id": "potion_shelf", "cat": "Comfort Decor", "name": "Shelf", "icon": "res://assets/art_sliced/base/add_03/r1_c0.png", "kind": "decor", "solid": true, "cost": {"redwood_log": 1, "driftwood": 1}},
 	{"id": "antler_trophy", "cat": "Comfort Decor", "name": "Trophy", "icon": "res://assets/art_sliced/base/add_03/r1_c1.png", "kind": "decor", "solid": false, "cost": {"driftwood": 2}},
-	{"id": "indoor_hearth", "cat": "Comfort Decor", "name": "Brazier", "icon": "res://assets/art_sliced/base/add_03/r1_c2.png", "kind": "decor", "solid": true, "cost": {"stone": 2, "driftwood": 1}},
-	{"id": "ollie_bed", "cat": "Comfort Decor", "name": "Ollie Bed", "icon": "res://assets/art_sliced/base/add_03/r2_c0.png", "kind": "decor_flat", "solid": false, "cost": {"flax_reeds": 2}},
-	{"id": "fenn_bed", "cat": "Comfort Decor", "name": "Fenn Bed", "icon": "res://assets/art_sliced/base/add_03/r2_c1.png", "kind": "decor_flat", "solid": false, "cost": {"flax_reeds": 2}},
-	{"id": "chubby_bed", "cat": "Comfort Decor", "name": "Chubby Bed", "icon": "res://assets/art_sliced/base/add_03/r2_c2.png", "kind": "decor_flat", "solid": false, "cost": {"driftwood": 1, "flax_reeds": 2}},
+	{"id": "indoor_hearth", "cat": "Comfort Decor", "name": "Hearth", "icon": "res://assets/art_sliced/base/add_03/r1_c2.png", "kind": "decor", "solid": true, "cost": {"stone": 2, "driftwood": 1}},
+	{"id": "ollie_bed", "cat": "Comfort Decor", "name": "Ollie", "icon": "res://assets/art_sliced/base/add_03/r2_c0.png", "kind": "decor_flat", "solid": false, "cost": {"flax_reeds": 2}},
+	{"id": "fenn_bed", "cat": "Comfort Decor", "name": "Fenn", "icon": "res://assets/art_sliced/base/add_03/r2_c1.png", "kind": "decor_flat", "solid": false, "cost": {"flax_reeds": 2}},
+	{"id": "chubby_bed", "cat": "Comfort Decor", "name": "Chubby", "icon": "res://assets/art_sliced/base/add_03/r2_c2.png", "kind": "decor_flat", "solid": false, "cost": {"driftwood": 1, "flax_reeds": 2}},
 ]
 
 
@@ -98,10 +110,10 @@ static func compute_wall_piece(tile: Vector2i, structures: Dictionary) -> int:
 	var has_h: bool = e or w
 	var has_v: bool = n or s
 	if has_h and has_v:
-		return 2 # Corner pillar / junction
+		return 2
 	if has_v:
-		return 1 # Vertical wall
-	return 0 # Horizontal wall
+		return 1
+	return 0
 
 
 static func get_wall_texture_path(is_gate: bool, tier: int, piece: int, gate_open: bool = false) -> String:
@@ -123,6 +135,33 @@ static func _get_st(tile: Vector2i, structures: Dictionary) -> Dictionary:
 	return (structures[k] as Dictionary) if structures.has(k) else {}
 
 
+static func damage_structure(tile: Vector2i, amount: float) -> Dictionary:
+	var st: Dictionary = SaveManager.get_structure(tile)
+	if st.is_empty():
+		return {"ok": false, "destroyed": false, "hp": 0.0}
+	var new_hp: float = maxf(0.0, float(st.get("hp", 60.0)) - maxf(0.0, amount))
+	if new_hp <= 0.0:
+		SaveManager.remove_structure(tile)
+		return {"ok": true, "destroyed": true, "hp": 0.0}
+	st["hp"] = new_hp
+	SaveManager.set_structure(tile, st)
+	return {"ok": true, "destroyed": false, "hp": new_hp}
+
+
+static func repair_structure(tile: Vector2i, heal_amount: float = 40.0) -> Dictionary:
+	var st: Dictionary = SaveManager.get_structure(tile)
+	if st.is_empty():
+		return {"ok": false, "repaired": 0.0}
+	var cur_hp: float = float(st.get("hp", 60.0))
+	var max_hp: float = float(st.get("max_hp", 60.0))
+	if cur_hp >= max_hp:
+		return {"ok": false, "repaired": 0.0}
+	var next_hp: float = minf(max_hp, cur_hp + heal_amount)
+	st["hp"] = next_hp
+	SaveManager.set_structure(tile, st)
+	return {"ok": true, "repaired": next_hp - cur_hp, "hp": next_hp}
+
+
 static func check_placement(item_id: String, tile: Vector2i, structures: Dictionary, floors: Dictionary, surf_row: int, hearth_tile: Vector2i) -> Dictionary:
 	var def: Dictionary = find_def(item_id)
 	if def.is_empty():
@@ -140,7 +179,6 @@ static func check_placement(item_id: String, tile: Vector2i, structures: Diction
 			return {"state": "blocked", "reason": "Occupied", "ghost_tex": GHOST_BLOCKED, "target_tier": 1}
 		return {"state": "valid", "reason": "Valid surf trap", "ghost_tex": GHOST_VALID, "target_tier": 1}
 
-	# Land structures & floors must be between cliff floor (y=6) and shoreline water (y < surf_row)
 	if tile.y < 6 or tile.y >= surf_row:
 		return {"state": "blocked", "reason": "Must place on dry ground", "ghost_tex": GHOST_BLOCKED, "target_tier": 1}
 

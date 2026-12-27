@@ -1,7 +1,8 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/character_creator.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/vfx/m0_07/shadow_sm.png" id="2_shadow"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/panel_modal_wood.png" id="2_frame"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/vfx/m0_07/shadow_sm.png" id="3_shadow"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dim"]
 bg_color = Color(0.05, 0.06, 0.1, 0.72)
@@ -33,111 +34,135 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(348, 212)
+[node name="Panel" type="TextureRect" parent="CenterContainer"]
+custom_minimum_size = Vector2(360, 220)
 layout_mode = 2
+texture = ExtResource("2_frame")
+expand_mode = 1
+stretch_mode = 0
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel"]
+[node name="HeaderLabel" type="Label" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -96.0
+offset_top = 4.0
+offset_right = 96.0
+offset_bottom = 24.0
+grow_horizontal = 2
+text = "SURVIVOR"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Pad" type="MarginContainer" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel/Pad"]
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="HeaderLabel" type="Label" parent="CenterContainer/Panel/VBox"]
-layout_mode = 2
-text = "SURVIVOR & STARTER CHARM"
-horizontal_alignment = 1
-
-[node name="Body" type="HBoxContainer" parent="CenterContainer/Panel/VBox"]
+[node name="Body" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
-[node name="PreviewColumn" type="VBoxContainer" parent="CenterContainer/Panel/VBox/Body"]
-custom_minimum_size = Vector2(126, 0)
+[node name="PreviewColumn" type="VBoxContainer" parent="CenterContainer/Panel/Pad/VBox/Body"]
+custom_minimum_size = Vector2(124, 0)
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
-[node name="PreviewFrame" type="PanelContainer" parent="CenterContainer/Panel/VBox/Body/PreviewColumn"]
-custom_minimum_size = Vector2(120, 102)
-layout_mode = 2
-
-[node name="CenterAnchor" type="Control" parent="CenterContainer/Panel/VBox/Body/PreviewColumn/PreviewFrame"]
+[node name="PreviewFrame" type="PanelContainer" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn"]
+custom_minimum_size = Vector2(120, 92)
 layout_mode = 2
 
-[node name="Shadow" type="Sprite2D" parent="CenterContainer/Panel/VBox/Body/PreviewColumn/PreviewFrame/CenterAnchor"]
-position = Vector2(52, 74)
-scale = Vector2(2.6, 2.2)
-texture = ExtResource("2_shadow")
-
-[node name="SurvivorPreview" type="AnimatedSprite2D" parent="CenterContainer/Panel/VBox/Body/PreviewColumn/PreviewFrame/CenterAnchor"]
-position = Vector2(52, 46)
-scale = Vector2(2.4, 2.4)
-
-[node name="TurnButton" type="Button" parent="CenterContainer/Panel/VBox/Body/PreviewColumn"]
-custom_minimum_size = Vector2(0, 18)
+[node name="CenterAnchor" type="Control" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/PreviewFrame"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 7
+
+[node name="Shadow" type="Sprite2D" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/PreviewFrame/CenterAnchor"]
+position = Vector2(52, 66)
+scale = Vector2(2.4, 2.0)
+texture = ExtResource("3_shadow")
+
+[node name="SurvivorPreview" type="AnimatedSprite2D" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/PreviewFrame/CenterAnchor"]
+position = Vector2(52, 40)
+scale = Vector2(2.2, 2.2)
+
+[node name="TurnButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn"]
+custom_minimum_size = Vector2(0, 19)
+layout_mode = 2
+theme_override_font_sizes/font_size = 6
 text = "Turn (Front)"
 
-[node name="CharmNameLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/PreviewColumn"]
+[node name="CharmNameLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn"]
 layout_mode = 2
 text = "Sunstone"
 horizontal_alignment = 1
 
-[node name="CharmDescLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/PreviewColumn"]
+[node name="CharmDescLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/Body/PreviewColumn"]
 layout_mode = 2
 text = "Warmer hearth glow and comfort at camp."
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="OptionsColumn" type="VBoxContainer" parent="CenterContainer/Panel/VBox/Body"]
+[node name="OptionsColumn" type="VBoxContainer" parent="CenterContainer/Panel/Pad/VBox/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
-[node name="SkinLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="SkinLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 text = "Skin Tone"
 
-[node name="SkinRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="SkinRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="HairLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="HairLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 text = "Hair Color"
 
-[node name="HairRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="HairRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="CloakLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="CloakLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 text = "Cloak Color"
 
-[node name="CloakRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="CloakRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="CharmLabel" type="Label" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="CharmLabel" type="Label" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 text = "Starter Charm"
 
-[node name="CharmRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox/Body/OptionsColumn"]
+[node name="CharmRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/Body/OptionsColumn"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Footer" type="HBoxContainer" parent="CenterContainer/Panel/VBox"]
+[node name="Footer" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="BackButton" type="Button" parent="CenterContainer/Panel/VBox/Footer"]
+[node name="BackButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/Footer"]
 custom_minimum_size = Vector2(88, 22)
 layout_mode = 2
 theme_override_font_sizes/font_size = 7
 text = "Back"
 
-[node name="StartButton" type="Button" parent="CenterContainer/Panel/VBox/Footer"]
+[node name="StartButton" type="Button" parent="CenterContainer/Panel/Pad/VBox/Footer"]
 custom_minimum_size = Vector2(124, 22)
 layout_mode = 2
 theme_override_font_sizes/font_size = 7

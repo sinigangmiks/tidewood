@@ -1,13 +1,15 @@
 extends CanvasLayer
 
-## Dedicated untinted HUD CanvasLayer for Tidewood v0.3.0 (Milestone 2).
-## Wrapped in SafeAreaContainer for notched 16:9 / 19.5:9 / 20:9 phones.
-## Includes M0-10 Clock, carved UI-05 bars, UI-07 status buffs (incl. Enclosed & Well-Rested),
-## compact M2-03 resource icon strip, Build Bar, Inventory & Crafting UI-00 modals,
-## Compass Strip, built-in VirtualJoystick, and Settings-gated Debug Bar.
+## Dedicated untinted HUD CanvasLayer for Tidewood v0.4.0.
+## Crafted carved-wood/brass textured UI ONLY (zero flat brown StyleBoxFlat boxes).
+## Floating M0-10 clock dial, compact UI-05 status bars, slim XP bar, UI-07 buffs,
+## smart top-right resource strip (hides zero counts), single-row Build Dock,
+## ornate UI-08 Boss Health Bar & Victory/Defeat ribbons, and Relic Upgrade modal.
 
 signal build_mode_toggled(active: bool)
 signal build_selection_changed(item_id: String, demolish_mode: bool)
+signal debug_boss_requested
+signal relic_selected(relic_id: String)
 
 const TIDE_ICONS: Array[Texture2D] = [
 	preload("res://assets/art_sliced/ui/m0_10/tide_0.png"),
@@ -26,24 +28,26 @@ const TEX_JOY_RING: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joystick_knob.png")
 
 const CAT_SHORT_LABELS: Dictionary = {
-	"Walls & Gates": "Walls",
-	"Floors": "Floors",
-	"Stations": "Stations",
+	"Walls & Gates": "Wall",
+	"Floors": "Flr",
+	"Stations": "Stn",
+	"Defenses": "Def",
 	"Farming & Traps": "Farm",
-	"Comfort Decor": "Decor",
+	"Comfort Decor": "Dec",
 }
 
-@onready var clock_panel: PanelContainer = $SafeArea/Root/TopLeftCluster/ClockCluster
-@onready var clock_hand: Line2D = $SafeArea/Root/TopLeftCluster/ClockCluster/HBox/DialWrap/ClockHand
-@onready var time_label: Label = $SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/TimeLabel
-@onready var day_label: Label = $SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/DayLabel
-@onready var tide_icon: TextureRect = $SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/IconsRow/TideIcon
-@onready var weather_icon: TextureRect = $SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/IconsRow/WeatherIcon
-@onready var pips_row: HBoxContainer = $SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/PipsFrame/PipsRow
+@onready var clock_hand: Line2D = $SafeArea/Root/TopLeftCluster/ClockCluster/DialWrap/ClockHand
+@onready var time_label: Label = $SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/TimeRow/TimeLabel
+@onready var day_label: Label = $SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/TimeRow/DayLabel
+@onready var tide_icon: TextureRect = $SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow/TideIcon
+@onready var weather_icon: TextureRect = $SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow/WeatherIcon
+@onready var pips_row: HBoxContainer = $SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow/PipsFrame/PipsRow
 
 @onready var hp_bar: TextureProgressBar = $SafeArea/Root/TopLeftCluster/BarsColumn/HPWrap/Bar
 @onready var stamina_bar: TextureProgressBar = $SafeArea/Root/TopLeftCluster/BarsColumn/StaminaWrap/Bar
 @onready var comfort_bar: TextureProgressBar = $SafeArea/Root/TopLeftCluster/BarsColumn/ComfortWrap/Bar
+@onready var level_label: Label = $SafeArea/Root/TopLeftCluster/XPRow/LevelLabel
+@onready var xp_bar: ProgressBar = $SafeArea/Root/TopLeftCluster/XPRow/XPWrap/XPBar
 
 @onready var wet_badge: TextureRect = $SafeArea/Root/TopLeftCluster/StatusBuffsRow/WetBadge
 @onready var warmth_badge: TextureRect = $SafeArea/Root/TopLeftCluster/StatusBuffsRow/WarmthBadge
@@ -54,10 +58,18 @@ const CAT_SHORT_LABELS: Dictionary = {
 @onready var compass_pin: TextureRect = $SafeArea/Root/CompassWrap/HomePin
 @onready var compass_dir_lbl: Label = $SafeArea/Root/CompassWrap/DirLabel
 
-@onready var resource_strip_btn: Button = $SafeArea/Root/TopRight/Row/ResourceStripBtn
+@onready var boss_bar_wrap: Control = $SafeArea/Root/BossBarWrap
+@onready var boss_name_label: Label = $SafeArea/Root/BossBarWrap/BossName
+@onready var boss_bar: TextureProgressBar = $SafeArea/Root/BossBarWrap/BossBar
+
+@onready var resource_strip_panel: PanelContainer = $SafeArea/Root/TopRight/Row/ResourceStripBtn
+@onready var wood_ic: TextureRect = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/WoodIc
 @onready var wood_val: Label = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/WoodVal
+@onready var stone_ic: TextureRect = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/StoneIc
 @onready var stone_val: Label = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/StoneVal
+@onready var berry_ic: TextureRect = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/BerryIc
 @onready var berry_val: Label = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/BerryVal
+@onready var ore_ic: TextureRect = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/OreIc
 @onready var ore_val: Label = $SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox/OreVal
 
 @onready var menu_btn: TextureButton = $SafeArea/Root/TopRight/Row/MenuButton
@@ -69,12 +81,13 @@ const CAT_SHORT_LABELS: Dictionary = {
 @onready var btn_dusk: Button = $SafeArea/Root/TopRight/DebugBar/BtnDusk
 @onready var btn_night: Button = $SafeArea/Root/TopRight/DebugBar/BtnNight
 @onready var btn_crimson: Button = $SafeArea/Root/TopRight/DebugBar/BtnCrimson
+@onready var btn_boss: Button = $SafeArea/Root/TopRight/DebugBar/BtnBoss
 
 @onready var build_bar_panel: PanelContainer = $SafeArea/Root/BuildBarPanel
-@onready var cat_tabs: HBoxContainer = $SafeArea/Root/BuildBarPanel/VBox/CatsRow/CatTabs
-@onready var demo_btn: Button = $SafeArea/Root/BuildBarPanel/VBox/CatsRow/DemoBtn
-@onready var close_build_btn: Button = $SafeArea/Root/BuildBarPanel/VBox/CatsRow/CloseBuildBtn
-@onready var items_row: HBoxContainer = $SafeArea/Root/BuildBarPanel/VBox/ItemsScroll/ItemsRow
+@onready var cat_tabs: HBoxContainer = $SafeArea/Root/BuildBarPanel/HBox/CatScroll
+@onready var demo_btn: Button = $SafeArea/Root/BuildBarPanel/HBox/DemoBtn
+@onready var close_build_btn: Button = $SafeArea/Root/BuildBarPanel/HBox/CloseBuildBtn
+@onready var items_row: HBoxContainer = $SafeArea/Root/BuildBarPanel/HBox/ItemsScroll/ItemsRow
 
 @onready var joystick: VirtualJoystick = $SafeArea/Root/VirtualJoystick
 @onready var btn_attack: TextureButton = $SafeArea/Root/ActionCluster/AttackButton
@@ -84,14 +97,21 @@ const CAT_SHORT_LABELS: Dictionary = {
 @onready var btn_bag: TextureButton = $SafeArea/Root/ActionCluster/BagButton
 @onready var btn_map: TextureButton = $SafeArea/Root/ActionCluster/MapButton
 
-@onready var toast_label: Label = $SafeArea/Root/ToastLabel
+@onready var toast_label: Label = $SafeArea/Root/ToastWrap/ToastLabel
+@onready var banner_wrap: Control = $SafeArea/Root/BannerWrap
+@onready var victory_tex: TextureRect = $SafeArea/Root/BannerWrap/VictoryTex
+@onready var defeat_tex: TextureRect = $SafeArea/Root/BannerWrap/DefeatTex
+@onready var banner_label: Label = $SafeArea/Root/BannerWrap/BannerLabel
+
 @onready var inventory_modal: Control = $SafeArea/Root/InventoryModal
 @onready var crafting_modal: Control = $SafeArea/Root/CraftingModal
+@onready var relic_modal: Control = $SafeArea/Root/RelicUpgradeModal
 
 var _survivor: Node2D = null
 var _hearth: Node2D = null
 var _pip_rects: Array[TextureRect] = []
 var _toast_timer: float = 0.0
+var _banner_timer: float = 0.0
 
 var _build_active: bool = false
 var _build_cat: String = "Walls & Gates"
@@ -113,9 +133,10 @@ func _ready() -> void:
 		AudioManager.play_ui_tap()
 		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
 	)
-	resource_strip_btn.pressed.connect(func() -> void:
-		AudioManager.play_ui_tap()
-		open_inventory(false)
+	resource_strip_panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if (ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed):
+			AudioManager.play_ui_tap()
+			open_inventory(false)
 	)
 	dbg_toggle_btn.pressed.connect(func() -> void:
 		AudioManager.play_ui_tap()
@@ -144,7 +165,7 @@ func _ready() -> void:
 	)
 	btn_night.pressed.connect(func() -> void:
 		TimeManager.jump_to(TimeManager.day, 22.0, false)
-		show_toast("Jumped to 22:00 Night")
+		show_toast("Jumped to 22:00 Night — swarms emerge!")
 	)
 	btn_crimson.pressed.connect(func() -> void:
 		var next_force: bool = not TimeManager.crimson_tide_active
@@ -154,6 +175,10 @@ func _ready() -> void:
 		else:
 			TimeManager.jump_to(1, 10.5, false)
 			show_toast("Returned to Day 1 Morning")
+	)
+	btn_boss.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		debug_boss_requested.emit()
 	)
 
 	demo_btn.pressed.connect(func() -> void:
@@ -178,6 +203,10 @@ func _ready() -> void:
 	inventory_modal.connect("action_feedback", show_toast)
 	crafting_modal.connect("open_inventory_requested", func() -> void: open_inventory(false))
 	crafting_modal.connect("action_feedback", show_toast)
+	relic_modal.connect("relic_chosen", func(rid: String) -> void:
+		get_tree().paused = false
+		relic_selected.emit(rid)
+	)
 
 	GameConfig.debug_bar_toggled.connect(_sync_debug_bar_visibility)
 	TimeManager.minute_changed.connect(_on_time_event_2)
@@ -239,6 +268,37 @@ func set_comfort_state(score: int, enclosed: bool) -> void:
 	enclosed_badge.visible = _is_enclosed
 
 
+func set_xp_state(xp_val: int, xp_next: int, level_val: int) -> void:
+	level_label.text = "Lv%d" % level_val
+	xp_bar.max_value = maxf(1.0, float(xp_next))
+	xp_bar.value = clampf(float(xp_val), 0.0, float(xp_next))
+
+
+func set_boss_state(visible_flag: bool, hp_val: float, max_hp_val: float, boss_name: String = "REEF LEVIATHAN") -> void:
+	boss_bar_wrap.visible = visible_flag
+	if visible_flag:
+		boss_name_label.text = boss_name
+		boss_bar.max_value = maxf(1.0, max_hp_val)
+		boss_bar.value = clampf(hp_val, 0.0, max_hp_val)
+
+
+func show_banner(is_victory: bool, text: String, duration: float = 3.6) -> void:
+	banner_wrap.visible = true
+	victory_tex.visible = is_victory
+	defeat_tex.visible = not is_victory
+	banner_label.text = text
+	banner_label.add_theme_color_override("font_color", TidewoodUITheme.COL_INK if is_victory else TidewoodUITheme.COL_GOLD)
+	banner_label.add_theme_constant_override("outline_size", 0 if is_victory else 2)
+	_banner_timer = duration
+
+
+func open_relic_upgrade(choices: Array[Dictionary], level_num: int) -> void:
+	inventory_modal.visible = false
+	crafting_modal.visible = false
+	set_build_mode(false)
+	relic_modal.call("open_choices", choices, level_num)
+
+
 func _player_tile() -> Vector2i:
 	if _survivor == null:
 		return ChunkManager.CAMP_HEARTH_TILE
@@ -256,7 +316,7 @@ func open_crafting(pillar: String = "Tools") -> void:
 
 
 func is_modal_open() -> bool:
-	return inventory_modal.visible or crafting_modal.visible
+	return inventory_modal.visible or crafting_modal.visible or relic_modal.visible
 
 
 func toggle_build_mode() -> void:
@@ -303,47 +363,49 @@ func _process(delta: float) -> void:
 			toast_label.modulate.a = maxf(0.0, _toast_timer / 0.6)
 		if _toast_timer <= 0.0:
 			toast_label.visible = false
+	if _banner_timer > 0.0:
+		_banner_timer -= delta
+		if _banner_timer <= 0.0:
+			banner_wrap.visible = false
 
 
 func _style_hud() -> void:
-	var cp_sb: StyleBoxFlat = TidewoodUITheme.make_panel_style(Color(0.14, 0.09, 0.07, 0.88), TidewoodUITheme.COL_BRASS, 1, 4)
-	cp_sb.content_margin_left = 4.0
-	cp_sb.content_margin_right = 4.0
-	cp_sb.content_margin_top = 3.0
-	cp_sb.content_margin_bottom = 3.0
-	clock_panel.add_theme_stylebox_override("panel", cp_sb)
+	# Sleek single-row carved wood-brass Build Dock (zero flat brown box!)
+	build_bar_panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(4.0, 2.0))
 
-	var bp_sb: StyleBoxFlat = TidewoodUITheme.make_panel_style(Color(0.14, 0.09, 0.07, 0.92), TidewoodUITheme.COL_BRASS, 1, 4)
-	bp_sb.content_margin_left = 4.0
-	bp_sb.content_margin_right = 4.0
-	bp_sb.content_margin_top = 3.0
-	bp_sb.content_margin_bottom = 3.0
-	build_bar_panel.add_theme_stylebox_override("panel", bp_sb)
-
+	# Floating outlined text next to M0-10 clock dial (zero box backdrop!)
 	TidewoodUITheme.style_label(time_label, 8, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_label(day_label, 6, TidewoodUITheme.COL_CREAM, 2)
+	TidewoodUITheme.style_label(level_label, 6, TidewoodUITheme.COL_GOLD, 2)
+	TidewoodUITheme.style_label(boss_name_label, 7, Color("#FFD2C8"), 2)
+	TidewoodUITheme.style_label(banner_label, 14, TidewoodUITheme.COL_INK, 0)
+
+	# Slim XP bar fill
+	var xp_bg := StyleBoxFlat.new()
+	xp_bg.bg_color = Color(0.08, 0.09, 0.12, 0.85)
+	var xp_fg := StyleBoxFlat.new()
+	xp_fg.bg_color = Color("#5FB7C4")
+	xp_bar.add_theme_stylebox_override("background", xp_bg)
+	xp_bar.add_theme_stylebox_override("fill", xp_fg)
+
+	# Clean floating compass label (no heavy black rectangle!)
 	TidewoodUITheme.style_label(compass_dir_lbl, 6, TidewoodUITheme.COL_GOLD, 2)
-	var dir_bg := StyleBoxFlat.new()
-	dir_bg.bg_color = Color(0.12, 0.08, 0.06, 0.72)
-	dir_bg.set_corner_radius_all(2)
-	dir_bg.content_margin_left = 3.0
-	dir_bg.content_margin_right = 3.0
-	compass_dir_lbl.add_theme_stylebox_override("normal", dir_bg)
 
 	for lbl in [wood_val, stone_val, berry_val, ore_val]:
 		TidewoodUITheme.style_label(lbl, 6, TidewoodUITheme.COL_CREAM, 2)
-	var strip_sb := TidewoodUITheme.make_button_style(Color(0.14, 0.09, 0.07, 0.84), TidewoodUITheme.COL_BRASS, 4.0, 2.0)
-	resource_strip_btn.add_theme_stylebox_override("normal", strip_sb)
-	resource_strip_btn.add_theme_stylebox_override("hover", TidewoodUITheme.make_button_style(Color(0.24, 0.14, 0.10, 0.92), TidewoodUITheme.COL_GOLD, 4.0, 2.0))
-	resource_strip_btn.add_theme_stylebox_override("pressed", strip_sb)
 
-	TidewoodUITheme.style_label(toast_label, 7, TidewoodUITheme.COL_CREAM, 2)
-	toast_label.add_theme_stylebox_override("normal", TidewoodUITheme.make_panel_style(Color(0.12, 0.08, 0.06, 0.86), TidewoodUITheme.COL_BRASS, 1, 3))
+	# Carved wood-brass top-right resource strip (auto-sizes to visible icons!)
+	resource_strip_panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(6.0, 2.0))
 
-	for b in [dbg_toggle_btn, btn_1x, btn_20x, btn_rain, btn_dusk, btn_night, btn_crimson, demo_btn, close_build_btn]:
-		TidewoodUITheme.style_small_button(b, TidewoodUITheme.COL_BRASS)
-		b.add_theme_font_size_override("font_size", 6)
-		b.add_theme_stylebox_override("normal", TidewoodUITheme.make_button_style(Color("#382119"), TidewoodUITheme.COL_BRASS, 4.0, 2.0))
+	# Compact carved wood toast strip (auto-sizes to text!)
+	TidewoodUITheme.style_label(toast_label, 6, TidewoodUITheme.COL_CREAM, 2)
+	toast_label.add_theme_stylebox_override("normal", TidewoodUITheme.make_strip_style(10.0, 3.0))
+
+	for b in [dbg_toggle_btn, btn_1x, btn_20x, btn_rain, btn_dusk, btn_night, btn_crimson, btn_boss]:
+		TidewoodUITheme.style_small_button(b, TidewoodUITheme.COL_BRASS, false, 4.0, 1.0)
+		b.add_theme_font_size_override("font_size", 5)
+	TidewoodUITheme.style_mini_tab(close_build_btn, false, false)
+	close_build_btn.add_theme_font_size_override("font_size", 5)
 
 
 func _build_category_tabs() -> void:
@@ -353,9 +415,8 @@ func _build_category_tabs() -> void:
 	for cat in BuildManager.CATEGORIES:
 		var btn := Button.new()
 		btn.text = str(CAT_SHORT_LABELS.get(cat, cat))
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 16)
-		btn.add_theme_font_size_override("font_size", 6)
+		btn.custom_minimum_size = Vector2(21, 26)
+		btn.add_theme_font_size_override("font_size", 5)
 		var cap_cat: String = cat
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_ui_tap()
@@ -376,13 +437,11 @@ func _rebuild_build_bar() -> void:
 		if _cat_buttons.has(cat):
 			var b: Button = _cat_buttons[cat] as Button
 			var act: bool = (cat == _build_cat and not _demolish_mode)
-			TidewoodUITheme.style_small_button(b, TidewoodUITheme.COL_GOLD if act else TidewoodUITheme.COL_BRASS, act)
-			b.add_theme_font_size_override("font_size", 6)
-			b.add_theme_stylebox_override("normal", TidewoodUITheme.make_button_style(Color("#6B3E2B") if act else Color("#382119"), TidewoodUITheme.COL_GOLD if act else TidewoodUITheme.COL_BRASS, 2.0, 1.0))
+			TidewoodUITheme.style_mini_tab(b, act, false)
+			b.add_theme_font_size_override("font_size", 5)
 
-	TidewoodUITheme.style_small_button(demo_btn, Color("#F58A7E") if _demolish_mode else TidewoodUITheme.COL_BRASS, _demolish_mode)
-	demo_btn.add_theme_font_size_override("font_size", 6)
-	demo_btn.add_theme_stylebox_override("normal", TidewoodUITheme.make_button_style(Color("#7C2B24") if _demolish_mode else Color("#382119"), Color("#F58A7E") if _demolish_mode else TidewoodUITheme.COL_BRASS, 3.0, 1.0))
+	TidewoodUITheme.style_mini_tab(demo_btn, _demolish_mode, _demolish_mode)
+	demo_btn.add_theme_font_size_override("font_size", 5)
 
 	for ch in items_row.get_children():
 		ch.queue_free()
@@ -390,10 +449,9 @@ func _rebuild_build_bar() -> void:
 	for item in BuildManager.get_items_for_category(_build_cat):
 		var iid: String = str(item["id"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(34, 30)
+		btn.custom_minimum_size = Vector2(28, 28)
 		var is_sel: bool = (not _demolish_mode and iid == _selected_build_id)
-		btn.add_theme_stylebox_override("normal", TidewoodUITheme.make_button_style(Color("#5C3524") if is_sel else Color("#2B1A13"), TidewoodUITheme.COL_GOLD if is_sel else TidewoodUITheme.COL_BRASS, 2.0, 1.0))
-		btn.add_theme_stylebox_override("hover", TidewoodUITheme.make_button_style(Color("#6B3F2D"), TidewoodUITheme.COL_GOLD, 2.0, 1.0))
+		TidewoodUITheme.style_slot_button(btn, is_sel, false)
 		btn.tooltip_text = str(item["name"])
 
 		var ic := TextureRect.new()
@@ -402,21 +460,11 @@ func _rebuild_build_bar() -> void:
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
 		ic.offset_left = 4
-		ic.offset_top = 2
+		ic.offset_top = 4
 		ic.offset_right = -4
-		ic.offset_bottom = -9
+		ic.offset_bottom = -4
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(ic)
-
-		var lbl := Label.new()
-		lbl.text = str(item["name"]).substr(0, 7)
-		TidewoodUITheme.style_label(lbl, 5, TidewoodUITheme.COL_GOLD if is_sel else TidewoodUITheme.COL_CREAM, 1)
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		lbl.offset_top = -9
-		lbl.offset_bottom = -1
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(lbl)
 
 		var cap_id: String = iid
 		btn.pressed.connect(func() -> void:
@@ -447,8 +495,8 @@ func _setup_joystick_theme() -> void:
 	joystick.add_theme_stylebox_override("pressed_tip", knob_pressed)
 	joystick.joystick_mode = VirtualJoystick.JOYSTICK_FIXED
 	joystick.visibility_mode = VirtualJoystick.VISIBILITY_ALWAYS
-	joystick.joystick_size = 52.0
-	joystick.tip_size = 24.0
+	joystick.joystick_size = 50.0
+	joystick.tip_size = 22.0
 	joystick.clampzone_ratio = 0.72
 	joystick.deadzone_ratio = 0.14
 	joystick.action_left = &"move_left"
@@ -463,7 +511,7 @@ func _build_crimson_pips() -> void:
 		child.queue_free()
 	for _i in range(TimeManager.CRIMSON_TIDE_INTERVAL):
 		var gem := TextureRect.new()
-		gem.custom_minimum_size = Vector2(6, 8)
+		gem.custom_minimum_size = Vector2(5, 7)
 		gem.texture = TEX_GEM
 		gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -473,19 +521,29 @@ func _build_crimson_pips() -> void:
 
 func _refresh_inventory_chip() -> void:
 	var w: int = SaveManager.get_item_count("driftwood") + SaveManager.get_item_count("redwood_log")
-	wood_val.text = str(w)
-	stone_val.text = str(SaveManager.get_item_count("stone"))
-	berry_val.text = str(SaveManager.get_item_count("berries"))
-	ore_val.text = str(SaveManager.get_item_count("iron_ore"))
+	var s: int = SaveManager.get_item_count("stone")
+	var b: int = SaveManager.get_item_count("berries")
+	var o: int = SaveManager.get_item_count("iron_ore")
+
+	# Hide zero-count resources to keep the top-right strip crisp & uncluttered!
+	var any_shown: bool = false
+	for pair in [[wood_ic, wood_val, w], [stone_ic, stone_val, s], [berry_ic, berry_val, b], [ore_ic, ore_val, o]]:
+		var show_item: bool = int(pair[2]) > 0
+		(pair[0] as Control).visible = show_item
+		(pair[1] as Control).visible = show_item
+		(pair[1] as Label).text = str(int(pair[2]))
+		if show_item:
+			any_shown = true
+	resource_strip_panel.visible = any_shown
 
 
 func _refresh_clock() -> void:
 	time_label.text = TimeManager.get_formatted_time()
 	if TimeManager.crimson_tide_active:
-		day_label.text = "D%d CRIMSON" % TimeManager.day
+		day_label.text = "D%d!" % TimeManager.day
 		day_label.add_theme_color_override("font_color", Color("#FF9A92"))
 	else:
-		day_label.text = "D%d · %s" % [TimeManager.day, TimeManager.get_phase_name()]
+		day_label.text = "D%d" % TimeManager.day
 		day_label.add_theme_color_override("font_color", TidewoodUITheme.COL_CREAM)
 
 	clock_hand.rotation = (TimeManager.current_hour / 24.0) * TAU - PI
@@ -503,7 +561,6 @@ func _refresh_clock() -> void:
 	stamina_bar.value = SaveManager.player_stamina
 	comfort_bar.value = float(_comfort_score)
 
-	# UI-07 status buffs/debuffs
 	wet_badge.visible = TimeManager.is_wet_weather()
 	crimson_badge.visible = TimeManager.crimson_tide_active or TimeManager.is_crimson_tide_day()
 	enclosed_badge.visible = _is_enclosed
@@ -522,7 +579,7 @@ func _update_compass() -> void:
 	var delta_v: Vector2 = _hearth.global_position - _survivor.global_position
 	var dist: float = delta_v.length()
 	var norm_x: float = clampf(delta_v.x / 180.0, -1.0, 1.0)
-	compass_pin.position.x = 72.0 + norm_x * 48.0 - 6.0
+	compass_pin.position.x = 66.0 + norm_x * 44.0 - 5.5
 	if dist < 24.0:
 		compass_dir_lbl.text = "HEARTH"
 	else:
@@ -538,10 +595,10 @@ func _update_compass() -> void:
 
 
 func _highlight_debug_buttons() -> void:
-	TidewoodUITheme.style_small_button(btn_1x, TidewoodUITheme.COL_GOLD if TimeManager.time_scale <= 2.0 else TidewoodUITheme.COL_BRASS, TimeManager.time_scale <= 2.0)
-	TidewoodUITheme.style_small_button(btn_20x, TidewoodUITheme.COL_GOLD if TimeManager.time_scale > 2.0 else TidewoodUITheme.COL_BRASS, TimeManager.time_scale > 2.0)
-	btn_1x.add_theme_font_size_override("font_size", 6)
-	btn_20x.add_theme_font_size_override("font_size", 6)
+	TidewoodUITheme.style_small_button(btn_1x, TidewoodUITheme.COL_GOLD if TimeManager.time_scale <= 2.0 else TidewoodUITheme.COL_BRASS, TimeManager.time_scale <= 2.0, 4.0, 1.0)
+	TidewoodUITheme.style_small_button(btn_20x, TidewoodUITheme.COL_GOLD if TimeManager.time_scale > 2.0 else TidewoodUITheme.COL_BRASS, TimeManager.time_scale > 2.0, 4.0, 1.0)
+	btn_1x.add_theme_font_size_override("font_size", 5)
+	btn_20x.add_theme_font_size_override("font_size", 5)
 
 
 func _forward_action(action_name: String) -> void:

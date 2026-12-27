@@ -9,7 +9,7 @@
   ],
   "base_tile_px": 16,
   "grid": "square_top_down_3_4_oblique",
-  "total_assets": 68,
+  "total_assets": 75,
   "assets": [
     {
       "id": "M0-00",
@@ -1247,11 +1247,142 @@
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_row",
-      "notes": "4x4 auto-chore pet animations: Ollie picking up sticks & chest drop-off, Fenn gathering berries & basket drop-off, Chubby pulling timber cart & unloading, Wisp tractor-beaming loot & lantern rest.",
+      "notes": "REDONE v2: Adult Ollie (blue eyes), Fenn (consistent yellow-left / blue-right eyes), Chubby (consistent floppy ears), and Forest Wisp auto-chore loops.",
       "path": "assets/art/characters/m4_06_companions_auto_chores_4x4.png",
       "raw_resolution": [
         1024,
         1024
+      ]
+    },
+    {
+      "id": "M0-18",
+      "milestone": "M3",
+      "category": "characters",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 4,
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "4 playable coastal survivor outfits in 4 directions (front, back, left, right): Yellow Sou'wester, Wool Beanie & Scout Vest, Fur Trapper Cap & Poncho, Rune-Woven Mantle.",
+      "path": "assets/art/characters/m0_18_survivor_outfits_4dir_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-13",
+      "milestone": "M3",
+      "category": "enemies",
+      "slice_mode": "grid",
+      "grid": [
+        2,
+        2
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "has_emissive_masks": true,
+      "notes": "Unshaded night glow masks for Reef Spitter (TL), Moss-Back Tusk Boar (TR), Driftwood Bog Wraith (BL), and Elder Treant Boss (BR).",
+      "path": "assets/art/enemies/m3_13_mid_late_beast_emit_masks_2x2.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M3-15",
+      "milestone": "M3",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "center",
+      "notes": "Row 0 melee/crit/claw/block sparks, Row 1 4-frame enemy shadow dissolve, Row 2 sprint/dodge/build/repair VFX, Row 3 4-frame golden Relic Upgrade aura.",
+      "path": "assets/art/vfx/m3_15_combat_dust_levelup_vfx_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "UI-08",
+      "milestone": "M3",
+      "category": "ui",
+      "slice_mode": "raw",
+      "notes": "Common/Rare/Boss blank Relic Upgrade card frames, ornate Boss Health Bar + separate crimson fill, 2 slim enemy overhead bars (clear inner troughs on extraction), Victory/Defeat ribbons.",
+      "path": "assets/art/ui/ui_08_relic_cards_boss_bar_banners.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M1-10",
+      "milestone": "M3",
+      "category": "props",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        24,
+        24
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "Row 0 depleted stumps/bushes/rubble/clams, Row 1 world-floor sticks/ore/berries/fish drops, Row 2 XP crystal/coin pouch/beast trophy/blueprint scroll drops.",
+      "path": "assets/art/props/m1_10_depleted_nodes_and_drops_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M2-10",
+      "milestone": "M3",
+      "category": "base",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "Row 0 4 construction site stages, Row 1 4-frame Tier 2 Stone Hearth Brazier, Row 2 Tier 3 Coastal Rune Lighthouse (unlit, lit, _emit mask, damaged).",
+      "path": "assets/art/base/m2_10_construction_hearth_lighthouse_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M5-04",
+      "milestone": "M5",
+      "category": "enemies",
+      "slice_mode": "alpha_rows",
+      "expected_rows": 3,
+      "target_cell_px": [
+        64,
+        64
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "3x4 Sea Cave Grotto Boss (Abyssal Crystal Shell Monarch): walk pairs, 4-frame crystal-spike slam, shell fortress guard, water-arc claw sweep, stagger, shattered defeat.",
+      "path": "assets/art/enemies/m5_04_abyssal_crystal_monarch_boss_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
       ]
     }
   ]

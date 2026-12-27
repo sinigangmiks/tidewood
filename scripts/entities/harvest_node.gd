@@ -32,6 +32,14 @@ func setup_resource(c_key: String, n_id: String, rtype: String, def: Dictionary)
 	hits_left = int(def["hp"])
 	is_stone_like = (rtype in ["iron_ore", "copper_ore", "boulder"])
 	_spark_tex = load("res://assets/art_sliced/vfx/m3_11/r2_c2.png" if is_stone_like else "res://assets/art_sliced/vfx/m3_11/r2_c0.png") as Texture2D
+	if rtype in ["pine_sapling", "young_pine", "driftwood"]:
+		opened_texture = load("res://assets/art_sliced/props/m1_10/r0_c0.png") as Texture2D
+	elif rtype == "berry_bush":
+		opened_texture = load("res://assets/art_sliced/props/m1_10/r0_c1.png") as Texture2D
+	elif is_stone_like:
+		opened_texture = load("res://assets/art_sliced/props/m1_10/r0_c2.png") as Texture2D
+	else:
+		opened_texture = load("res://assets/art_sliced/props/m1_10/r0_c3.png") as Texture2D
 
 	_shadow = Sprite2D.new()
 	_shadow.texture = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
@@ -107,7 +115,15 @@ func interact() -> bool:
 				_sprite.texture = opened_texture
 		else:
 			SaveManager.record_removed_node(chunk_key, node_id)
-			queue_free()
+			if opened_texture != null and _sprite != null:
+				_sprite.texture = opened_texture
+				_sprite.scale = Vector2(0.85, 0.85)
+				_sprite.offset = Vector2(0, -10)
+				for ch in get_children():
+					if ch is CollisionShape2D:
+						(ch as CollisionShape2D).disabled = true
+			else:
+				queue_free()
 		harvested.emit(item_id, item_qty, display_name)
 		return true
 	return false

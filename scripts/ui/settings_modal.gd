@@ -1,32 +1,34 @@
 extends Control
 
-## Settings modal featuring 4-bus Audio sliders and the manual GitHub Releases Updates panel.
+## Settings modal (v0.4.0) using carved UI-00 wood frame + plaque title,
+## warm parchment body card with dark ink text, and UI-02 carved wood-brass buttons.
 
 signal closed
 
-@onready var panel: PanelContainer = $CenterContainer/Panel
-@onready var tab_audio_btn: Button = $CenterContainer/Panel/VBox/Header/TabAudioButton
-@onready var tab_updates_btn: Button = $CenterContainer/Panel/VBox/Header/TabUpdatesButton
-@onready var close_btn: TextureButton = $CenterContainer/Panel/VBox/Header/CloseButton
+@onready var title_label: Label = $CenterContainer/Panel/TitleLabel
+@onready var tab_audio_btn: Button = $CenterContainer/Panel/Pad/VBox/HeaderTabs/TabAudioButton
+@onready var tab_updates_btn: Button = $CenterContainer/Panel/Pad/VBox/HeaderTabs/TabUpdatesButton
+@onready var close_btn: TextureButton = $CenterContainer/Panel/CloseButton
+@onready var body_card: PanelContainer = $CenterContainer/Panel/Pad/VBox/BodyCard
 
-@onready var audio_section: VBoxContainer = $CenterContainer/Panel/VBox/Body/AudioSection
-@onready var slider_master: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/MasterRow/Slider
-@onready var slider_music: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/MusicRow/Slider
-@onready var slider_ambience: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/AmbienceRow/Slider
-@onready var slider_sfx: HSlider = $CenterContainer/Panel/VBox/Body/AudioSection/SFXRow/Slider
-@onready var debug_bar_toggle: CheckButton = $CenterContainer/Panel/VBox/Body/AudioSection/DebugBarRow/Toggle
+@onready var audio_section: VBoxContainer = $CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection
+@onready var slider_master: HSlider = $CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MasterRow/Slider
+@onready var slider_music: HSlider = $CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MusicRow/Slider
+@onready var slider_ambience: HSlider = $CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/AmbienceRow/Slider
+@onready var slider_sfx: HSlider = $CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/SFXRow/Slider
+@onready var debug_bar_toggle: CheckButton = $CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/DebugBarRow/Toggle
 
-@onready var updates_section: VBoxContainer = $CenterContainer/Panel/VBox/Body/UpdatesSection
-@onready var current_ver_label: Label = $CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid/CurrentVal
-@onready var latest_ver_label: Label = $CenterContainer/Panel/VBox/Body/UpdatesSection/VersionsGrid/LatestVal
-@onready var status_label: Label = $CenterContainer/Panel/VBox/Body/UpdatesSection/StatusLabel
-@onready var notes_label: Label = $CenterContainer/Panel/VBox/Body/UpdatesSection/NotesScroll/NotesLabel
-@onready var check_btn: Button = $CenterContainer/Panel/VBox/Body/UpdatesSection/ButtonsRow/CheckButton
-@onready var download_btn: Button = $CenterContainer/Panel/VBox/Body/UpdatesSection/ButtonsRow/DownloadButton
+@onready var updates_section: VBoxContainer = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection
+@onready var current_ver_label: Label = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/VersionsGrid/CurrentVal
+@onready var latest_ver_label: Label = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/VersionsGrid/LatestVal
+@onready var status_label: Label = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/StatusLabel
+@onready var notes_label: Label = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/NotesScroll/NotesLabel
+@onready var check_btn: Button = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/ButtonsRow/CheckButton
+@onready var download_btn: Button = $CenterContainer/Panel/Pad/VBox/BodyCard/UpdatesSection/ButtonsRow/DownloadButton
 
 
 func _ready() -> void:
-	panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_panel_style())
+	body_card.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(10.0, 8.0))
 	_style_controls()
 	_sync_audio_sliders()
 	_sync_update_ui()
@@ -77,21 +79,21 @@ func open_updates_tab() -> void:
 func _show_tab(show_updates: bool) -> void:
 	audio_section.visible = not show_updates
 	updates_section.visible = show_updates
-	TidewoodUITheme.style_small_button(tab_audio_btn, TidewoodUITheme.COL_GOLD if not show_updates else TidewoodUITheme.COL_BRASS, not show_updates)
-	TidewoodUITheme.style_small_button(tab_updates_btn, TidewoodUITheme.COL_GOLD if show_updates else TidewoodUITheme.COL_BRASS, show_updates)
+	TidewoodUITheme.style_small_button(tab_audio_btn, TidewoodUITheme.COL_GOLD if not show_updates else TidewoodUITheme.COL_BRASS, not show_updates, 6.0, 2.0)
+	TidewoodUITheme.style_small_button(tab_updates_btn, TidewoodUITheme.COL_GOLD if show_updates else TidewoodUITheme.COL_BRASS, show_updates, 6.0, 2.0)
 
 
 func _style_controls() -> void:
-	for lbl_node in find_children("*", "Label", true, false):
+	TidewoodUITheme.style_label(title_label, 9, TidewoodUITheme.COL_GOLD, 2)
+	for lbl_node in body_card.find_children("*", "Label", true, false):
 		var lbl: Label = lbl_node as Label
 		if lbl != null:
-			TidewoodUITheme.style_label(lbl, 8, TidewoodUITheme.COL_CREAM, 1)
-	TidewoodUITheme.style_label(current_ver_label, 8, TidewoodUITheme.COL_GOLD, 1)
-	TidewoodUITheme.style_label(latest_ver_label, 8, TidewoodUITheme.COL_SURF, 1)
-	TidewoodUITheme.style_label(status_label, 7, TidewoodUITheme.COL_CREAM, 1)
-	TidewoodUITheme.style_label(notes_label, 7, Color("#E1D5C0"), 1)
-	TidewoodUITheme.style_small_button(check_btn, TidewoodUITheme.COL_SURF)
-	TidewoodUITheme.style_small_button(download_btn, TidewoodUITheme.COL_GOLD)
+			TidewoodUITheme.style_parchment_label(lbl, 7, TidewoodUITheme.COL_PARCHMENT_INK)
+	TidewoodUITheme.style_parchment_label(current_ver_label, 7, Color("#7A3E18"))
+	TidewoodUITheme.style_parchment_label(latest_ver_label, 7, Color("#1F5D6B"))
+	TidewoodUITheme.style_parchment_label(notes_label, 6, Color("#4A3222"))
+	TidewoodUITheme.style_small_button(check_btn, TidewoodUITheme.COL_SURF, false, 6.0, 2.0)
+	TidewoodUITheme.style_small_button(download_btn, TidewoodUITheme.COL_GOLD, true, 6.0, 2.0)
 
 
 func _sync_audio_sliders() -> void:
@@ -107,11 +109,11 @@ func _sync_update_ui() -> void:
 	latest_ver_label.text = "v%s" % UpdateManager.latest_version if not UpdateManager.latest_version.is_empty() else "—"
 	status_label.text = UpdateManager.status_message
 	if UpdateManager.status == UpdateManager.UpdateStatus.UPDATE_AVAILABLE:
-		status_label.add_theme_color_override("font_color", TidewoodUITheme.COL_GOLD)
+		status_label.add_theme_color_override("font_color", Color("#7A3E18"))
 	elif UpdateManager.status == UpdateManager.UpdateStatus.OFFLINE or UpdateManager.status == UpdateManager.UpdateStatus.ERROR or UpdateManager.status == UpdateManager.UpdateStatus.RATE_LIMITED:
-		status_label.add_theme_color_override("font_color", Color("#F29F3D"))
+		status_label.add_theme_color_override("font_color", Color("#9C2A24"))
 	else:
-		status_label.add_theme_color_override("font_color", TidewoodUITheme.COL_SURF)
+		status_label.add_theme_color_override("font_color", Color("#1F5D6B"))
 
 	var notes: String = UpdateManager.release_notes
 	if notes.is_empty():

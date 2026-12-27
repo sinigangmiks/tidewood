@@ -13,6 +13,7 @@ const MOVE_SPEED: float = 78.0
 var _facing: StringName = &"down"
 var _shader_mat: ShaderMaterial = null
 var _hop_tween: Tween = null
+var speed_multiplier: float = 1.0
 
 
 func _ready() -> void:
@@ -31,7 +32,7 @@ func _exit_tree() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var input_vec: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input_vec * MOVE_SPEED
+	velocity = input_vec * (MOVE_SPEED * speed_multiplier)
 	move_and_slide()
 
 	if input_vec.length_squared() > 0.01:

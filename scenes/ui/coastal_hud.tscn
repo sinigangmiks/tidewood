@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=38 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coastal_hud.gd" id="1_script"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_container.gd" id="2_safe"]
@@ -30,8 +30,20 @@
 [ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_03/r0_c2.png" id="28_ic_stone"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_03/r3_c0.png" id="29_ic_berry"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_03/r0_c3.png" id="30_ic_ore"]
-[ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="31_inv"]
-[ext_resource type="PackedScene" path="res://scenes/ui/crafting_modal.tscn" id="32_craft"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/boss_bar_frame.png" id="31_boss_fr"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/boss_bar_fill.png" id="32_boss_fl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_victory.png" id="33_ribbon_v"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_defeat.png" id="34_ribbon_d"]
+[ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="35_inv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/crafting_modal.tscn" id="36_craft"]
+[ext_resource type="PackedScene" path="res://scenes/ui/relic_upgrade_modal.tscn" id="37_relic"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xp_bg"]
+texture = ExtResource("4_pips")
+texture_margin_left = 4.0
+texture_margin_top = 2.0
+texture_margin_right = 4.0
+texture_margin_bottom = 2.0
 
 [node name="CoastalHUD" type="CanvasLayer"]
 layer = 10
@@ -52,24 +64,23 @@ mouse_filter = 2
 
 [node name="TopLeftCluster" type="VBoxContainer" parent="SafeArea/Root"]
 layout_mode = 0
-offset_right = 106.0
-offset_bottom = 150.0
-theme_override_constants/separation = 3
+offset_left = 4.0
+offset_top = 3.0
+offset_right = 102.0
+offset_bottom = 128.0
+theme_override_constants/separation = 2
 
-[node name="ClockCluster" type="PanelContainer" parent="SafeArea/Root/TopLeftCluster"]
+[node name="ClockCluster" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
 layout_mode = 2
 size_flags_horizontal = 0
-
-[node name="HBox" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster"]
-layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="DialWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox"]
-custom_minimum_size = Vector2(32, 32)
+[node name="DialWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/ClockCluster"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 size_flags_vertical = 4
 
-[node name="DialTex" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/DialWrap"]
+[node name="DialTex" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/DialWrap"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -80,79 +91,83 @@ texture = ExtResource("3_dial")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="ClockHand" type="Line2D" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/DialWrap"]
-position = Vector2(16, 16)
-points = PackedVector2Array(0, 1.5, 0, -8.5)
-width = 1.5
+[node name="ClockHand" type="Line2D" parent="SafeArea/Root/TopLeftCluster/ClockCluster/DialWrap"]
+position = Vector2(15, 15)
+points = PackedVector2Array(0, 1.5, 0, -7.5)
+width = 1.4
 default_color = Color(1, 0.9, 0.62, 1)
 
-[node name="PinDot" type="ColorRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/DialWrap"]
+[node name="PinDot" type="ColorRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/DialWrap"]
 layout_mode = 0
-offset_left = 14.5
-offset_top = 14.5
-offset_right = 17.5
-offset_bottom = 17.5
+offset_left = 13.5
+offset_top = 13.5
+offset_right = 16.5
+offset_bottom = 16.5
 color = Color(0.55, 0.34, 0.2, 1)
 
-[node name="InfoVBox" type="VBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox"]
+[node name="InfoVBox" type="VBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster"]
 layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="TimeLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox"]
+[node name="TimeRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TimeLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/TimeRow"]
 layout_mode = 2
 text = "10:30"
 
-[node name="DayLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox"]
+[node name="DayLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/TimeRow"]
 layout_mode = 2
-text = "D1 · Day"
+text = "D1"
 
-[node name="IconsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox"]
+[node name="IconsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
-[node name="TideIcon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/IconsRow"]
-custom_minimum_size = Vector2(13, 13)
+[node name="TideIcon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow"]
+custom_minimum_size = Vector2(11, 11)
 layout_mode = 2
 texture = ExtResource("5_tide")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="WeatherIcon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/IconsRow"]
-custom_minimum_size = Vector2(13, 13)
+[node name="WeatherIcon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow"]
+custom_minimum_size = Vector2(11, 11)
 layout_mode = 2
 texture = ExtResource("6_weather")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PipsFrame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox"]
-custom_minimum_size = Vector2(52, 13)
+[node name="PipsFrame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow"]
+custom_minimum_size = Vector2(44, 11)
 layout_mode = 2
-size_flags_horizontal = 0
+size_flags_vertical = 4
 texture = ExtResource("4_pips")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PipsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster/HBox/InfoVBox/PipsFrame"]
+[node name="PipsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster/ClockCluster/InfoVBox/IconsRow/PipsFrame"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 4.0
+offset_left = 3.0
 offset_top = 1.0
-offset_right = -4.0
+offset_right = -3.0
 offset_bottom = -1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 1
 alignment = 1
 
 [node name="BarsColumn" type="VBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
 layout_mode = 2
 size_flags_horizontal = 0
-theme_override_constants/separation = 1
+theme_override_constants/separation = 0
 
 [node name="HPWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/BarsColumn"]
-custom_minimum_size = Vector2(66, 23)
+custom_minimum_size = Vector2(54, 18)
 layout_mode = 2
 
 [node name="Frame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/BarsColumn/HPWrap"]
@@ -168,16 +183,16 @@ stretch_mode = 5
 
 [node name="Bar" type="TextureProgressBar" parent="SafeArea/Root/TopLeftCluster/BarsColumn/HPWrap"]
 layout_mode = 0
-offset_left = 23.0
-offset_top = 7.0
-offset_right = 60.0
-offset_bottom = 16.5
+offset_left = 19.0
+offset_top = 5.5
+offset_right = 49.0
+offset_bottom = 13.0
 value = 100.0
 nine_patch_stretch = true
 texture_progress = ExtResource("8_hp_fl")
 
 [node name="StaminaWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/BarsColumn"]
-custom_minimum_size = Vector2(66, 23)
+custom_minimum_size = Vector2(54, 18)
 layout_mode = 2
 
 [node name="Frame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/BarsColumn/StaminaWrap"]
@@ -193,16 +208,16 @@ stretch_mode = 5
 
 [node name="Bar" type="TextureProgressBar" parent="SafeArea/Root/TopLeftCluster/BarsColumn/StaminaWrap"]
 layout_mode = 0
-offset_left = 23.0
-offset_top = 7.0
-offset_right = 60.0
-offset_bottom = 16.5
+offset_left = 19.0
+offset_top = 5.5
+offset_right = 49.0
+offset_bottom = 13.0
 value = 92.0
 nine_patch_stretch = true
 texture_progress = ExtResource("10_st_fl")
 
 [node name="ComfortWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/BarsColumn"]
-custom_minimum_size = Vector2(66, 23)
+custom_minimum_size = Vector2(54, 18)
 layout_mode = 2
 
 [node name="Frame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/BarsColumn/ComfortWrap"]
@@ -218,21 +233,41 @@ stretch_mode = 5
 
 [node name="Bar" type="TextureProgressBar" parent="SafeArea/Root/TopLeftCluster/BarsColumn/ComfortWrap"]
 layout_mode = 0
-offset_left = 23.0
-offset_top = 7.0
-offset_right = 60.0
-offset_bottom = 16.0
+offset_left = 19.0
+offset_top = 5.5
+offset_right = 49.0
+offset_bottom = 12.5
 value = 50.0
 nine_patch_stretch = true
 texture_progress = ExtResource("12_cf_fl")
 
+[node name="XPRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 3
+
+[node name="LevelLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/XPRow"]
+layout_mode = 2
+text = "Lv1"
+
+[node name="XPWrap" type="PanelContainer" parent="SafeArea/Root/TopLeftCluster/XPRow"]
+custom_minimum_size = Vector2(44, 6)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxTexture_xp_bg")
+
+[node name="XPBar" type="ProgressBar" parent="SafeArea/Root/TopLeftCluster/XPRow/XPWrap"]
+layout_mode = 2
+max_value = 40.0
+show_percentage = false
+
 [node name="StatusBuffsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="WetBadge" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StatusBuffsRow"]
 visible = false
-custom_minimum_size = Vector2(15, 15)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 tooltip_text = "Wet"
 texture = ExtResource("22_wet")
@@ -241,7 +276,7 @@ stretch_mode = 5
 
 [node name="WarmthBadge" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StatusBuffsRow"]
 visible = false
-custom_minimum_size = Vector2(15, 15)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 tooltip_text = "Hearth Warmth"
 texture = ExtResource("23_warm")
@@ -250,7 +285,7 @@ stretch_mode = 5
 
 [node name="EnclosedBadge" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StatusBuffsRow"]
 visible = false
-custom_minimum_size = Vector2(15, 15)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 tooltip_text = "Enclosed Sanctuary"
 texture = ExtResource("26_enclosed")
@@ -259,7 +294,7 @@ stretch_mode = 5
 
 [node name="WellRestedBadge" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StatusBuffsRow"]
 visible = false
-custom_minimum_size = Vector2(15, 15)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 tooltip_text = "Well-Rested"
 texture = ExtResource("25_rested")
@@ -268,7 +303,7 @@ stretch_mode = 5
 
 [node name="CrimsonBadge" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StatusBuffsRow"]
 visible = false
-custom_minimum_size = Vector2(15, 15)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 tooltip_text = "Crimson Tide Alert"
 texture = ExtResource("24_crimson")
@@ -280,10 +315,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -72.0
-offset_top = 2.0
-offset_right = 72.0
-offset_bottom = 32.0
+offset_left = -66.0
+offset_top = 1.0
+offset_right = 66.0
+offset_bottom = 26.0
 grow_horizontal = 2
 
 [node name="Strip" type="TextureRect" parent="SafeArea/Root/CompassWrap"]
@@ -299,10 +334,10 @@ stretch_mode = 5
 
 [node name="HomePin" type="TextureRect" parent="SafeArea/Root/CompassWrap"]
 layout_mode = 0
-offset_left = 66.0
-offset_top = 6.0
-offset_right = 78.0
-offset_bottom = 22.0
+offset_left = 60.0
+offset_top = 5.0
+offset_right = 71.0
+offset_bottom = 18.0
 texture = ExtResource("14_pin")
 expand_mode = 1
 stretch_mode = 5
@@ -315,53 +350,92 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -36.0
-offset_top = -1.0
+offset_top = -3.0
 offset_right = 36.0
-offset_bottom = 11.0
+offset_bottom = 8.0
 grow_horizontal = 2
 grow_vertical = 0
 text = "HEARTH"
 horizontal_alignment = 1
+
+[node name="BossBarWrap" type="Control" parent="SafeArea/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -108.0
+offset_top = 34.0
+offset_right = 108.0
+offset_bottom = 78.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="BossName" type="Label" parent="SafeArea/Root/BossBarWrap"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -80.0
+offset_top = -6.0
+offset_right = 80.0
+offset_bottom = 6.0
+grow_horizontal = 2
+text = "REEF LEVIATHAN"
+horizontal_alignment = 1
+
+[node name="Frame" type="TextureRect" parent="SafeArea/Root/BossBarWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("31_boss_fr")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BossBar" type="TextureProgressBar" parent="SafeArea/Root/BossBarWrap"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 17.5
+offset_right = 198.0
+offset_bottom = 27.0
+max_value = 650.0
+value = 650.0
+nine_patch_stretch = true
+texture_progress = ExtResource("32_boss_fl")
 
 [node name="TopRight" type="VBoxContainer" parent="SafeArea/Root"]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -212.0
+offset_left = -216.0
 offset_top = 2.0
-offset_right = 0.0
-offset_bottom = 52.0
+offset_right = -2.0
+offset_bottom = 48.0
 grow_horizontal = 0
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="Row" type="HBoxContainer" parent="SafeArea/Root/TopRight"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 alignment = 2
 
-[node name="ResourceStripBtn" type="Button" parent="SafeArea/Root/TopRight/Row"]
-custom_minimum_size = Vector2(120, 24)
+[node name="ResourceStripBtn" type="PanelContainer" parent="SafeArea/Root/TopRight/Row"]
 layout_mode = 2
-focus_mode = 0
+size_flags_vertical = 4
+mouse_filter = 0
 
 [node name="HBox" type="HBoxContainer" parent="SafeArea/Root/TopRight/Row/ResourceStripBtn"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 5.0
-offset_top = 1.0
-offset_right = -5.0
-offset_bottom = -1.0
-grow_horizontal = 2
-grow_vertical = 2
+layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 alignment = 1
 
 [node name="WoodIc" type="TextureRect" parent="SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox"]
-custom_minimum_size = Vector2(11, 11)
+custom_minimum_size = Vector2(10, 10)
 layout_mode = 2
 mouse_filter = 2
 texture = ExtResource("27_ic_wood")
@@ -374,7 +448,7 @@ mouse_filter = 2
 text = "0"
 
 [node name="StoneIc" type="TextureRect" parent="SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox"]
-custom_minimum_size = Vector2(11, 11)
+custom_minimum_size = Vector2(10, 10)
 layout_mode = 2
 mouse_filter = 2
 texture = ExtResource("28_ic_stone")
@@ -387,7 +461,7 @@ mouse_filter = 2
 text = "0"
 
 [node name="BerryIc" type="TextureRect" parent="SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox"]
-custom_minimum_size = Vector2(11, 11)
+custom_minimum_size = Vector2(10, 10)
 layout_mode = 2
 mouse_filter = 2
 texture = ExtResource("29_ic_berry")
@@ -400,7 +474,7 @@ mouse_filter = 2
 text = "0"
 
 [node name="OreIc" type="TextureRect" parent="SafeArea/Root/TopRight/Row/ResourceStripBtn/HBox"]
-custom_minimum_size = Vector2(11, 11)
+custom_minimum_size = Vector2(10, 10)
 layout_mode = 2
 mouse_filter = 2
 texture = ExtResource("30_ic_ore")
@@ -414,12 +488,12 @@ text = "0"
 
 [node name="DebugToggle" type="Button" parent="SafeArea/Root/TopRight/Row"]
 visible = false
-custom_minimum_size = Vector2(36, 24)
+custom_minimum_size = Vector2(32, 22)
 layout_mode = 2
 text = "DBG"
 
 [node name="MenuButton" type="TextureButton" parent="SafeArea/Root/TopRight/Row"]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 texture_normal = ExtResource("15_pause")
 ignore_texture_size = true
@@ -455,14 +529,18 @@ text = "Night"
 layout_mode = 2
 text = "Crimson"
 
+[node name="BtnBoss" type="Button" parent="SafeArea/Root/TopRight/DebugBar"]
+layout_mode = 2
+text = "Boss"
+
 [node name="VirtualJoystick" type="VirtualJoystick" parent="SafeArea/Root"]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = -68.0
-offset_right = 68.0
+offset_top = -66.0
+offset_right = 66.0
 offset_bottom = -10.0
 grow_vertical = 0
 
@@ -474,44 +552,40 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -152.0
-offset_top = -70.0
-offset_right = 92.0
-offset_bottom = -6.0
+offset_left = -168.0
+offset_top = -38.0
+offset_right = 114.0
+offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="VBox" type="VBoxContainer" parent="SafeArea/Root/BuildBarPanel"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="CatsRow" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/VBox"]
+[node name="HBox" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="CatTabs" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/VBox/CatsRow"]
+[node name="CatScroll" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildBarPanel/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 0
+
+[node name="ItemsRow" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/HBox/ItemsScroll"]
+layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="DemoBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/VBox/CatsRow"]
-custom_minimum_size = Vector2(30, 16)
+[node name="DemoBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
+custom_minimum_size = Vector2(20, 26)
 layout_mode = 2
 text = "Del"
 
-[node name="CloseBuildBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/VBox/CatsRow"]
-custom_minimum_size = Vector2(20, 16)
+[node name="CloseBuildBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
+custom_minimum_size = Vector2(16, 26)
 layout_mode = 2
 text = "X"
-
-[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildBarPanel/VBox"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-vertical_scroll_mode = 0
-
-[node name="ItemsRow" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/VBox/ItemsScroll"]
-layout_mode = 2
-theme_override_constants/separation = 3
 
 [node name="ActionCluster" type="Control" parent="SafeArea/Root"]
 layout_mode = 1
@@ -520,18 +594,18 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -124.0
-offset_top = -84.0
-offset_right = -6.0
+offset_left = -120.0
+offset_top = -82.0
+offset_right = -4.0
 offset_bottom = -6.0
 grow_horizontal = 0
 grow_vertical = 0
 
 [node name="AttackButton" type="TextureButton" parent="SafeArea/Root/ActionCluster"]
 layout_mode = 0
-offset_left = 78.0
+offset_left = 76.0
 offset_top = 38.0
-offset_right = 114.0
+offset_right = 112.0
 offset_bottom = 74.0
 texture_normal = ExtResource("16_sword")
 ignore_texture_size = true
@@ -540,18 +614,18 @@ stretch_mode = 5
 [node name="InteractButton" type="TextureButton" parent="SafeArea/Root/ActionCluster"]
 layout_mode = 0
 offset_left = 38.0
-offset_top = 42.0
+offset_top = 40.0
 offset_right = 72.0
-offset_bottom = 76.0
+offset_bottom = 74.0
 texture_normal = ExtResource("17_int")
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="BuildButton" type="TextureButton" parent="SafeArea/Root/ActionCluster"]
 layout_mode = 0
-offset_left = 80.0
+offset_left = 78.0
 offset_top = 2.0
-offset_right = 112.0
+offset_right = 110.0
 offset_bottom = 34.0
 texture_normal = ExtResource("18_bld")
 ignore_texture_size = true
@@ -560,52 +634,112 @@ stretch_mode = 5
 [node name="RestButton" type="TextureButton" parent="SafeArea/Root/ActionCluster"]
 layout_mode = 0
 offset_left = 40.0
-offset_top = 6.0
+offset_top = 4.0
 offset_right = 72.0
-offset_bottom = 38.0
+offset_bottom = 36.0
 texture_normal = ExtResource("19_rst")
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="BagButton" type="TextureButton" parent="SafeArea/Root/ActionCluster"]
 layout_mode = 0
-offset_left = 4.0
-offset_top = 46.0
-offset_right = 32.0
-offset_bottom = 74.0
+offset_left = 6.0
+offset_top = 44.0
+offset_right = 34.0
+offset_bottom = 72.0
 texture_normal = ExtResource("20_bag")
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="MapButton" type="TextureButton" parent="SafeArea/Root/ActionCluster"]
 layout_mode = 0
-offset_left = 4.0
-offset_top = 12.0
-offset_right = 32.0
-offset_bottom = 40.0
+offset_left = 6.0
+offset_top = 10.0
+offset_right = 34.0
+offset_bottom = 38.0
 texture_normal = ExtResource("21_map")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="ToastLabel" type="Label" parent="SafeArea/Root"]
-visible = false
+[node name="ToastWrap" type="CenterContainer" parent="SafeArea/Root"]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -132.0
-offset_top = -96.0
-offset_right = 132.0
-offset_bottom = -74.0
+offset_left = -150.0
+offset_top = -62.0
+offset_right = 150.0
+offset_bottom = -42.0
 grow_horizontal = 2
 grow_vertical = 0
+mouse_filter = 2
+
+[node name="ToastLabel" type="Label" parent="SafeArea/Root/ToastWrap"]
+visible = false
+layout_mode = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="InventoryModal" parent="SafeArea/Root" instance=ExtResource("31_inv")]
+[node name="BannerWrap" type="Control" parent="SafeArea/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -112.0
+offset_top = -54.0
+offset_right = 112.0
+offset_bottom = 26.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="VictoryTex" type="TextureRect" parent="SafeArea/Root/BannerWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("33_ribbon_v")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DefeatTex" type="TextureRect" parent="SafeArea/Root/BannerWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("34_ribbon_d")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BannerLabel" type="Label" parent="SafeArea/Root/BannerWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 6.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "VICTORY!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="InventoryModal" parent="SafeArea/Root" instance=ExtResource("35_inv")]
 layout_mode = 1
 
-[node name="CraftingModal" parent="SafeArea/Root" instance=ExtResource("32_craft")]
+[node name="CraftingModal" parent="SafeArea/Root" instance=ExtResource("36_craft")]
+layout_mode = 1
+
+[node name="RelicUpgradeModal" parent="SafeArea/Root" instance=ExtResource("37_relic")]
 layout_mode = 1

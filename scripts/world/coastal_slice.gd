@@ -44,6 +44,12 @@ const STATION_TO_PILLAR: Dictionary = {
 @onready var hud: CanvasLayer = $CoastalHUD
 
 var _chunk_manager: ChunkManager = ChunkManager.new()
+var _swarm_manager: SwarmManager = null
+var _combat_manager: CombatManager = null
+var _defense_manager: DefenseManager = null
+var _crimson_boss: CrimsonBoss = null
+var _boss_spawned_for_day: int = -1
+var _wave_spawned_for_day: int = -1
 var _loaded_chunk_containers: Dictionary = {}  # cx -> Array[Node]
 var _chunk_water_cells: Dictionary = {}        # cx -> { deep, shallow, surf }
 var _harvest_nodes: Array[HarvestNode] = []
@@ -78,6 +84,7 @@ func _ready() -> void:
 	_setup_bounds()
 	_setup_sunbeams()
 	_setup_build_ghost()
+	_setup_combat_systems()
 
 	camera.limit_left = -1000000
 	camera.limit_top = 0
@@ -90,11 +97,16 @@ func _ready() -> void:
 	survivor.action_triggered.connect(_on_survivor_action)
 	TimeManager.tide_changed.connect(_on_tide_changed)
 	TimeManager.hour_passed.connect(_on_hour_passed)
+	TimeManager.phase_changed.connect(_on_phase_changed)
+	TimeManager.crimson_tide_started.connect(_on_crimson_tide_started)
 	SaveManager.structures_changed.connect(_on_structures_changed)
 	hud.connect("build_mode_toggled", _on_build_mode_toggled)
 	hud.connect("build_selection_changed", _on_build_selection_changed)
+	hud.connect("debug_boss_requested", _on_debug_boss_requested)
+	hud.connect("relic_selected", _on_relic_selected)
 
 	hud.call("bind_world", survivor, hearth)
+	hud.call("set_xp_state", _combat_manager.xp, _combat_manager.xp_to_next, _combat_manager.level)
 	_update_streamed_chunks(true)
 	_rebuild_all_placed_visuals()
 	_recompute_enclosure_and_comfort()
@@ -103,10 +115,16 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if get_tree() != null:
+		get_tree().paused = false
 	if TimeManager.tide_changed.is_connected(_on_tide_changed):
 		TimeManager.tide_changed.disconnect(_on_tide_changed)
 	if TimeManager.hour_passed.is_connected(_on_hour_passed):
 		TimeManager.hour_passed.disconnect(_on_hour_passed)
+	if TimeManager.phase_changed.is_connected(_on_phase_changed):
+		TimeManager.phase_changed.disconnect(_on_phase_changed)
+	if TimeManager.crimson_tide_started.is_connected(_on_crimson_tide_started):
+		TimeManager.crimson_tide_started.disconnect(_on_crimson_tide_started)
 	if SaveManager.structures_changed.is_connected(_on_structures_changed):
 		SaveManager.structures_changed.disconnect(_on_structures_changed)
 	AudioManager.stop_ambience()
@@ -122,6 +140,14 @@ func _process(delta: float) -> void:
 	_animate_water(delta)
 	_animate_sunbeams(delta)
 	atmosphere.position.x = survivor.global_position.x - 320.0
+
+	var is_night_or_crimson: bool = (TimeManager.current_phase == TimeManager.Phase.NIGHT or TimeManager.crimson_tide_active)
+	if _swarm_manager != null and _combat_manager != null and _defense_manager != null and _crimson_boss != null:
+		survivor.set("speed_multiplier", _combat_manager.get_move_speed_multiplier())
+		_swarm_manager.step_swarm(delta, survivor.global_position, is_night_or_crimson, true)
+		_combat_manager.step_combat(delta, survivor.global_position, _swarm_manager)
+		_defense_manager.step_defenses(delta, _swarm_manager, _crimson_boss.global_position, _crimson_boss.is_alive(), _combat_manager, _combat_manager.get_turret_rate_multiplier())
+		_crimson_boss.step_boss(delta, survivor.global_position)
 
 	var surf_y: float = float(ChunkManager.get_shoreline_row(TimeManager.current_tide) * TILE_PX)
 	var beach_dist: float = maxf(0.0, surf_y - survivor.global_position.y)
@@ -429,6 +455,14 @@ func _spawn_structure_node(k: String, tile: Vector2i, st: Dictionary) -> Node2D:
 		spr.texture = load("res://assets/art_sliced/base/m2_02b/%s.png" % ("r0_c2" if filled else "r0_c1")) as Texture2D
 		spr.scale = Vector2(0.68, 0.68)
 		spr.offset = Vector2(0, -6)
+	elif kind == "defense":
+		var anim_def: AnimatedSprite2D = _make_defense_visual(sid)
+		if anim_def != null:
+			root.add_child(anim_def)
+			return root
+		spr.texture = load(str(def["icon"])) as Texture2D
+		spr.scale = Vector2(0.84, 0.84)
+		spr.offset = Vector2(0, -10)
 	else:
 		spr.texture = load(str(def["icon"])) as Texture2D
 		var sc: float = 0.68 if kind == "decor_flat" else 0.64
@@ -436,6 +470,36 @@ func _spawn_structure_node(k: String, tile: Vector2i, st: Dictionary) -> Node2D:
 		spr.offset = Vector2.ZERO if kind == "decor_flat" else Vector2(0, -10)
 	root.add_child(spr)
 	return root
+
+
+func _make_defense_visual(sid: String) -> AnimatedSprite2D:
+	var cfg: Dictionary = {
+		"saw_trap": {"dir": "vfx/m3_06", "row": 0, "c0": 0, "cnt": 4, "sc": 0.78, "off": Vector2(0, -8)},
+		"rolling_drum": {"dir": "base/m3_09b", "row": 0, "c0": 0, "cnt": 4, "sc": 0.72, "off": Vector2(0, -10)},
+		"mist_totem": {"dir": "vfx/m3_06", "row": 1, "c0": 0, "cnt": 2, "sc": 0.82, "off": Vector2(0, -12)},
+		"storm_totem": {"dir": "vfx/m3_06", "row": 1, "c0": 2, "cnt": 2, "sc": 0.82, "off": Vector2(0, -12)},
+		"rune_post": {"dir": "vfx/m3_06", "row": 2, "c0": 0, "cnt": 2, "sc": 0.80, "off": Vector2(0, -12)},
+		"ember_brazier": {"dir": "vfx/m3_06", "row": 2, "c0": 2, "cnt": 2, "sc": 0.80, "off": Vector2(0, -10)},
+		"ballista": {"dir": "base/m3_08", "row": 0, "c0": 0, "cnt": 4, "sc": 0.72, "off": Vector2(0, -14)},
+		"catapult": {"dir": "base/m3_08", "row": 2, "c0": 0, "cnt": 4, "sc": 0.74, "off": Vector2(0, -14)},
+	}
+	if not cfg.has(sid):
+		return null
+	var d: Dictionary = cfg[sid] as Dictionary
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"loop")
+	frames.set_animation_loop(&"loop", true)
+	frames.set_animation_speed(&"loop", 4.5 if sid in ["saw_trap", "rolling_drum"] else 2.8)
+	for i in range(int(d["cnt"])):
+		var tex: Texture2D = load("res://assets/art_sliced/%s/r%d_c%d.png" % [str(d["dir"]), int(d["row"]), int(d["c0"]) + i]) as Texture2D
+		if tex != null:
+			frames.add_frame(&"loop", tex)
+	var anim := AnimatedSprite2D.new()
+	anim.sprite_frames = frames
+	anim.scale = Vector2.ONE * float(d["sc"])
+	anim.offset = d["off"] as Vector2
+	anim.play(&"loop")
+	return anim
 
 
 func _update_smart_gates() -> void:
@@ -1026,6 +1090,25 @@ func _try_interact_structure() -> bool:
 	return false
 
 
+func _try_repair_nearest_wall() -> bool:
+	var p_tile: Vector2i = _world_to_tile(survivor.global_position)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var t: Vector2i = p_tile + Vector2i(dx, dy)
+			var st: Dictionary = SaveManager.get_structure(t)
+			if st.is_empty() or not EnclosureChecker.is_enclosing_structure(st):
+				continue
+			if float(st.get("hp", 60.0)) < float(st.get("max_hp", 60.0)):
+				var res: Dictionary = BuildManager.repair_structure(t, 45.0)
+				if bool(res.get("ok", false)):
+					if _defense_manager != null:
+						_defense_manager.spawn_repair_sparkles(Vector2(float(t.x * TILE_PX + 8), float(t.y * TILE_PX + 6)))
+					AudioManager.play_build_snap()
+					hud.call("show_toast", "Repaired wall (+%d HP)" % int(round(float(res["repaired"]))))
+					return true
+	return false
+
+
 func _try_harvest_nearest() -> bool:
 	var best: HarvestNode = null
 	var best_dist: float = 42.0
@@ -1078,11 +1161,12 @@ func _on_node_harvested(item_id: String, qty: int, display_name: String) -> void
 func _on_survivor_action(action_name: String) -> void:
 	match action_name:
 		"interact":
-			if not _try_interact_structure() and not _try_harvest_nearest():
-				hud.call("show_toast", "Approach crops, traps, stations, trees, or tide loot.")
+			if not _try_repair_nearest_wall() and not _try_interact_structure() and not _try_harvest_nearest():
+				hud.call("show_toast", "Approach crops, traps, walls, stations, trees, or tide loot.")
 		"attack":
-			if not _try_harvest_nearest():
-				hud.call("show_toast", "Combat horde defense unlocks in Milestone 3.")
+			var hit_foe: bool = (_combat_manager != null and _swarm_manager != null and _combat_manager.trigger_manual_strike(survivor.global_position, _swarm_manager))
+			if not hit_foe and not _try_harvest_nearest():
+				hud.call("show_toast", "No target in swing range.")
 		"rest":
 			_try_rest()
 		"build":
@@ -1091,3 +1175,130 @@ func _on_survivor_action(action_name: String) -> void:
 			hud.call("open_inventory", false)
 		"map":
 			hud.call("show_toast", "Parchment map unlocks in Milestone 4.")
+
+
+func _setup_combat_systems() -> void:
+	_swarm_manager = SwarmManager.new()
+	_swarm_manager.name = "SwarmManager"
+	entities.add_child(_swarm_manager)
+
+	_combat_manager = CombatManager.new()
+	_combat_manager.name = "CombatManager"
+	add_child(_combat_manager)
+
+	_defense_manager = DefenseManager.new()
+	_defense_manager.name = "DefenseManager"
+	add_child(_defense_manager)
+
+	_crimson_boss = CrimsonBoss.new()
+	_crimson_boss.name = "CrimsonBoss"
+	entities.add_child(_crimson_boss)
+	_combat_manager.bind_boss(_crimson_boss)
+
+	_swarm_manager.enemy_defeated.connect(_on_enemy_defeated)
+	_swarm_manager.enemy_hit_player.connect(_on_enemy_hit_player)
+	_swarm_manager.wall_damaged.connect(_on_wall_damaged)
+	_swarm_manager.enemy_fired_projectile.connect(_combat_manager.spawn_enemy_projectile)
+
+	_combat_manager.xp_changed.connect(func(xv: int, xn: int, lv: int) -> void:
+		hud.call("set_xp_state", xv, xn, lv)
+	)
+	_combat_manager.level_up_ready.connect(func(choices: Array[Dictionary]) -> void:
+		hud.call("open_relic_upgrade", choices, _combat_manager.level)
+		get_tree().paused = true
+	)
+	_combat_manager.boss_damaged.connect(_crimson_boss.take_damage)
+	_combat_manager.synergy_triggered.connect(func(sname: String, _pos: Vector2) -> void:
+		hud.call("show_toast", "SYNERGY: %s!" % sname.replace("_", " ").to_upper())
+	)
+	_combat_manager.loot_picked_up.connect(func(lbl: String) -> void:
+		hud.call("show_toast", lbl)
+	)
+	_combat_manager.player_damaged.connect(func(hp_left: float, absorbed: bool) -> void:
+		if absorbed:
+			hud.call("show_toast", "Rune Ward absorbed 35%!")
+		if hp_left <= 0.0:
+			SaveManager.player_hp = 100.0
+			survivor.global_position = HEARTH_POS + Vector2(0, 26)
+			_crimson_boss.dismiss()
+			hud.call("set_boss_state", false, 0.0, 1.0)
+			hud.call("show_banner", false, "FALLEN — CAMP RESPAWN")
+	)
+
+	_crimson_boss.hp_changed.connect(func(hp_v: float, max_v: float, bname: String) -> void:
+		hud.call("set_boss_state", hp_v > 0.0, hp_v, max_v, bname)
+	)
+	_crimson_boss.fired_coral_spike.connect(func(sp: Vector2, dir: Vector2, dmg: float) -> void:
+		_combat_manager.spawn_enemy_projectile(sp, dir, dmg, "res://assets/art_sliced/vfx/m3_10/r2_c3.png")
+	)
+	_crimson_boss.slam_shockwave.connect(func(pos: Vector2, rad: float, dmg: float) -> void:
+		_combat_manager.trigger_spell_vfx(1, pos + Vector2(0, -10), 1.35)
+		if survivor.global_position.distance_to(pos) <= rad:
+			_combat_manager.apply_damage_to_player(dmg)
+	)
+	_crimson_boss.defeated.connect(func(bpos: Vector2) -> void:
+		hud.call("set_boss_state", false, 0.0, 1.0)
+		hud.call("show_banner", true, "VICTORY!")
+		_combat_manager.spawn_drop("xp_crystal", bpos, 45)
+		_combat_manager.spawn_drop("blueprint", bpos + Vector2(12, 0), 1)
+		_combat_manager.spawn_drop("coin_pouch", bpos + Vector2(-12, 0), 50)
+		AudioManager.play_dawn_chime()
+	)
+
+
+func _on_enemy_defeated(_eid: int, _etype: String, pos: Vector2, is_elite: bool) -> void:
+	_combat_manager.spawn_drop("xp_crystal", pos, 22 if is_elite else 12)
+	if randf() < (0.65 if is_elite else 0.30):
+		_combat_manager.spawn_drop("coin_pouch", pos, 12 if is_elite else 5)
+	if is_elite:
+		_combat_manager.spawn_drop("beast_trophy", pos, 1)
+
+
+func _on_enemy_hit_player(damage: float, _pos: Vector2) -> void:
+	_combat_manager.apply_damage_to_player(damage)
+
+
+func _on_wall_damaged(tile: Vector2i, damage: float) -> void:
+	var res: Dictionary = BuildManager.damage_structure(tile, damage)
+	if bool(res.get("destroyed", false)):
+		hud.call("show_toast", "A base wall was breached!")
+
+
+func _on_phase_changed(new_phase: int) -> void:
+	if new_phase == TimeManager.Phase.NIGHT and _wave_spawned_for_day != TimeManager.day:
+		_wave_spawned_for_day = TimeManager.day
+		_swarm_manager.spawn_night_wave(survivor.global_position, TimeManager.day, TimeManager.crimson_tide_active)
+		hud.call("show_toast", "Nocturnal beasts emerge from the pines & surf!")
+
+
+func _on_crimson_tide_started(day_num: int) -> void:
+	if _boss_spawned_for_day == day_num:
+		return
+	_boss_spawned_for_day = day_num
+	_spawn_crimson_boss()
+
+
+func _on_debug_boss_requested() -> void:
+	TimeManager.jump_to(5, 22.0, true)
+	_spawn_crimson_boss()
+	_swarm_manager.spawn_night_wave(survivor.global_position, 5, true)
+
+
+func _spawn_crimson_boss() -> void:
+	var sp := HEARTH_POS + Vector2(96.0, 26.0)
+	_crimson_boss.spawn_boss(sp, CrimsonBoss.DEFAULT_MAX_HP)
+	hud.call("show_toast", "CRIMSON TIDE: Reef Leviathan approaches!")
+
+
+func _on_relic_selected(relic_id: String) -> void:
+	_combat_manager.grant_relic(relic_id, survivor.global_position)
+	hud.call("show_toast", "Equipped %s!" % str(RelicCatalog.find_relic(relic_id).get("name", relic_id)))
+
+
+func get_debug_refs() -> Dictionary:
+	return {
+		"swarm": _swarm_manager,
+		"combat": _combat_manager,
+		"defense": _defense_manager,
+		"boss": _crimson_boss,
+	}

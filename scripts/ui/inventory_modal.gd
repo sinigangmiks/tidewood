@@ -1,22 +1,23 @@
 extends Control
 
-## Carved UI-00 Inventory Modal showing M2-03 raw materials & M2-04 crafted items,
-## live bag + Storage Chest counts, food/tonic consumption, and Deposit-to-Chest.
+## Carved UI-00 Inventory Modal (v0.4.0) with plaque title, carved slot frames,
+## parchment footer card with dark ink text, and UI-02 carved wood-brass buttons.
 
 signal closed
 signal open_crafting_requested
 signal action_feedback(msg: String)
 
-@onready var title_label: Label = $CenterContainer/Frame/Pad/VBox/Header/TitleLabel
-@onready var tab_materials_btn: Button = $CenterContainer/Frame/Pad/VBox/Header/TabMaterials
-@onready var tab_crafted_btn: Button = $CenterContainer/Frame/Pad/VBox/Header/TabCrafted
-@onready var open_craft_btn: Button = $CenterContainer/Frame/Pad/VBox/Header/OpenCraftBtn
-@onready var close_btn: TextureButton = $CenterContainer/Frame/Pad/VBox/Header/CloseButton
+@onready var title_label: Label = $CenterContainer/Frame/TitleLabel
+@onready var close_btn: TextureButton = $CenterContainer/Frame/CloseButton
+@onready var tab_materials_btn: Button = $CenterContainer/Frame/Pad/VBox/TabsRow/TabMaterials
+@onready var tab_crafted_btn: Button = $CenterContainer/Frame/Pad/VBox/TabsRow/TabCrafted
+@onready var open_craft_btn: Button = $CenterContainer/Frame/Pad/VBox/TabsRow/OpenCraftBtn
 @onready var item_grid: GridContainer = $CenterContainer/Frame/Pad/VBox/GridScroll/ItemGrid
-@onready var sel_icon: TextureRect = $CenterContainer/Frame/Pad/VBox/Footer/SelIcon
-@onready var sel_label: Label = $CenterContainer/Frame/Pad/VBox/Footer/SelLabel
-@onready var use_btn: Button = $CenterContainer/Frame/Pad/VBox/Footer/UseButton
-@onready var deposit_btn: Button = $CenterContainer/Frame/Pad/VBox/Footer/DepositButton
+@onready var footer_card: PanelContainer = $CenterContainer/Frame/Pad/VBox/FooterCard
+@onready var sel_icon: TextureRect = $CenterContainer/Frame/Pad/VBox/FooterCard/Footer/SelIcon
+@onready var sel_label: Label = $CenterContainer/Frame/Pad/VBox/FooterCard/Footer/SelLabel
+@onready var use_btn: Button = $CenterContainer/Frame/Pad/VBox/FooterCard/Footer/UseButton
+@onready var deposit_btn: Button = $CenterContainer/Frame/Pad/VBox/FooterCard/Footer/DepositButton
 
 var _show_crafted: bool = false
 var _selected_id: String = "driftwood"
@@ -25,10 +26,11 @@ var _center_tile: Vector2i = ChunkManager.CAMP_HEARTH_TILE
 
 func _ready() -> void:
 	TidewoodUITheme.style_label(title_label, 9, TidewoodUITheme.COL_GOLD, 2)
-	TidewoodUITheme.style_label(sel_label, 7, TidewoodUITheme.COL_CREAM, 1)
-	TidewoodUITheme.style_small_button(open_craft_btn, TidewoodUITheme.COL_SURF)
-	TidewoodUITheme.style_small_button(use_btn, TidewoodUITheme.COL_GOLD)
-	TidewoodUITheme.style_small_button(deposit_btn, TidewoodUITheme.COL_BRASS)
+	footer_card.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(8.0, 4.0))
+	TidewoodUITheme.style_parchment_label(sel_label, 7, TidewoodUITheme.COL_PARCHMENT_INK)
+	TidewoodUITheme.style_small_button(open_craft_btn, TidewoodUITheme.COL_SURF, false, 6.0, 2.0)
+	TidewoodUITheme.style_small_button(use_btn, TidewoodUITheme.COL_GOLD, true, 6.0, 2.0)
+	TidewoodUITheme.style_small_button(deposit_btn, TidewoodUITheme.COL_BRASS, false, 6.0, 2.0)
 	for b in [tab_materials_btn, tab_crafted_btn, open_craft_btn, use_btn, deposit_btn]:
 		b.add_theme_font_size_override("font_size", 6)
 
@@ -90,8 +92,8 @@ func _find_nearby_chest() -> Vector2i:
 
 
 func _rebuild() -> void:
-	TidewoodUITheme.style_small_button(tab_materials_btn, TidewoodUITheme.COL_GOLD if not _show_crafted else TidewoodUITheme.COL_BRASS, not _show_crafted)
-	TidewoodUITheme.style_small_button(tab_crafted_btn, TidewoodUITheme.COL_GOLD if _show_crafted else TidewoodUITheme.COL_BRASS, _show_crafted)
+	TidewoodUITheme.style_small_button(tab_materials_btn, TidewoodUITheme.COL_GOLD if not _show_crafted else TidewoodUITheme.COL_BRASS, not _show_crafted, 6.0, 2.0)
+	TidewoodUITheme.style_small_button(tab_crafted_btn, TidewoodUITheme.COL_GOLD if _show_crafted else TidewoodUITheme.COL_BRASS, _show_crafted, 6.0, 2.0)
 	tab_materials_btn.add_theme_font_size_override("font_size", 6)
 	tab_crafted_btn.add_theme_font_size_override("font_size", 6)
 
@@ -104,27 +106,23 @@ func _rebuild() -> void:
 
 	for iid in list:
 		var slot := Button.new()
-		slot.custom_minimum_size = Vector2(42, 42)
+		slot.custom_minimum_size = Vector2(42, 40)
 		var bag_cnt: int = SaveManager.get_item_count(iid)
 		var tot_cnt: int = SaveManager.get_total_item_count_with_chests(iid, _center_tile)
 		var is_sel: bool = (iid == _selected_id)
-		var bg: Color = Color("#5A3424") if is_sel else Color(0.18, 0.11, 0.08, 0.90)
-		var border: Color = TidewoodUITheme.COL_GOLD if is_sel else (TidewoodUITheme.COL_BRASS if tot_cnt > 0 else Color("#4E3C35"))
-		slot.add_theme_stylebox_override("normal", TidewoodUITheme.make_button_style(bg, border, 2.0, 2.0))
-		slot.add_theme_stylebox_override("hover", TidewoodUITheme.make_button_style(Color("#6B3F2D"), TidewoodUITheme.COL_GOLD, 2.0, 2.0))
-		slot.add_theme_stylebox_override("pressed", TidewoodUITheme.make_button_style(Color("#382119"), TidewoodUITheme.COL_EMBER, 2.0, 2.0))
+		TidewoodUITheme.style_slot_button(slot, is_sel, tot_cnt <= 0)
 
 		var icon := TextureRect.new()
 		icon.texture = load(RecipeCatalog.get_item_icon(iid)) as Texture2D
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-		icon.offset_left = 5
-		icon.offset_top = 3
-		icon.offset_right = -5
+		icon.offset_left = 7
+		icon.offset_top = 5
+		icon.offset_right = -7
 		icon.offset_bottom = -9
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon.modulate = Color.WHITE if tot_cnt > 0 else Color(0.6, 0.6, 0.6, 0.55)
+		icon.modulate = Color.WHITE if tot_cnt > 0 else Color(0.65, 0.62, 0.58, 0.52)
 		slot.add_child(icon)
 
 		var badge := Label.new()
@@ -133,8 +131,8 @@ func _rebuild() -> void:
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		badge.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		badge.offset_top = -11
-		badge.offset_right = -3
-		badge.offset_bottom = -1
+		badge.offset_right = -4
+		badge.offset_bottom = -2
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(badge)
 
