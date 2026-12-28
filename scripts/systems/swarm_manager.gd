@@ -254,6 +254,10 @@ func spawn_enemy(enemy_type: String, pos: Vector2) -> int:
 		"id": eid,
 		"type": enemy_type,
 		"pos": pos,
+		"spawn_origin": pos,
+		"leashing": false,
+		"kb_vel": Vector2.ZERO,
+		"hit_squash": 0.0,
 		"hp": hp,
 		"max_hp": hp,
 		"speed": float(def["speed"]),
@@ -271,6 +275,17 @@ func spawn_enemy(enemy_type: String, pos: Vector2) -> int:
 	})
 	spatial_hash.insert(eid, pos, float(def["radius"]))
 	return eid
+
+
+func get_enemies_raw() -> Array[Dictionary]:
+	return _enemies
+
+
+func get_enemy_positions() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for e in _enemies:
+		out.append(e["pos"] as Vector2)
+	return out
 
 
 func spawn_night_wave(center_pos: Vector2, day_num: int, is_crimson: bool) -> int:
@@ -299,7 +314,8 @@ func apply_damage(enemy_id: int, amount: float, knock_dir: Vector2 = Vector2.ZER
 		if int(e["id"]) != enemy_id:
 			continue
 		e["hp"] = float(e["hp"]) - amount
-		e["hit_flash"] = 0.14
+		e["hit_flash"] = CombatProfiles.HIT_FLASH_DURATION
+		e["hit_squash"] = 1.0
 		if apply_wet:
 			e["wet_timer"] = 4.5
 		if apply_slow:
@@ -307,7 +323,7 @@ func apply_damage(enemy_id: int, amount: float, knock_dir: Vector2 = Vector2.ZER
 		if apply_burn:
 			e["burn_timer"] = 3.2
 		if knock_dir.length_squared() > 0.01:
-			e["pos"] = (e["pos"] as Vector2) + knock_dir.normalized() * 6.0
+			e["kb_vel"] = knock_dir.normalized() * 88.0
 		_spawn_hit_spark(e["pos"] as Vector2)
 		if float(e["hp"]) <= 0.0:
 			var dpos: Vector2 = e["pos"] as Vector2
@@ -352,14 +368,25 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 			sp = _push_outside_camp(sp)
 			spawn_enemy(pool[_rng.randi_range(0, pool.size() - 1)], sp)
 
+	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state if is_inside_tree() and get_world_2d() != null else null
+
 	# Rebuild SpatialHash once per frame using packed arrays
 	spatial_hash.clear()
 	for i in range(_enemies.size() - 1, -1, -1):
 		var e: Dictionary = _enemies[i]
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - delta)
+		e["hit_squash"] = maxf(0.0, float(e["hit_squash"]) - delta * 7.5)
 		e["wet_timer"] = maxf(0.0, float(e["wet_timer"]) - delta)
 		e["slow_timer"] = maxf(0.0, float(e["slow_timer"]) - delta)
 		e["atk_cd"] = maxf(0.0, float(e["atk_cd"]) - delta)
+
+		# Smooth directional knockback tween decay (clamped off cliffs!)
+		var kbv: Vector2 = e["kb_vel"] as Vector2
+		if kbv.length_squared() > 1.0:
+			var kp: Vector2 = (e["pos"] as Vector2) + kbv * delta
+			kp.y = clampf(kp.y, 92.0, 236.0)
+			e["pos"] = kp
+			e["kb_vel"] = kbv * maxf(0.0, 1.0 - 11.0 * delta)
 
 		if float(e["burn_timer"]) > 0.0:
 			e["burn_timer"] = maxf(0.0, float(e["burn_timer"]) - delta)
@@ -375,26 +402,68 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 				continue
 
 		var pos: Vector2 = e["pos"] as Vector2
+		var spawn_orig: Vector2 = e["spawn_origin"] as Vector2
+		var dist_home: float = pos.distance_to(spawn_orig)
+		var dist_player: float = pos.distance_to(target_pos)
+		var is_leashing: bool = bool(e["leashing"])
+		# 320px Leash Range: disengage cleanly when pulled too far from spawn origin!
+		if not is_leashing and dist_home > CombatProfiles.ENEMY_LEASH_RANGE and dist_player > 140.0:
+			is_leashing = true
+			e["leashing"] = true
+		elif is_leashing and dist_home <= 24.0:
+			is_leashing = false
+			e["leashing"] = false
+			e["hp"] = minf(float(e["max_hp"]), float(e["hp"]) + float(e["max_hp"]) * 0.25)
+
+		var spd: float = float(e["speed"]) * (0.58 if float(e["slow_timer"]) > 0.0 else 1.0)
+		if is_leashing:
+			var to_home: Vector2 = spawn_orig - pos
+			if to_home.length() > 2.0:
+				e["facing"] = 1.0 if to_home.x >= 0.0 else -1.0
+				pos += to_home.normalized() * spd * 1.15 * delta
+				e["pos"] = pos
+			spatial_hash.insert(int(e["id"]), pos, float(e["radius"]))
+			continue
+
 		var to_target: Vector2 = target_pos - pos
 		var dist: float = to_target.length()
 		e["facing"] = 1.0 if to_target.x >= 0.0 else -1.0
-
-		var spd: float = float(e["speed"]) * (0.58 if float(e["slow_timer"]) > 0.0 else 1.0)
 		var is_ranged: bool = bool(e["ranged"])
 
+		# Melee enemies fan out across 8 surrounding slots around target instead of stacking!
+		var desired_goal: Vector2 = CombatProfiles.get_surround_slot_pos(target_pos, int(e["id"])) if (not is_ranged and dist > 20.0) else target_pos
+		var to_goal: Vector2 = desired_goal - pos
+		var move_dir: Vector2 = to_goal.normalized() if to_goal.length() > 2.0 else Vector2.ZERO
+
 		# Check if an outer wall or gate blocks the path
-		var next_step: Vector2 = pos + to_target.normalized() * spd * delta if dist > 1.0 else pos
+		var next_step: Vector2 = pos + move_dir * spd * delta
 		var next_tile := Vector2i(int(floor(next_step.x / 16.0)), int(floor(next_step.y / 16.0)))
 		var st: Dictionary = SaveManager.get_structure(next_tile)
 		if not st.is_empty() and EnclosureChecker.is_enclosing_structure(st):
 			if float(e["atk_cd"]) <= 0.0:
 				e["atk_cd"] = 1.15
 				wall_damaged.emit(next_tile, float(e["dmg"]))
-		elif is_ranged and dist <= 96.0:
-			if float(e["atk_cd"]) <= 0.0:
-				e["atk_cd"] = 2.4
-				enemy_fired_projectile.emit(pos + Vector2(0, -10), to_target.normalized(), float(e["dmg"]), "res://assets/art_sliced/vfx/m3_10/r2_c0.png")
-		elif dist > 15.0:
+		elif is_ranged:
+			# Ranged sweet spot 95..140px, kite away < 55px, LOS ray check before firing!
+			if dist < CombatProfiles.RANGED_KITE_BUFFER:
+				var away: Vector2 = (-to_target.normalized()) if dist > 0.5 else Vector2.LEFT
+				pos += away * spd * 0.9 * delta
+				pos.y = clampf(pos.y, 92.0, 236.0)
+				e["pos"] = pos
+			elif dist <= CombatProfiles.RANGED_MAX_RANGE:
+				if float(e["atk_cd"]) <= 0.0:
+					if CombatProfiles.has_line_of_sight(space_state, pos + Vector2(0, -10), target_pos + Vector2(0, -10), 1):
+						e["atk_cd"] = 2.4
+						enemy_fired_projectile.emit(pos + Vector2(0, -10), to_target.normalized(), float(e["dmg"]), "res://assets/art_sliced/vfx/m3_10/r2_c0.png")
+					else:
+						# Strafe gently around blocked LOS
+						pos += Vector2(-to_target.y, to_target.x).normalized() * spd * 0.65 * delta
+						e["pos"] = pos
+			else:
+				pos = next_step
+				pos.y = clampf(pos.y, 92.0, 236.0)
+				e["pos"] = pos
+		elif dist > CombatProfiles.MELEE_MAX_RANGE:
 			pos = next_step
 			pos.y = clampf(pos.y, 92.0, 236.0)
 			e["pos"] = pos
@@ -431,11 +500,12 @@ func _sync_multimeshes(show_glow_eyes: bool) -> void:
 		if bi < MAX_PER_BUCKET:
 			var bmm: MultiMesh = (_body_buckets[bkey] as MultiMeshInstance2D).multimesh
 			var facing: float = float(e["facing"])
-			var xform := Transform2D(0.0, Vector2(facing, -1.0), 0.0, pos + Vector2(0, -12))
+			var sq: float = float(e["hit_squash"])
+			var xform := Transform2D(0.0, Vector2(facing * (1.0 + sq * 0.22), -1.0 * (1.0 - sq * 0.20)), 0.0, pos + Vector2(0, -12 + sq * 2.0))
 			bmm.set_instance_transform_2d(bi, xform)
 			var col := Color.WHITE
 			if float(e["hit_flash"]) > 0.0:
-				col = Color(1.6, 1.3, 1.1, 1.0)
+				col = Color(2.4, 2.4, 2.4, 1.0)
 			elif float(e["wet_timer"]) > 0.0:
 				col = Color(0.75, 0.92, 1.15, 1.0)
 			elif float(e["burn_timer"]) > 0.0:

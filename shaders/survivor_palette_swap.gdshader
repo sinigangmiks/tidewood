@@ -11,6 +11,9 @@ uniform vec4 hair_target_color : source_color = vec4(0.36, 0.22, 0.14, 1.0);
 uniform float cloak_blend : hint_range(0.0, 1.0) = 1.0;
 uniform float skin_blend : hint_range(0.0, 1.0) = 1.0;
 uniform float hair_blend : hint_range(0.0, 1.0) = 1.0;
+uniform float submerge_ratio : hint_range(0.0, 0.5) = 0.0;
+uniform vec3 water_tint : source_color = vec3(0.32, 0.66, 0.74);
+uniform vec3 meniscus_color : source_color = vec3(0.86, 0.96, 0.96);
 
 varying vec4 v_modulate;
 
@@ -64,5 +67,19 @@ void fragment() {
         out_rgb = mix(out_rgb, swapped, hair_blend);
     }
 
-    COLOR = vec4(out_rgb, tex.a) * v_modulate;
+    float out_a = tex.a;
+    if (submerge_ratio > 0.01) {
+        float wave = sin(UV.x * 16.0 + TIME * 5.2) * 0.012;
+        float line_y = 1.0 - submerge_ratio + wave;
+        if (UV.y > line_y) {
+            float depth_t = clamp((UV.y - line_y) / max(0.05, submerge_ratio), 0.0, 1.0);
+            out_rgb = mix(out_rgb, water_tint, 0.42 + depth_t * 0.25);
+            out_a *= mix(0.84, 0.28, depth_t);
+            if (UV.y - line_y < 0.028) {
+                out_rgb = mix(out_rgb, meniscus_color, 0.72);
+                out_a = max(out_a, tex.a * 0.85);
+            }
+        }
+    }
+    COLOR = vec4(out_rgb, out_a) * v_modulate;
 }

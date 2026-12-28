@@ -100,6 +100,31 @@ const LANDMARK_PLACEMENTS: Array[Dictionary] = [
 
 var world_seed: int = 4082026
 
+static var _noise_seed_cached: int = -1
+static var _warp_noise: FastNoiseLite = null
+static var _elev_noise: FastNoiseLite = null
+static var _moist_noise: FastNoiseLite = null
+
+
+static func _ensure_noises(base_seed: int) -> void:
+	if _noise_seed_cached == base_seed and _warp_noise != null:
+		return
+	_noise_seed_cached = base_seed
+	_warp_noise = FastNoiseLite.new()
+	_warp_noise.seed = base_seed + 101
+	_warp_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_warp_noise.frequency = 0.045
+	_elev_noise = FastNoiseLite.new()
+	_elev_noise.seed = base_seed + 11
+	_elev_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_elev_noise.frequency = 0.052
+	_elev_noise.fractal_octaves = 2
+	_moist_noise = FastNoiseLite.new()
+	_moist_noise.seed = base_seed + 53
+	_moist_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_moist_noise.frequency = 0.058
+	_moist_noise.fractal_octaves = 2
+
 
 static func chunk_key(cx: int, cy: int = 0) -> String:
 	return "%d,%d" % [cx, cy]
@@ -215,19 +240,67 @@ static func is_dry_land_pos(base_seed: int, world_pos: Vector2, tide: int = Time
 
 
 static func is_camp_dirt_tile(tx: int, ty: int) -> bool:
-	# Organic rounded Hearth clearing around (20.5, 9.5) — zero hard rectangular box!
-	var dx: float = (float(tx) + 0.5) - 20.5
-	var dy: float = (float(ty) + 0.5) - 9.5
-	if (dx * dx) / 10.5 + (dy * dy) / 5.0 <= 1.0:
+	# Organic rounded Hearth clearing around (20.5, 9.5) — domain-warped edge, ZERO 90-degree blocks!
+	_ensure_noises(4082026)
+	var wx: float = float(tx) + 0.5 + _warp_noise.get_noise_2d(float(tx) * 2.2, float(ty) * 2.2) * 0.45
+	var wy: float = float(ty) + 0.5 + _warp_noise.get_noise_2d(float(tx) * 2.2 + 31.0, float(ty) * 2.2 - 19.0) * 0.40
+	var dx: float = wx - 20.5
+	var dy: float = wy - 9.5
+	if (dx * dx) / 10.2 + (dy * dy) / 4.8 <= 1.0:
 		return true
 	# Slender graceful west path to Cabin door (x=14..17, y=9)
 	if ty == 9 and tx >= 14 and tx <= 17:
 		return true
-	# Slender curved east path toward Dock Alcove (tapers cleanly, never a thick rectangle!)
+	# Smooth curving east path toward Dock Alcove (diagonal curve, zero rigid stair!)
 	if ty == 10 and tx >= 23 and tx <= 25:
 		return true
 	if ty == 11 and tx >= 25 and tx <= 29:
 		return true
+	return false
+
+
+static func get_islet_landmarks(base_seed: int = 4082026) -> Array[Dictionary]:
+	# Purposeful focal landmarks seated strictly inside each rounded islet's grass core!
+	var shore_base: int = get_shoreline_row(TimeManager.TideState.LOW)
+	var phase: float = float(base_seed % 313) * 0.03
+	var w_center := Vector2i(4, shore_base + 7)
+	var e_center := Vector2i(42, shore_base + 6 + int(round(sin(phase) * 0.5)))
+	return [
+		{"id": "islet_w_pine", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_04/r0_c1.png", "tile": w_center + Vector2i(-1, -1), "solid": true, "offset": Vector2(0, -38), "scale": 0.90},
+		{"id": "islet_w_rock", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_05/r0_c0.png", "tile": w_center + Vector2i(1, 0), "solid": true, "offset": Vector2(0, -14), "scale": 0.80},
+		{"id": "islet_w_crystal", "kind": "harvest", "item": "sea_crystal", "qty": 3, "label": "Islet Tide-Ore", "tex": "res://assets/art_sliced/props/add_04/r0_c3.png", "tile": w_center + Vector2i(0, 1)},
+		{"id": "islet_e_pine", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_04/r0_c0.png", "tile": e_center + Vector2i(-1, -1), "solid": true, "offset": Vector2(0, -38), "scale": 0.92},
+		{"id": "islet_e_rock", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_05/r0_c0.png", "tile": e_center + Vector2i(1, -1), "solid": true, "offset": Vector2(0, -14), "scale": 0.78},
+		{"id": "islet_e_salvage", "kind": "harvest", "item": "brass_gear", "qty": 2, "label": "Salvage Chest", "tex": "res://assets/art_sliced/props/add_04/r0_c0.png", "tile": e_center + Vector2i(0, 1)},
+	]
+
+
+static func is_tile_reachable(base_seed: int, start_tile: Vector2i, goal_tile: Vector2i, max_steps: int = 800, allow_water: bool = false) -> bool:
+	if start_tile == goal_tile:
+		return true
+	var queue: Array[Vector2i] = [start_tile]
+	var visited: Dictionary = {start_tile: true}
+	var dirs: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
+	var steps: int = 0
+	while not queue.is_empty() and steps < max_steps:
+		var cur: Vector2i = queue.pop_front()
+		steps += 1
+		for d in dirs:
+			var nxt: Vector2i = cur + d
+			if visited.has(nxt):
+				continue
+			if nxt == goal_tile:
+				return true
+			var cr: int = get_cliff_row(nxt.x, base_seed)
+			if (nxt.y == cr or nxt.y == cr + 1) and not (nxt.x >= 18 and nxt.x <= 20):
+				continue
+			if not allow_water and not is_bridge_tile(nxt.x, nxt.y, base_seed) and not is_ford_tile(nxt.x, nxt.y, base_seed):
+				if is_river_tile(nxt.x, nxt.y, base_seed):
+					continue
+				if get_water_depth_field(base_seed, float(nxt.x) + 0.5, float(nxt.y) + 0.5, TimeManager.TideState.LOW) >= 0.56:
+					continue
+			visited[nxt] = true
+			queue.append(nxt)
 	return false
 
 
@@ -324,8 +397,12 @@ static func get_biome(base_seed: int, tx: int, ty: int, tide: int = TimeManager.
 		return Biome.COASTAL_MEADOW
 
 	var ry: int = get_river_center_y(tx, base_seed)
-	var elev: float = smooth_noise_2d(float(tx), float(ty), 16.0, base_seed + 11)
-	var moist: float = smooth_noise_2d(float(tx), float(ty), 14.0, base_seed + 53)
+	# Domain-warped FastNoiseLite elevation & moisture so northern plateaus & biome borders curve organically!
+	_ensure_noises(base_seed)
+	var wx: float = float(tx) + _warp_noise.get_noise_2d(float(tx), float(ty)) * 5.2
+	var wy: float = float(ty) + _warp_noise.get_noise_2d(float(tx) + 73.0, float(ty) - 41.0) * 5.2
+	var elev: float = _elev_noise.get_noise_2d(wx, wy) * 0.5 + 0.5
+	var moist: float = _moist_noise.get_noise_2d(wx, wy) * 0.5 + 0.5
 
 	# Smooth cohesive northern forest belt north of the meandering river!
 	if ty < ry:

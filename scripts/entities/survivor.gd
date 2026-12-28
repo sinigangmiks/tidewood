@@ -23,6 +23,9 @@ var _facing: StringName = &"down"
 var _aim_dir: Vector2 = Vector2(1.0, 0.0)
 var _facing_lock_timer: float = 0.0
 var _shader_mat: ShaderMaterial = null
+var _submerge_mat: ShaderMaterial = null
+var _wade_trail_timer: float = 0.0
+var _wade_ripple_tex: Texture2D = null
 var _hop_tween: Tween = null
 var _water_mode: String = "none" # "none" | "wade" | "hover" | "swim" | "raft" | "rowboat" | "fish"
 var _fishing_timer: float = 0.0
@@ -70,7 +73,8 @@ func _ready() -> void:
 	_water_ripple.name = "WaterRipple"
 	var rip_p: String = "res://assets/art_sliced/vfx/m1_13/r0_c1.png"
 	if ResourceLoader.exists(rip_p):
-		_water_ripple.texture = load(rip_p) as Texture2D
+		_wade_ripple_tex = load(rip_p) as Texture2D
+		_water_ripple.texture = _wade_ripple_tex
 	_water_ripple.modulate = Color(0.86, 0.96, 1.0, 0.78)
 	_water_ripple.scale = Vector2(0.76, 0.56)
 	_water_ripple.position = Vector2(0, 1)
@@ -226,13 +230,24 @@ func _physics_process(delta: float) -> void:
 			var rsc: float = (0.66 if is_hov else (0.58 if _water_mode == "wade" else 0.78)) + sin(_water_bob_t) * 0.14
 			_water_ripple.scale = Vector2(rsc, rsc * 0.70)
 			_water_ripple.modulate = Color(0.68, 0.94, 1.0, 0.56 + sin(_water_bob_t) * 0.18) if is_hov else Color(0.86, 0.96, 1.0, 0.64 + sin(_water_bob_t) * 0.18)
-	# Subtle 2.5D vertical sink when wading / smooth broom bob when hovering over water
+	# Subtle 2.5D vertical sink + 32% water submersion mask + fading pixel ripple trail when wading!
+	var sub_ratio: float = 0.32 if _water_mode == "wade" else 0.0
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("submerge_ratio", sub_ratio)
+	if _submerge_mat != null:
+		_submerge_mat.set_shader_parameter("submerge_ratio", sub_ratio)
 	if _water_mode == "hover":
 		sprite.position.y = -3.0 + sin(_water_bob_t * 0.9) * 2.0
 	elif _water_mode == "wade":
-		sprite.position.y = 2.0
+		sprite.position.y = 3.0 + sin(_water_bob_t * 1.15) * 1.1
+		if velocity.length_squared() > 25.0:
+			_wade_trail_timer -= delta
+			if _wade_trail_timer <= 0.0:
+				_wade_trail_timer = 0.22
+				_spawn_wade_ripple_trail()
 	else:
 		sprite.position.y = 0.0
+		_wade_trail_timer = 0.0
 	var sh_node: Sprite2D = get_node_or_null("Shadow") as Sprite2D
 	if sh_node != null:
 		sh_node.visible = (not in_w) or (_water_mode == "hover")
@@ -438,7 +453,7 @@ func _apply_active_visual_mode() -> void:
 
 	if _active_hero_id != "survivor" and _hero_frames.has(_active_hero_id):
 		sprite.sprite_frames = _hero_frames[_active_hero_id] as SpriteFrames
-		sprite.material = null
+		sprite.material = _submerge_mat if _water_mode == "wade" else null
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if _water_mode == "swim":
 			_play_if_needed(&"swim")
@@ -616,6 +631,26 @@ func _setup_shader() -> void:
 	var shader: Shader = load("res://shaders/survivor_palette_swap.gdshader") as Shader
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = shader
+	var sub_sh: Shader = load("res://shaders/water_submersion.gdshader") as Shader
+	_submerge_mat = ShaderMaterial.new()
+	_submerge_mat.shader = sub_sh
+	_submerge_mat.set_shader_parameter("submerge_ratio", 0.0)
+
+
+func _spawn_wade_ripple_trail() -> void:
+	if _wade_ripple_tex == null or get_parent() == null:
+		return
+	var r := Sprite2D.new()
+	r.texture = _wade_ripple_tex
+	r.global_position = global_position + Vector2(0, 1)
+	r.scale = Vector2(0.42, 0.30)
+	r.modulate = Color(0.88, 0.97, 1.0, 0.62)
+	r.z_index = -1
+	get_parent().add_child(r)
+	var tw: Tween = r.create_tween()
+	tw.tween_property(r, "scale", Vector2(0.95, 0.65), 0.55)
+	tw.parallel().tween_property(r, "modulate:a", 0.0, 0.55)
+	tw.tween_callback(r.queue_free)
 
 
 func _apply_palette() -> void:

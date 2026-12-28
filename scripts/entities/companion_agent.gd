@@ -27,6 +27,8 @@ var _spr: AnimatedSprite2D = null
 var _shadow: Sprite2D = null
 var _ripple: Sprite2D = null
 var _emote: Sprite2D = null
+var _submerge_mat: ShaderMaterial = null
+var _wade_trail_t: float = 0.0
 var _state_timer: float = 0.0
 var _emote_timer: float = 0.0
 var _target_pos: Vector2 = Vector2.ZERO
@@ -86,6 +88,12 @@ func setup(cid: String, start_pos: Vector2, camp_home: Vector2, seed_offset: int
 		var mat := CanvasItemMaterial.new()
 		mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 		_spr.material = mat
+	else:
+		var sub_sh: Shader = load("res://shaders/water_submersion.gdshader") as Shader
+		_submerge_mat = ShaderMaterial.new()
+		_submerge_mat.shader = sub_sh
+		_submerge_mat.set_shader_parameter("submerge_ratio", 0.0)
+		_spr.material = _submerge_mat
 	add_child(_spr)
 	_spr.play(&"idle")
 
@@ -205,6 +213,27 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 			_ripple.modulate.a = 0.58 + sin(_bob_t * 1.4) * 0.18
 	if _shadow != null:
 		_shadow.visible = not _in_water
+	if _submerge_mat != null:
+		var is_shallow: bool = _in_water and (ChunkManager.get_water_depth_field(SaveManager.world_seed, position.x / 16.0, position.y / 16.0, TimeManager.current_tide) < 0.56)
+		_submerge_mat.set_shader_parameter("submerge_ratio", 0.30 if is_shallow else 0.0)
+		if is_shallow and _spr != null:
+			_spr.position.y = 2.0 + sin(_bob_t * 1.2) * 0.9
+			_wade_trail_t -= delta
+			if _wade_trail_t <= 0.0 and _ripple != null and _ripple.texture != null and get_parent() != null:
+				_wade_trail_t = 0.28
+				var rt := Sprite2D.new()
+				rt.texture = _ripple.texture
+				rt.global_position = global_position + Vector2(0, 1)
+				rt.scale = Vector2(0.36, 0.25)
+				rt.modulate = Color(0.86, 0.96, 1.0, 0.52)
+				rt.z_index = -1
+				get_parent().add_child(rt)
+				var tw: Tween = rt.create_tween()
+				tw.tween_property(rt, "scale", Vector2(0.78, 0.52), 0.45)
+				tw.parallel().tween_property(rt, "modulate:a", 0.0, 0.45)
+				tw.tween_callback(rt.queue_free)
+		elif _spr != null and companion_id != "wisp":
+			_spr.position.y = 0.0
 
 	# Gentle stuck watchdog: never snap pets across ditches — only rescue extreme runaway distance (>190px)!
 	if state == State.FOLLOW:

@@ -23,6 +23,8 @@ const PREWARM_SHADERS: Array[String] = [
 	"res://shaders/hit_flash_squash.gdshader",
 	"res://shaders/survivor_palette_swap.gdshader",
 	"res://shaders/water_caustics_scroll.gdshader",
+	"res://shaders/water_submersion.gdshader",
+	"res://shaders/waterfall_scroll.gdshader",
 	"res://shaders/world_ground_variation_fast.gdshader",
 ]
 

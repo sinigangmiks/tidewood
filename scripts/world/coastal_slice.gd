@@ -87,6 +87,9 @@ var _autopilot: AutopilotManager = AutopilotManager.new()
 var _swarm_manager: SwarmManager = null
 var _combat_manager: CombatManager = null
 var _defense_manager: DefenseManager = null
+var _hitbox_system: HitboxSystem = null
+var _hit_feel: HitFeel = null
+var _waterfall_node: Node2D = null
 var _crimson_boss: CrimsonBoss = null
 var _treant_boss: ElderTreantBoss = null
 var _abyssal_boss: AbyssalMonarchBoss = null
@@ -186,12 +189,16 @@ func _ready() -> void:
 	_setup_layer_overlays()
 	_populate_camp_props()
 	_setup_homestead_and_camp_life()
+	_spawn_islet_landmarks()
 	_setup_sunbeams()
 	_setup_build_ghost()
 	_setup_combat_systems()
 	_setup_world_prompt()
 	_setup_traders_and_waystones()
 	_setup_companions()
+
+	# Sync active-zone AStarGrid2D once world, cliffs, rivers, & placed structures are initialized
+	_autopilot.sync_world_grid(SaveManager.world_seed, TimeManager.current_tide, SaveManager.placed_structures, SaveManager.get_item_count("log_raft") > 0)
 
 	# Register real StarterChest inside SaveManager so companions deposit & crafting pulls from it!
 	if not SaveManager.has_structure(STARTER_CHEST_TILE):
@@ -574,54 +581,11 @@ func _setup_homestead_and_camp_life() -> void:
 	arch.add_child(arch_em)
 	entities.add_child(arch)
 
-	# Steady M1-12 Cliff Waterfall (zero flickering rock-teleport!) recessed into cliff face with solid rock collider!
-	var wf_root := StaticBody2D.new()
-	wf_root.name = "CliffWaterfall"
-	wf_root.position = Vector2(152.0, 66.0)
-	wf_root.z_index = -1
-	var wf_col := CollisionShape2D.new()
-	var wf_box := RectangleShape2D.new()
-	wf_box.size = Vector2(46.0, 26.0)
-	wf_col.shape = wf_box
-	wf_col.position = Vector2(0, 2)
-	wf_root.add_child(wf_col)
-	var wf_base := Sprite2D.new()
-	wf_base.texture = load("res://assets/art_sliced/vfx/m1_12/r0_c0.png") as Texture2D
-	wf_base.scale = Vector2(1.08, 1.02)
-	wf_base.modulate = PROP_MUTE
-	wf_root.add_child(wf_base)
-	var wf_spray := CPUParticles2D.new()
-	wf_spray.texture = load("res://assets/art_sliced/vfx/add_01/r1_c1.png") as Texture2D
-	wf_spray.position = Vector2(0, 14)
-	wf_spray.amount = 14
-	wf_spray.lifetime = 0.85
-	wf_spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	wf_spray.emission_rect_extents = Vector2(14, 2)
-	wf_spray.direction = Vector2(0, -1)
-	wf_spray.spread = 35.0
-	wf_spray.gravity = Vector2(0, 26)
-	wf_spray.initial_velocity_min = 10.0
-	wf_spray.initial_velocity_max = 22.0
-	wf_spray.scale_amount_min = 0.25
-	wf_spray.scale_amount_max = 0.55
-	wf_spray.color = Color(0.90, 0.98, 1.0, 0.65)
-	wf_root.add_child(wf_spray)
-	var wf_fall := CPUParticles2D.new()
-	wf_fall.texture = load("res://assets/art_sliced/vfx/add_01/r0_c0.png") as Texture2D
-	wf_fall.position = Vector2(0, -10)
-	wf_fall.amount = 10
-	wf_fall.lifetime = 0.52
-	wf_fall.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	wf_fall.emission_rect_extents = Vector2(9, 1)
-	wf_fall.direction = Vector2(0, 1)
-	wf_fall.spread = 4.0
-	wf_fall.gravity = Vector2(0, 120)
-	wf_fall.initial_velocity_min = 24.0
-	wf_fall.initial_velocity_max = 38.0
-	wf_fall.scale_amount_min = 0.22
-	wf_fall.scale_amount_max = 0.42
-	wf_fall.color = Color(0.88, 0.98, 1.0, 0.72)
-	wf_root.add_child(wf_fall)
+	# 4-Layer Recessed UV-Scrolling Waterfall Assembly (v1.3.0):
+	#   1. Dark wet recessed cliff backing  2. Slow deep teal core
+	#   3. Faster pixel whitewater foam     4. Soft edge mask + bubbling basin mist + solid collider
+	var wf_root := _build_layered_waterfall(Vector2(152.0, 66.0))
+	_waterfall_node = wf_root
 	entities.add_child(wf_root)
 
 	# 2.5D depth: curved cliff-base drop shadows are now painted dynamically inside _paint_chunk_terrain_2d()
@@ -745,10 +709,11 @@ func _process(delta: float) -> void:
 	_check_landmark_discovery()
 	_refresh_homestead_visuals()
 	atmosphere.position = survivor.global_position - Vector2(320.0, 135.0)
-	# Subtle 2.5D Camera look-ahead (~14px toward movement direction) for crisp cinematic exploration
+	# Subtle 2.5D Camera look-ahead (~14px toward movement direction) + light HitFeel trauma shake
 	var move_dir: Vector2 = survivor.velocity.normalized() if survivor.velocity.length_squared() > 16.0 else Vector2.ZERO
 	_cam_lookahead = _cam_lookahead.lerp(move_dir * 14.0, clampf(delta * 4.5, 0.0, 1.0))
-	camera.offset = _cam_lookahead
+	var shake_off: Vector2 = _hit_feel.get_shake_offset() if _hit_feel != null else Vector2.ZERO
+	camera.offset = _cam_lookahead + shake_off
 	# Subtle parallax drift on distant coastal horizon ridges/sea mist
 	if _horizon_parallax != null:
 		_horizon_parallax.position.x = (camera.get_screen_center_position().x - 320.0) * 0.25
@@ -785,6 +750,9 @@ func _process(delta: float) -> void:
 	if _swarm_manager != null and _combat_manager != null and _defense_manager != null and _crimson_boss != null:
 		survivor.set("speed_multiplier", _combat_manager.get_move_speed_multiplier())
 		_swarm_manager.step_swarm(delta, survivor.global_position, is_night_or_crimson, true)
+		if _hitbox_system != null:
+			_hitbox_system.sync_enemy_hurtboxes(_swarm_manager.get_enemies_raw(), survivor.global_position)
+			_hitbox_system.step_swings(delta)
 		_combat_manager.step_combat(delta, survivor.global_position, _swarm_manager)
 		_defense_manager.step_defenses(delta, _swarm_manager, _crimson_boss.global_position, _crimson_boss.is_alive(), _combat_manager, _combat_manager.get_turret_rate_multiplier())
 		_crimson_boss.step_boss(delta, survivor.global_position)
@@ -917,6 +885,10 @@ func _tick_hero_projectiles(delta: float) -> void:
 				boss.call("take_damage", dmg)
 				hit = true
 		if hit or life <= 0.0:
+			if hit and _hit_feel != null:
+				_hit_feel.trigger_hitstop(0.032)
+				_hit_feel.add_trauma(0.18)
+				_hit_feel.spawn_damage_number(pos, dmg, Color("#FFE288"), dmg >= 48.0)
 			if is_instance_valid(sp):
 				sp.queue_free()
 			_hero_projectiles.remove_at(i)
@@ -973,35 +945,71 @@ func _step_autopilot(delta: float) -> void:
 		return
 
 	var ppos: Vector2 = survivor.global_position
+	var hero_id: String = GameConfig.get_active_hero_id()
 	var has_enemy: bool = false
 	var epos: Vector2 = Vector2.ZERO
+	var eid_str: String = ""
+	var crowd_pts: Array[Vector2] = []
 	if _swarm_manager != null:
-		var eid: int = _swarm_manager.spatial_hash.find_nearest(ppos, 180.0)
+		crowd_pts = _swarm_manager.get_enemy_positions()
+		var eid: int = _swarm_manager.spatial_hash.find_nearest(ppos, 220.0)
 		if eid >= 0:
 			has_enemy = true
 			epos = _swarm_manager.spatial_hash.get_position_of(eid)
+			eid_str = "enemy_%d" % eid
 	if not has_enemy and _crimson_boss != null and _crimson_boss.is_alive():
 		has_enemy = true
 		epos = _crimson_boss.global_position
+		eid_str = "boss_crimson"
+
+	var space_st: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state if is_inside_tree() and get_world_2d() != null else null
+	var has_los: bool = (not has_enemy) or CombatProfiles.has_line_of_sight(space_st, ppos + Vector2(0, -10), epos + Vector2(0, -10), 1)
 
 	var has_work: bool = false
 	var wpos: Vector2 = Vector2.ZERO
-	var best_wd: float = 160.0
+	var wid_str: String = ""
+	var best_wd: float = 200.0
 	for hn in _harvest_nodes:
 		if is_instance_valid(hn) and not hn.already_harvested and hn.visible:
+			var cand_id: String = "node_%s" % str(hn.get_instance_id())
+			if _autopilot.is_target_blacklisted(cand_id):
+				continue
 			var d: float = ppos.distance_to(hn.global_position)
 			if d < best_wd:
 				best_wd = d
 				has_work = true
 				wpos = hn.global_position
+				wid_str = cand_id
+
+	var hazard_pts: Array[Vector2] = []
+	for hz in _hazard_telegraphs:
+		var hs: Node2D = hz.get("node") as Node2D
+		if is_instance_valid(hs):
+			hazard_pts.append(hs.global_position)
 
 	var dusk_or_low: bool = (TimeManager.current_phase == TimeManager.Phase.DUSK or TimeManager.current_phase == TimeManager.Phase.NIGHT or SaveManager.player_hp < 40.0)
-	var steer: Dictionary = _autopilot.compute_steering(ppos, HEARTH_POS, epos, has_enemy, wpos, has_work, dusk_or_low)
+	var has_heal: bool = (SaveManager.get_item_count("healing_tonic") > 0 or SaveManager.get_item_count("berries") > 0)
+	var steer: Dictionary = _autopilot.step_utility(
+		delta, ppos, HEARTH_POS, epos, eid_str, has_enemy, has_los,
+		wpos, wid_str, has_work, dusk_or_low, hero_id, SaveManager.player_hp,
+		crowd_pts, hazard_pts, has_heal
+	)
 	survivor.call("set_autopilot_vector", steer["dir"] as Vector2)
 	var act: String = str(steer["action"])
 	if not act.is_empty() and _autopilot_action_cd <= 0.0:
-		_autopilot_action_cd = 0.65
-		_on_survivor_action(act)
+		if act == "heal":
+			_autopilot_action_cd = 1.2
+			var hres: Dictionary = RecipeCatalog.use_consumable("healing_tonic")
+			if not bool(hres["ok"]):
+				hres = RecipeCatalog.use_consumable("berries")
+			if bool(hres["ok"]):
+				hud.call("show_toast", "Auto-Healed +%d HP!" % int(hres["hp"]))
+		elif act == "dodge":
+			_autopilot_action_cd = 0.9
+			survivor.call("trigger_dodge")
+		else:
+			_autopilot_action_cd = 0.62
+			_on_survivor_action(act)
 
 
 func _on_autopilot_toggled(flag_name: String) -> void:
@@ -1198,6 +1206,7 @@ func _apply_build_at_tile(tile: Vector2i) -> void:
 	if _build_demolish:
 		var d_res: Dictionary = BuildManager.demolish(tile)
 		if bool(d_res.get("ok", false)):
+			_autopilot.update_structure_cell(tile, false)
 			AudioManager.play_harvest_wood()
 			hud.call("show_toast", "Removed %s (refunded)" % str(d_res["removed"]).replace("_", " ").capitalize())
 		return
@@ -1205,6 +1214,9 @@ func _apply_build_at_tile(tile: Vector2i) -> void:
 	var p_tile: Vector2i = _world_to_tile(survivor.global_position)
 	var res: Dictionary = BuildManager.place_or_upgrade(_build_item_id, tile, surf_y, HEARTH_TILE, p_tile, true)
 	if bool(res.get("ok", false)):
+		var placed_st: Dictionary = SaveManager.get_structure(tile)
+		var is_blk: bool = (not placed_st.is_empty()) and EnclosureChecker.is_enclosing_structure(placed_st) and str(placed_st.get("id", "")) != "gate"
+		_autopilot.update_structure_cell(tile, is_blk)
 		AudioManager.play_build_snap()
 		if str(res.get("action", "")) == "upgrade":
 			var tier_idx: int = clampi(int(res.get("tier", 2)) - 1, 0, 3)
@@ -1665,6 +1677,7 @@ func _unload_chunk(ck: Vector2i) -> void:
 
 func _refresh_all_chunk_tides() -> void:
 	_rebuild_ocean_depth_texture(TimeManager.current_tide)
+	_autopilot.sync_world_grid(SaveManager.world_seed, TimeManager.current_tide, SaveManager.placed_structures, SaveManager.get_item_count("log_raft") > 0)
 	var exposed: bool = ChunkManager.is_low_tide_loot_exposed(TimeManager.current_tide)
 	for ck_var in _loaded_chunk_containers.keys():
 		var ck: Vector2i = ck_var as Vector2i
@@ -1778,9 +1791,19 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 					elif roll < 0.08:
 						ground_layer.set_cell(cell, 4, Vector2i(1, 4)) # Subtle clover tuft!
 			elif b == ChunkManager.Biome.SLATE_HIGHLAND:
-				ground_layer.set_cell(cell, 1, Vector2i(1, 3))
+				# Soft transparent-edge stone/clover accents instead of jarring opaque black tiles!
+				var sh_roll: float = rng.randf()
+				if sh_roll < 0.24:
+					ground_layer.set_cell(cell, 4, Vector2i(1, 4))
+				elif sh_roll < 0.34:
+					ground_layer.set_cell(cell, 4, Vector2i(8, 4))
 			elif b == ChunkManager.Biome.RUIN_GROVE:
-				ground_layer.set_cell(cell, 2, Vector2i(3, 0) if rng.randf() < 0.5 else Vector2i(0, 0))
+				# Soft mossy stone skirts & wildflower accents so zero dark square blocks interrupt the forest!
+				var rg_roll: float = rng.randf()
+				if rg_roll < 0.26:
+					ground_layer.set_cell(cell, 4, Vector2i(8, 4))
+				elif rg_roll < 0.42:
+					ground_layer.set_cell(cell, 4, Vector2i(0, 4))
 
 			# --- Recessed 2-Tile River Bridges (with side rails & drop shadow!) & Stepping-Stone Fords ---
 			if y < 2 and ChunkManager.is_river_tile(x, y, bseed):
@@ -2120,7 +2143,8 @@ class _FocusRing extends Node2D:
 
 func _setup_world_prompt() -> void:
 	_focus_ring = _FocusRing.new()
-	_focus_ring.z_index = 0
+	# Strictly below Entities (z=-1) so target rings NEVER cross hero feet/torso/head!
+	_focus_ring.z_index = -1
 	_focus_ring.visible = false
 	add_child(_focus_ring)
 
@@ -2225,7 +2249,7 @@ func _update_world_prompt() -> void:
 	var d_hearth: float = ppos.distance_to(HEARTH_POS)
 	if best_key.is_empty() and not in_water_now and d_hearth <= 52.0:
 		best_pos = HEARTH_POS + Vector2(0, -28)
-		best_ring = HEARTH_POS + Vector2(0, 4)
+		best_ring = HEARTH_POS + Vector2(0, 1)
 		best_key = "travel"
 		best_label = "Hearth"
 	if best_key.is_empty() and not in_water_now:
@@ -2708,12 +2732,31 @@ func _on_survivor_action(action_name: String) -> void:
 				pass
 		"attack":
 			var hero_id: String = GameConfig.get_active_hero_id()
+			var prof: Dictionary = CombatProfiles.get_hero_profile(hero_id)
 			var fired_ranged: bool = false
-			if hero_id == "fox_spy" or hero_id == "witch":
-				fired_ranged = bool(survivor.call("trigger_hero_skill"))
+			if bool(prof["ranged"]):
+				var st_space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state if is_inside_tree() and get_world_2d() != null else null
+				var aim_n: Vector2 = (survivor.call("get_aim_dir") as Vector2).normalized()
+				if aim_n.length_squared() < 0.01:
+					aim_n = Vector2.RIGHT
+				var nearest_eid: int = _swarm_manager.spatial_hash.find_nearest(survivor.global_position, CombatProfiles.RANGED_MAX_RANGE + 20.0) if _swarm_manager != null else -1
+				var los_ok: bool = true
+				if nearest_eid >= 0:
+					var epos_l: Vector2 = _swarm_manager.spatial_hash.get_position_of(nearest_eid)
+					los_ok = CombatProfiles.has_line_of_sight(st_space, survivor.global_position + Vector2(0, -10), epos_l + Vector2(0, -10), 1)
+				if los_ok:
+					fired_ranged = bool(survivor.call("trigger_hero_skill"))
 			if not fired_ranged:
-				var hit_foe: bool = (_combat_manager != null and _swarm_manager != null and _combat_manager.trigger_manual_strike(survivor.global_position, _swarm_manager))
-				if not hit_foe:
+				# Single authoritative melee hit detector via HitboxSystem (strictly 1 hit/target/swing!)
+				var near_foe: bool = (_swarm_manager != null and _swarm_manager.spatial_hash.find_nearest(survivor.global_position, CombatProfiles.MELEE_STRIKE_RADIUS + 14.0) >= 0)
+				if _combat_manager != null:
+					_combat_manager.trigger_weapon_drawn(5.0)
+				if _hitbox_system != null:
+					var aim_m: Vector2 = (survivor.call("get_aim_dir") as Vector2)
+					_hitbox_system.begin_swing("player", survivor.global_position, aim_m, CombatProfiles.MELEE_STRIKE_RADIUS, float(prof["damage"]), 0.18)
+				elif _combat_manager != null and _swarm_manager != null:
+					near_foe = _combat_manager.trigger_manual_strike(survivor.global_position, _swarm_manager)
+				if not near_foe:
 					_try_harvest_nearest()
 		"rest":
 			_try_rest()
@@ -2729,7 +2772,188 @@ func _on_survivor_action(action_name: String) -> void:
 			hud.call("open_world_map", _world_to_tile(survivor.global_position), comp_pos)
 
 
+func _build_layered_waterfall(pos: Vector2) -> StaticBody2D:
+	# 4-Layer Recessed Scrolling Waterfall Assembly (v1.3.0):
+	#   1. Dark wet recessed cliff backing
+	#   2. Slow UV-scrolling deep teal water core
+	#   3. Faster UV-scrolling pixel whitewater foam
+	#   4. Soft painted edge/lip mask + bubbling basin mist + solid collider
+	var wf_root := StaticBody2D.new()
+	wf_root.name = "CliffWaterfall"
+	wf_root.position = pos
+	wf_root.z_index = -1
+
+	var wf_col := CollisionShape2D.new()
+	var wf_box := RectangleShape2D.new()
+	wf_box.size = Vector2(52.0, 48.0)
+	wf_col.shape = wf_box
+	wf_col.position = Vector2(0, -4)
+	wf_root.add_child(wf_col)
+
+	# Layer 1: Dark wet recessed cliff alcove backing
+	var backing := ColorRect.new()
+	backing.name = "WetBacking"
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backing.color = Color(0.09, 0.14, 0.19, 0.96)
+	backing.position = Vector2(-22, -24)
+	backing.size = Vector2(44, 42)
+	wf_root.add_child(backing)
+
+	# Procedural crisp seamless vertical water core texture (32x48)
+	var core_img := Image.create(32, 48, false, Image.FORMAT_RGBA8)
+	var foam_img := Image.create(32, 48, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 408130
+	for y in range(48):
+		for x in range(32):
+			var band: float = 0.5 + 0.5 * sin(float(x) * 0.55 + sin(float(y) * 0.25) * 1.4)
+			var n: float = rng.randf()
+			core_img.set_pixel(x, y, Color(0.16 + band * 0.14, 0.46 + band * 0.18, 0.58 + band * 0.16, 0.92))
+			var streak: float = 1.0 if ((x % 5 == 1 or x % 7 == 4) and sin(float(y) * 0.42 + float(x)) > 0.22) or n > 0.91 else 0.0
+			foam_img.set_pixel(x, y, Color(0.90, 0.98, 1.0, streak * 0.85))
+	var core_tex := ImageTexture.create_from_image(core_img)
+	var foam_tex := ImageTexture.create_from_image(foam_img)
+	var wf_sh: Shader = load("res://shaders/waterfall_scroll.gdshader") as Shader
+
+	# Layer 2: Slow deep teal UV-scrolling water core
+	var core_mat := ShaderMaterial.new()
+	core_mat.shader = wf_sh
+	core_mat.set_shader_parameter("scroll_speed_y", -0.58)
+	core_mat.set_shader_parameter("wobble_amp", 0.012)
+	core_mat.set_shader_parameter("edge_soft", 0.16)
+	core_mat.set_shader_parameter("top_fade", 0.06)
+	core_mat.set_shader_parameter("bottom_fade", 0.08)
+	core_mat.set_shader_parameter("alpha_mul", 0.95)
+	var core_sp := Sprite2D.new()
+	core_sp.name = "WaterCore"
+	core_sp.texture = core_tex
+	core_sp.material = core_mat
+	core_sp.position = Vector2(0, -3)
+	core_sp.scale = Vector2(1.12, 0.88)
+	wf_root.add_child(core_sp)
+
+	# Layer 3: Faster UV-scrolling pixel whitewater foam streaks
+	var foam_mat := ShaderMaterial.new()
+	foam_mat.shader = wf_sh
+	foam_mat.set_shader_parameter("scroll_speed_y", -1.28)
+	foam_mat.set_shader_parameter("wobble_amp", 0.020)
+	foam_mat.set_shader_parameter("edge_soft", 0.20)
+	foam_mat.set_shader_parameter("top_fade", 0.08)
+	foam_mat.set_shader_parameter("bottom_fade", 0.05)
+	foam_mat.set_shader_parameter("alpha_mul", 0.82)
+	var foam_sp := Sprite2D.new()
+	foam_sp.name = "FoamLayer"
+	foam_sp.texture = foam_tex
+	foam_sp.material = foam_mat
+	foam_sp.position = Vector2(0, -3)
+	foam_sp.scale = Vector2(1.06, 0.88)
+	wf_root.add_child(foam_sp)
+
+	# Layer 4: Framing natural mossy boulders & grassy bluff overhangs + bubbling plunge-pool mist
+	var cliff_rock_tex: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c0.png") as Texture2D
+	for sx in [-22.0, 22.0]:
+		var sr := Sprite2D.new()
+		sr.texture = cliff_rock_tex
+		sr.position = Vector2(sx, -2)
+		sr.scale = Vector2(0.72, 1.05)
+		sr.modulate = Color(0.68, 0.74, 0.78, 1.0)
+		wf_root.add_child(sr)
+	var moss_lip := Sprite2D.new()
+	var dg_t: Texture2D = load(ATLAS_DUAL_GRID_PATH) as Texture2D
+	if dg_t != null:
+		var lip_at := AtlasTexture.new()
+		lip_at.atlas = dg_t
+		lip_at.region = Rect2(8 * TILE_PX, 4 * TILE_PX, TILE_PX, TILE_PX)
+		moss_lip.texture = lip_at
+		moss_lip.position = Vector2(0, -24)
+		moss_lip.scale = Vector2(3.4, 0.65)
+		moss_lip.modulate = Color(0.86, 0.96, 0.80, 0.92)
+		wf_root.add_child(moss_lip)
+
+	var basin_foam := Sprite2D.new()
+	basin_foam.name = "BasinFoam"
+	var rip_p: String = "res://assets/art_sliced/vfx/m1_13/r0_c1.png"
+	if ResourceLoader.exists(rip_p):
+		basin_foam.texture = load(rip_p) as Texture2D
+	basin_foam.position = Vector2(0, 16)
+	basin_foam.scale = Vector2(1.55, 0.68)
+	basin_foam.modulate = Color(0.92, 0.99, 1.0, 0.82)
+	wf_root.add_child(basin_foam)
+
+	var wf_spray := CPUParticles2D.new()
+	wf_spray.texture = load("res://assets/art_sliced/vfx/add_01/r1_c1.png") as Texture2D
+	wf_spray.position = Vector2(0, 15)
+	wf_spray.amount = 18
+	wf_spray.lifetime = 0.90
+	wf_spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	wf_spray.emission_rect_extents = Vector2(16, 2)
+	wf_spray.direction = Vector2(0, -1)
+	wf_spray.spread = 42.0
+	wf_spray.gravity = Vector2(0, 28)
+	wf_spray.initial_velocity_min = 12.0
+	wf_spray.initial_velocity_max = 26.0
+	wf_spray.scale_amount_min = 0.28
+	wf_spray.scale_amount_max = 0.60
+	wf_spray.color = Color(0.90, 0.98, 1.0, 0.68)
+	wf_root.add_child(wf_spray)
+
+	var wf_fall := CPUParticles2D.new()
+	wf_fall.texture = load("res://assets/art_sliced/vfx/add_01/r0_c0.png") as Texture2D
+	wf_fall.position = Vector2(0, -18)
+	wf_fall.amount = 12
+	wf_fall.lifetime = 0.56
+	wf_fall.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	wf_fall.emission_rect_extents = Vector2(12, 1)
+	wf_fall.direction = Vector2(0, 1)
+	wf_fall.spread = 4.0
+	wf_fall.gravity = Vector2(0, 130)
+	wf_fall.initial_velocity_min = 26.0
+	wf_fall.initial_velocity_max = 42.0
+	wf_fall.scale_amount_min = 0.22
+	wf_fall.scale_amount_max = 0.42
+	wf_fall.color = Color(0.88, 0.98, 1.0, 0.72)
+	wf_root.add_child(wf_fall)
+
+	return wf_root
+
+
+func _spawn_islet_landmarks() -> void:
+	var sh_md: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_md.png") as Texture2D
+	for lm in ChunkManager.get_islet_landmarks(SaveManager.world_seed):
+		var lt: Vector2i = lm["tile"] as Vector2i
+		var wp := Vector2(float(lt.x * TILE_PX + 8), float(lt.y * TILE_PX + 10))
+		if str(lm["kind"]) == "prop":
+			var pnode: Node2D = _make_prop_node(load(str(lm["tex"])) as Texture2D, sh_md, wp, lm["offset"] as Vector2, float(lm["scale"]), bool(lm["solid"]), 6.0)
+			pnode.name = str(lm["id"])
+			entities.add_child(pnode)
+		else:
+			var hn := HarvestNode.new()
+			var rdef: Dictionary = {
+				"tex": str(lm["tex"]),
+				"item": str(lm["item"]),
+				"qty": int(lm["qty"]),
+				"hp": 2,
+				"solid": false,
+				"label": str(lm["label"]),
+			}
+			hn.setup_resource("islets", str(lm["id"]), "salvage", rdef)
+			hn.position = wp
+			hn.harvested.connect(_on_node_harvested)
+			entities.add_child(hn)
+			_harvest_nodes.append(hn)
+
+
 func _setup_combat_systems() -> void:
+	_hitbox_system = HitboxSystem.new()
+	_hitbox_system.name = "HitboxSystem"
+	add_child(_hitbox_system)
+	_hitbox_system.register_player_hurtbox(survivor)
+	_hitbox_system.hitbox_connected.connect(_on_hitbox_connected)
+
+	_hit_feel = HitFeel.new()
+	_hit_feel.name = "HitFeel"
+	add_child(_hit_feel)
+
 	_swarm_manager = SwarmManager.new()
 	_swarm_manager.name = "SwarmManager"
 	_swarm_manager.camp_safe_center = HEARTH_POS
@@ -2879,10 +3103,28 @@ func _on_enemy_defeated(_eid: int, _etype: String, pos: Vector2, is_elite: bool)
 		_combat_manager.spawn_drop("beast_trophy", pos, 1)
 
 
-func _on_enemy_hit_player(damage: float, _pos: Vector2) -> void:
+func _on_hitbox_connected(_swing_id: int, team: String, target_id: int, damage: float, hit_pos: Vector2) -> void:
+	if team == "player" and _swarm_manager != null:
+		var kdir: Vector2 = hit_pos - survivor.global_position
+		_swarm_manager.apply_damage(target_id, damage, kdir, false, false, false)
+		if _hit_feel != null:
+			_hit_feel.trigger_hitstop(CombatProfiles.HITSTOP_DURATION)
+			_hit_feel.add_trauma(0.24)
+			_hit_feel.spawn_damage_number(hit_pos, damage, Color.WHITE, damage >= 30.0)
+	elif team == "enemy" and not bool(survivor.call("is_invulnerable")):
+		_on_enemy_hit_player(damage, hit_pos)
+
+
+func _on_enemy_hit_player(damage: float, pos: Vector2) -> void:
 	if bool(survivor.call("is_invulnerable")):
 		return
-	_combat_manager.apply_damage_to_player(damage)
+	var dealt: float = _combat_manager.apply_damage_to_player(damage)
+	if _hit_feel != null:
+		_hit_feel.trigger_hitstop(0.032)
+		_hit_feel.add_trauma(0.32)
+		_hit_feel.spawn_damage_number(survivor.global_position, dealt, Color("#FF7A6B"), false)
+		_hit_feel.apply_node_flash_and_squash(survivor.get_node_or_null("Sprite") as CanvasItem)
+	var _unused_p: Vector2 = pos
 
 
 func _on_wall_damaged(tile: Vector2i, damage: float) -> void:
@@ -2950,6 +3192,9 @@ func get_debug_refs() -> Dictionary:
 		"swarm": _swarm_manager,
 		"combat": _combat_manager,
 		"defense": _defense_manager,
+		"hitbox": _hitbox_system,
+		"hit_feel": _hit_feel,
+		"waterfall": _waterfall_node,
 		"boss": _crimson_boss,
 		"treant_boss": _treant_boss,
 		"abyssal_boss": _abyssal_boss,
