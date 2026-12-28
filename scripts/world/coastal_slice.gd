@@ -23,7 +23,7 @@ const ATLAS_GROUND_PATH: String = "res://assets/art_sliced/terrain/m0_02_clean_a
 const ATLAS_M407_PATH: String = "res://assets/art_sliced/terrain/m4_07_atlas.png"
 const ATLAS_M502_PATH: String = "res://assets/art_sliced/terrain/m5_02_atlas.png"
 const ATLAS_M509_PATH: String = "res://assets/art_sliced/terrain/m5_09_clean_atlas.png"
-const ATLAS_DUAL_GRID_PATH: String = "res://assets/art_sliced/terrain/v120_dual_grid.png"
+const ATLAS_DUAL_GRID_PATH: String = "res://assets/art_sliced/terrain/v140_dual_grid.png"
 const OCEAN_FIELD_MIN_X: int = -64
 const OCEAN_FIELD_MIN_Y: int = -48
 const OCEAN_FIELD_W: int = 192
@@ -31,7 +31,13 @@ const OCEAN_FIELD_H: int = 96
 
 const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
 const HEARTH_TILE: Vector2i = Vector2i(20, 9)
-const HOMESTEAD_POS: Vector2 = Vector2(214.0, 144.0)
+const HOMESTEAD_POS: Vector2 = Vector2(204.0, 134.0)
+const RELIC_ALTAR_POS: Vector2 = Vector2(394.0, 154.0)
+const GAZEBO_POS: Vector2 = Vector2(268.0, 114.0)
+const GATEHOUSE_POS: Vector2 = Vector2(312.0, 62.0)
+const FORGE_POS: Vector2 = Vector2(246.0, 184.0)
+const PET_SHELTER_POS: Vector2 = Vector2(168.0, 192.0)
+const WATCHTOWER_POS: Vector2 = Vector2(552.0, 124.0)
 const STARTER_CHEST_TILE: Vector2i = Vector2i(15, 9)
 const STARTER_CHEST_POS: Vector2 = Vector2(248.0, 156.0)
 const LIGHTHOUSE_POS: Vector2 = Vector2(584.0, 148.0)
@@ -105,7 +111,22 @@ var _ocean_depth_tex: ImageTexture = null
 var _dg_grass_layer: TileMapLayer = null
 var _dg_riverbank_layer: TileMapLayer = null
 var _dg_dirt_layer: TileMapLayer = null
+var _dg_forest_layer: TileMapLayer = null
 var _dg_tileset: TileSet = null
+var _modular_l3_roofs: Array[Sprite2D] = []
+var _relic_crystal_sprite: Sprite2D = null
+var _swaying_lanterns: Array[Sprite2D] = []
+var _lantern_sway_tex: Array[Texture2D] = []
+var _lantern_sway_t: float = 0.0
+var _north_gate_open: bool = false
+var _north_gate_door: Sprite2D = null
+var _north_gate_col: CollisionShape2D = null
+var _north_gate_tex: Array[Texture2D] = []
+var _forge_smoke_spr: Sprite2D = null
+var _forge_smoke_tex: Array[Texture2D] = []
+var _forge_smoke_t: float = 0.0
+var _world_clock_t: float = 0.0
+var _in_combat_flag: bool = false
 var _cam_lookahead: Vector2 = Vector2.ZERO
 var _shadow_skew_mat: ShaderMaterial = null
 var _foliage_sway_mat: ShaderMaterial = null
@@ -204,11 +225,12 @@ func _ready() -> void:
 	if not SaveManager.has_structure(STARTER_CHEST_TILE):
 		SaveManager.set_structure(STARTER_CHEST_TILE, {"id": "chest", "tier": 1, "hp": 100.0, "max_hp": 100.0, "items": {}, "starter": true})
 
-	# True 2D All-Direction open camera
+	# True 2D All-Direction open camera (~10% zoomed out for >90% unobstructed framing!)
 	camera.limit_left = -1000000
 	camera.limit_top = -1000000
 	camera.limit_right = 1000000
 	camera.limit_bottom = 1000000
+	camera.zoom = Vector2(0.90, 0.90)
 
 	survivor.global_position = Vector2(320.0, 184.0)
 	hearth.global_position = HEARTH_POS
@@ -217,6 +239,7 @@ func _ready() -> void:
 	survivor.manual_input_detected.connect(_on_manual_input_override)
 	survivor.hero_skill_triggered.connect(_on_hero_skill_triggered)
 	survivor.hero_attack_vfx_requested.connect(_on_hero_attack_vfx)
+	survivor.dodge_triggered.connect(_on_hero_dodge_triggered)
 	TimeManager.tide_changed.connect(_on_tide_changed)
 	TimeManager.hour_passed.connect(_on_hour_passed)
 	TimeManager.phase_changed.connect(_on_phase_changed)
@@ -233,6 +256,7 @@ func _ready() -> void:
 	hud.connect("autopilot_toggled", _on_autopilot_toggled)
 	hud.connect("waystone_travel_requested", _on_waystone_travel_requested)
 	hud.connect("hero_skill_requested", func() -> void: survivor.call("trigger_hero_skill"))
+	hud.connect("pack_assist_requested", _on_pack_assist_requested)
 	hud.connect("whistle_pets_requested", _on_whistle_pets)
 	hud.connect("enter_homestead_requested", _on_enter_homestead)
 	var interior_node: Node = hud.get_node_or_null("HomesteadInterior")
@@ -244,6 +268,7 @@ func _ready() -> void:
 
 	hud.call("bind_world", survivor, hearth)
 	hud.call("set_xp_state", _combat_manager.xp, _combat_manager.xp_to_next, _combat_manager.level)
+	hud.call("set_relic_sockets", _combat_manager.relic_system.equipped_sockets)
 	_update_streamed_chunks(true)
 	_rebuild_all_placed_visuals()
 	_recompute_enclosure_and_comfort()
@@ -298,9 +323,9 @@ func _init_cinematic_shaders() -> void:
 	_ground_var_mat.set_shader_parameter("mottle_tex", mottle_tex)
 	_ground_var_mat.set_shader_parameter("tile_size_px", 16.0)
 	_ground_var_mat.set_shader_parameter("mottle_scale", 0.008)
-	_ground_var_mat.set_shader_parameter("mottle_strength", 0.08)
-	_ground_var_mat.set_shader_parameter("block_variant_chance", 0.14)
-	_ground_var_mat.set_shader_parameter("block_variant_strength", 0.04)
+	_ground_var_mat.set_shader_parameter("mottle_strength", 0.06)
+	_ground_var_mat.set_shader_parameter("block_variant_chance", 0.0)
+	_ground_var_mat.set_shader_parameter("block_variant_strength", 0.0)
 	_ground_var_mat.set_shader_parameter("saturation", 0.88)
 	_ground_var_mat.set_shader_parameter("brightness_scale", 0.96)
 	_ground_var_mat.set_shader_parameter("warm_patch_tint", Color(1.01, 0.99, 0.94, 1.0))
@@ -399,13 +424,13 @@ func _setup_layer_overlays() -> void:
 	# Hide boxy legacy water_layer since CoastalOcean25D renders crisp curved water + rivers!
 	water_layer.visible = false
 
-	# Dual-Grid Half-Tile-Offset Layers (-8, -8) using seam-free v120_dual_grid.png
+	# Dual-Grid Half-Tile-Offset Layers (-8, -8) using painterly 6-row v140_dual_grid.png
 	_dg_tileset = TileSet.new()
 	_dg_tileset.tile_size = Vector2i(TILE_PX, TILE_PX)
 	var dg_src := TileSetAtlasSource.new()
 	dg_src.texture = load(ATLAS_DUAL_GRID_PATH) as Texture2D
 	dg_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
-	for r in range(5):
+	for r in range(6):
 		for c in range(16):
 			dg_src.create_tile(Vector2i(c, r))
 	_dg_tileset.add_source(dg_src, 0)
@@ -417,6 +442,14 @@ func _setup_layer_overlays() -> void:
 	_dg_grass_layer.position = Vector2(-8, -8)
 	_dg_grass_layer.z_index = -5
 	add_child(_dg_grass_layer)
+
+	_dg_forest_layer = TileMapLayer.new()
+	_dg_forest_layer.name = "DualGridForest"
+	_dg_forest_layer.tile_set = _dg_tileset
+	_dg_forest_layer.material = _ground_var_mat
+	_dg_forest_layer.position = Vector2(-8, -8)
+	_dg_forest_layer.z_index = -4
+	add_child(_dg_forest_layer)
 
 	_dg_riverbank_layer = TileMapLayer.new()
 	_dg_riverbank_layer.name = "DualGridRiverbank"
@@ -433,6 +466,31 @@ func _setup_layer_overlays() -> void:
 	_dg_dirt_layer.position = Vector2(-8, -8)
 	_dg_dirt_layer.z_index = -3
 	add_child(_dg_dirt_layer)
+
+	# Break up boxy camp grid with painterly circular clearings & diagonal trails (v140/round_paths/)!
+	var round_accents: Array[Array] = [
+		["clearing_dirt_round.png", HEARTH_POS + Vector2(0, 4), Vector2(1.42, 1.02), -2],
+		["plaza_cobble_round.png", GAZEBO_POS + Vector2(0, 6), Vector2(0.92, 0.70), -2],
+		["walkway_flagstone_s.png", Vector2(318, 198), Vector2(0.86, 0.78), -2],
+		["trail_diag_nw_se.png", Vector2(266, 152), Vector2(0.86, 0.72), -2],
+		["trail_diag_ne_sw.png", Vector2(368, 140), Vector2(0.88, 0.74), -2],
+		["trail_diag_nw_se.png", Vector2(436, 174), Vector2(0.95, 0.78), -2],
+		["dock_pier_curved.png", Vector2(512, 232), Vector2(1.12, 0.92), -2],
+		["tidepool_cove_round.png", Vector2(198, 282), Vector2(0.92, 0.76), -2],
+		["steps_stone_curved.png", Vector2(312, 54), Vector2(0.92, 0.85), -2],
+		["stairs_cliff_diag.png", Vector2(236, 60), Vector2(0.88, 0.88), -2],
+		["clearing_fairy_ring.png", Vector2(364, -182), Vector2(1.05, 0.84), -2],
+	]
+	for ra in round_accents:
+		var rp: String = "res://assets/art_sliced/v140/round_paths/" + str(ra[0])
+		if ResourceLoader.exists(rp):
+			var rsp := Sprite2D.new()
+			rsp.texture = load(rp) as Texture2D
+			rsp.position = ra[1] as Vector2
+			rsp.scale = ra[2] as Vector2
+			rsp.z_index = int(ra[3])
+			rsp.modulate = Color(0.96, 0.95, 0.92, 0.92)
+			add_child(rsp)
 
 	# Keep clutter_layer strictly BELOW Entities so characters walk visibly OVER raised bridges!
 	clutter_layer.z_index = -1
@@ -508,6 +566,7 @@ func _setup_layer_overlays() -> void:
 
 func _setup_homestead_and_camp_life() -> void:
 	var sh_lg: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_lg.png") as Texture2D
+	var sh_md: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_md.png") as Texture2D
 	var sh_sm: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
 
 	# M2-12 Upgradable Homestead Cabin (Tier 1 Hut -> Tier 2 Cottage -> Tier 3 Lookout)
@@ -563,53 +622,149 @@ func _setup_homestead_and_camp_life() -> void:
 		_gated_camp_props.append(gn)
 		_gated_camp_zones.append(str(pair[5]))
 
-	# M4-18 Rune Archway at the North Trail Cliff Pass (cyan additive glow framing North Trail)
-	var arch := Node2D.new()
-	arch.name = "NorthRuneArch"
-	arch.position = Vector2(320.0, 74.0)
-	var arch_sp := Sprite2D.new()
-	arch_sp.texture = load("res://assets/art_sliced/terrain/m4_18/rune_arch.png") as Texture2D
-	arch_sp.offset = Vector2(0, -24)
-	arch_sp.scale = Vector2(0.86, 0.86)
-	arch_sp.modulate = PROP_MUTE
-	arch.add_child(arch_sp)
-	var arch_em := Sprite2D.new()
-	arch_em.texture = load("res://assets/art_sliced/terrain/m4_18/rune_arch_emit.png") as Texture2D
-	arch_em.offset = Vector2(0, -24)
-	arch_em.scale = Vector2(0.86, 0.86)
-	arch_em.material = _glow_cyan_mat
-	arch.add_child(arch_em)
-	entities.add_child(arch)
+	# --- Modular 2.5D Buildings (Permanent Rule: L2 Base + Detached L3 Roof w/ canopy_occlusion_fade + Tiny Overlays!) ---
+	_lantern_sway_tex = [
+		load("res://assets/art_sliced/v140/building_fx_overlays/lantern_sway_left.png") as Texture2D,
+		load("res://assets/art_sliced/v140/building_fx_overlays/lantern_sway_right.png") as Texture2D,
+	]
+	_forge_smoke_tex = [
+		load("res://assets/art_sliced/v140/building_fx_overlays/smoke_0.png") as Texture2D,
+		load("res://assets/art_sliced/v140/building_fx_overlays/smoke_1.png") as Texture2D,
+	]
+	_north_gate_tex = [
+		load("res://assets/art_sliced/v140/modular_buildings_25d/gate_doors_closed_L2.png") as Texture2D,
+		load("res://assets/art_sliced/v140/modular_buildings_25d/gate_doors_open_L2.png") as Texture2D,
+	]
+	# 1. Walk-Under Craft Gazebo
+	_assemble_modular_building("CraftGazebo", GAZEBO_POS, "gazebo_base_L2.png", "gazebo_roof_L3.png", Vector2(0, -18), Vector2(0, -40), 0.72, true, Vector2(36, 14), sh_lg)
+	# 2. Walk-Under Pet Shelter
+	_assemble_modular_building("PetShelter", PET_SHELTER_POS, "pet_shelter_base_L2.png", "pet_shelter_roof_L3.png", Vector2(0, -14), Vector2(0, -34), 0.68, false, Vector2.ZERO, sh_md)
+	# 3. Walk-Under Coastal Watchtower (East Headland — roof seated snugly!)
+	_assemble_modular_building("EastWatchtower", WATCHTOWER_POS, "", "watchtower_roof_L3.png", Vector2.ZERO, Vector2(0, -34), 0.76, true, Vector2(22, 16), sh_lg, "res://assets/art_sliced/v140/diag_cliffs_wf/tower_watch_round.png")
+	# 4. Modular North Trail Gatehouse (pillars L2 + swinging doors L2 + walk-under arch L3!)
+	var gh_node := StaticBody2D.new()
+	gh_node.name = "NorthGatehouse"
+	gh_node.position = GATEHOUSE_POS
+	_north_gate_col = CollisionShape2D.new()
+	var gh_box := RectangleShape2D.new()
+	gh_box.size = Vector2(36, 12)
+	_north_gate_col.shape = gh_box
+	_north_gate_col.position = Vector2(0, -4)
+	gh_node.add_child(_north_gate_col)
+	var gh_pillars := Sprite2D.new()
+	gh_pillars.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/gatehouse_pillars_L2.png") as Texture2D
+	gh_pillars.scale = Vector2(0.76, 0.76)
+	gh_pillars.offset = Vector2(0, -24)
+	gh_pillars.modulate = PROP_MUTE
+	gh_node.add_child(gh_pillars)
+	_north_gate_door = Sprite2D.new()
+	_north_gate_door.texture = _north_gate_tex[0]
+	_north_gate_door.scale = Vector2(0.72, 0.72)
+	_north_gate_door.offset = Vector2(0, -24)
+	gh_node.add_child(_north_gate_door)
+	entities.add_child(gh_node)
+	var gh_arch := Sprite2D.new()
+	gh_arch.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/gatehouse_arch_L3.png") as Texture2D
+	gh_arch.position = GATEHOUSE_POS + Vector2(0, -34)
+	gh_arch.scale = Vector2(0.78, 0.78)
+	gh_arch.material = _canopy_fade_mat
+	_overhead_canopies.add_child(gh_arch)
+	_modular_l3_roofs.append(gh_arch)
 
-	# 4-Layer Recessed UV-Scrolling Waterfall Assembly (v1.3.0):
-	#   1. Dark wet recessed cliff backing  2. Slow deep teal core
-	#   3. Faster pixel whitewater foam     4. Soft edge mask + bubbling basin mist + solid collider
+	# 5. Modular Cold Forge Base + Glowing Coals + Rising Smoke
+	var fg_node := StaticBody2D.new()
+	fg_node.name = "CampForge"
+	fg_node.position = FORGE_POS
+	var fg_col := CollisionShape2D.new()
+	var fg_box := RectangleShape2D.new()
+	fg_box.size = Vector2(26, 12)
+	fg_col.shape = fg_box
+	fg_col.position = Vector2(0, -4)
+	fg_node.add_child(fg_col)
+	var fg_sh := Sprite2D.new()
+	fg_sh.texture = sh_md
+	fg_sh.material = _shadow_skew_mat
+	fg_sh.z_index = -1
+	fg_node.add_child(fg_sh)
+	var fg_base := Sprite2D.new()
+	fg_base.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/forge_cold_base_L2.png") as Texture2D
+	fg_base.scale = Vector2(0.62, 0.62)
+	fg_base.offset = Vector2(0, -28)
+	fg_base.modulate = PROP_MUTE
+	fg_node.add_child(fg_base)
+	var fg_glow := Sprite2D.new()
+	fg_glow.texture = load("res://assets/art_sliced/v140/building_fx_overlays/forge_coals_glow.png") as Texture2D
+	fg_glow.scale = Vector2(0.56, 0.56)
+	fg_glow.position = Vector2(0, -10)
+	fg_glow.material = _glow_warm_mat
+	fg_node.add_child(fg_glow)
+	_forge_smoke_spr = Sprite2D.new()
+	_forge_smoke_spr.texture = _forge_smoke_tex[0]
+	_forge_smoke_spr.scale = Vector2(0.52, 0.52)
+	_forge_smoke_spr.position = Vector2(2, -34)
+	_forge_smoke_spr.modulate = Color(0.92, 0.94, 0.96, 0.62)
+	fg_node.add_child(_forge_smoke_spr)
+	entities.add_child(fg_node)
+
+	# 6. Ancient Relic Pedestal Altar (empty L2 base + glowing ring + code-bobbed crystal!)
+	var alt_node := StaticBody2D.new()
+	alt_node.name = "RelicAltar"
+	alt_node.position = RELIC_ALTAR_POS
+	var alt_col := CollisionShape2D.new()
+	var alt_circ := CircleShape2D.new()
+	alt_circ.radius = 12.0
+	alt_col.shape = alt_circ
+	alt_col.position = Vector2(0, -2)
+	alt_node.add_child(alt_col)
+	var alt_sh := Sprite2D.new()
+	alt_sh.texture = sh_md
+	alt_sh.material = _shadow_skew_mat
+	alt_sh.z_index = -1
+	alt_node.add_child(alt_sh)
+	var alt_base := Sprite2D.new()
+	alt_base.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/relic_altar_empty_base_L2.png") as Texture2D
+	alt_base.scale = Vector2(0.60, 0.60)
+	alt_base.offset = Vector2(0, -22)
+	alt_node.add_child(alt_base)
+	var alt_ring := Sprite2D.new()
+	alt_ring.texture = load("res://assets/art_sliced/v140/building_fx_overlays/relic_altar_ring_emit.png") as Texture2D
+	alt_ring.scale = Vector2(0.58, 0.58)
+	alt_ring.position = Vector2(0, -6)
+	alt_ring.material = _glow_cyan_mat
+	alt_node.add_child(alt_ring)
+	_relic_crystal_sprite = Sprite2D.new()
+	_relic_crystal_sprite.texture = load("res://assets/art_sliced/v140/building_fx_overlays/relic_crystal_float.png") as Texture2D
+	_relic_crystal_sprite.scale = Vector2(0.54, 0.54)
+	_relic_crystal_sprite.position = Vector2(0, -28)
+	_relic_crystal_sprite.material = _glow_cyan_mat
+	alt_node.add_child(_relic_crystal_sprite)
+	entities.add_child(alt_node)
+
+	# 7. 4-Layer Recessed Moving Waterfall Assembly (v140/diag_cliffs_wf/)
 	var wf_root := _build_layered_waterfall(Vector2(152.0, 66.0))
 	_waterfall_node = wf_root
 	entities.add_child(wf_root)
 
-	# 2.5D depth: curved cliff-base drop shadows are now painted dynamically inside _paint_chunk_terrain_2d()
-	# using v120_dual_grid.png Row 4 col 7 so they follow the curved bluff cleanly!
-
-	# Subtle perimeter edge flora + M1-13 ground decals OUTSIDE walking lanes & clearing
+	# Painterly perimeter edge flora + rocks (v140/cliffs_trees/ + v140/diag_cliffs_wf/) OUTSIDE walking lanes
 	for fp in [
-		["res://assets/art_sliced/props/m4_17/r0_c0.png", Vector2(148, 166), 0.74, true],
-		["res://assets/art_sliced/props/m4_17/r0_c1.png", Vector2(448, 128), 0.74, true],
-		["res://assets/art_sliced/props/m4_17/r1_c0.png", Vector2(458, 166), 0.76, true],
-		["res://assets/art_sliced/props/m4_17/r0_c3.png", Vector2(276, 78), 0.68, false],
-		["res://assets/art_sliced/props/m4_16/r0_c2.png", Vector2(364, 78), 0.70, false],
-		["res://assets/art_sliced/vfx/m1_13/r1_c0.png", Vector2(132, 118), 0.64, false],
-		["res://assets/art_sliced/vfx/m1_13/r1_c3.png", Vector2(476, 232), 0.68, false],
-		["res://assets/art_sliced/vfx/m1_13/r1_c2.png", Vector2(126, 86), 0.72, false],
+		["res://assets/art_sliced/v140/cliffs_trees/bush_fern_lavender.png", Vector2(146, 168), 0.50, true],
+		["res://assets/art_sliced/v140/cliffs_trees/bush_heather_bloom.png", Vector2(446, 128), 0.48, true],
+		["res://assets/art_sliced/v140/cliffs_trees/prop_mossy_log_shrooms.png", Vector2(458, 168), 0.52, false],
+		["res://assets/art_sliced/v140/cliffs_trees/rock_mossy_cluster.png", Vector2(276, 78), 0.44, false],
+		["res://assets/art_sliced/v140/cliffs_trees/prop_driftwood_rocks.png", Vector2(368, 224), 0.48, false],
+		["res://assets/art_sliced/v140/diag_cliffs_wf/cliff_promontory_round.png", Vector2(598, 108), 0.85, false],
+		["res://assets/art_sliced/v140/diag_cliffs_wf/cliff_cove_concave.png", Vector2(124, 62), 0.80, false],
+		["res://assets/art_sliced/v140/diag_cliffs_wf/arch_stone_sea.png", Vector2(616, 286), 0.92, false],
+		["res://assets/art_sliced/v140/diag_cliffs_wf/seastacks_cluster.png", Vector2(102, 294), 0.86, false],
+		["res://assets/art_sliced/v140/diag_cliffs_wf/cliff_diag_nw_se.png", Vector2(438, 62), 0.72, false],
+		["res://assets/art_sliced/v140/diag_cliffs_wf/cliff_diag_ne_sw.png", Vector2(198, 60), 0.72, false],
 	]:
 		var sp := Sprite2D.new()
 		sp.texture = load(str(fp[0])) as Texture2D
 		sp.position = fp[1] as Vector2
-		sp.offset = Vector2(0, -10)
+		sp.offset = Vector2(0, -18)
 		sp.scale = Vector2.ONE * float(fp[2])
 		sp.modulate = PROP_MUTE
-		if str(fp[0]).contains("m1_13"):
-			sp.z_index = -1
 		if bool(fp[3]):
 			sp.material = _foliage_sway_mat
 		entities.add_child(sp)
@@ -706,6 +861,7 @@ func _process(delta: float) -> void:
 	_tick_hero_projectiles(delta)
 	_tick_hazard_telegraphs(delta)
 	_tick_storm_hazards(delta)
+	_tick_modular_animations(delta)
 	_check_landmark_discovery()
 	_refresh_homestead_visuals()
 	atmosphere.position = survivor.global_position - Vector2(320.0, 135.0)
@@ -769,10 +925,15 @@ func _process(delta: float) -> void:
 	if _portrait_sync_timer >= 0.4:
 		_portrait_sync_timer = 0.0
 		var st_map: Dictionary = {}
+		var ready_map: Dictionary = {}
 		for comp in _companions:
 			if is_instance_valid(comp):
 				st_map[comp.companion_id] = comp.get_state_label()
-		hud.call("update_companion_portraits", st_map)
+				ready_map[comp.companion_id] = comp.is_play_ready()
+		hud.call("update_companion_portraits", st_map, ready_map)
+		if _combat_manager != null:
+			hud.call("set_relic_sockets", _combat_manager.relic_system.equipped_sockets)
+	hud.call("set_combat_active", _in_combat_flag)
 
 	_step_autopilot(delta)
 
@@ -807,6 +968,10 @@ func _tick_storm_hazards(delta: float) -> void:
 func _on_hero_attack_vfx(hero_id: String, start_pos: Vector2, aim_dir: Vector2) -> void:
 	# Always emit visible directional combat VFX on every swing/shot even with no target nearby!
 	var dir: Vector2 = aim_dir.normalized() if aim_dir.length_squared() > 0.01 else Vector2.RIGHT
+	if _combat_manager != null and _swarm_manager != null:
+		var near_t: int = _swarm_manager.spatial_hash.find_nearest(start_pos, 120.0)
+		var proc_pt: Vector2 = _swarm_manager.spatial_hash.get_position_of(near_t) if near_t >= 0 else (start_pos + dir * 28.0)
+		_combat_manager.trigger_strike_procs(proc_pt, _swarm_manager, false)
 	if hero_id == "fox_spy" or hero_id == "witch":
 		_on_hero_skill_triggered(hero_id, start_pos, dir)
 		return
@@ -824,6 +989,96 @@ func _on_hero_attack_vfx(hero_id: String, start_pos: Vector2, aim_dir: Vector2) 
 	tw.tween_property(sp, "position", start_pos + dir * 24.0, 0.18)
 	tw.parallel().tween_property(sp, "modulate:a", 0.0, 0.18)
 	tw.tween_callback(sp.queue_free)
+
+
+func _on_hero_dodge_triggered(start_pos: Vector2) -> void:
+	if _combat_manager != null:
+		_combat_manager.trigger_dodge_procs(start_pos, _swarm_manager)
+
+
+func _on_pack_assist_requested(companion_id: String) -> void:
+	for comp in _companions:
+		if not is_instance_valid(comp):
+			continue
+		if companion_id.is_empty() or comp.companion_id == companion_id:
+			if comp.trigger_pack_play(survivor.global_position, _swarm_manager, _combat_manager):
+				if companion_id.is_empty():
+					return
+	if not companion_id.is_empty():
+		hud.call("show_toast", "%s Play cooling down..." % companion_id.capitalize())
+
+
+func _tick_modular_animations(delta: float) -> void:
+	_world_clock_t += delta
+	if _relic_crystal_sprite != null:
+		_relic_crystal_sprite.position.y = -28.0 + sin(_world_clock_t * 2.4) * 2.5
+	_lantern_sway_t += delta
+	if _lantern_sway_t >= 0.75 and _lantern_sway_tex.size() >= 2:
+		_lantern_sway_t = 0.0
+		var idx: int = int(floor(_world_clock_t / 0.75)) % 2
+		for ls in _swaying_lanterns:
+			if is_instance_valid(ls):
+				ls.texture = _lantern_sway_tex[idx]
+	_forge_smoke_t += delta
+	if _forge_smoke_t >= 0.65 and _forge_smoke_spr != null and _forge_smoke_tex.size() >= 2:
+		_forge_smoke_t = 0.0
+		var sidx: int = int(floor(_world_clock_t / 0.65)) % 2
+		_forge_smoke_spr.texture = _forge_smoke_tex[sidx]
+		_forge_smoke_spr.position.y = -34.0 - float(sidx) * 3.0
+	# Modular North Gatehouse auto-swing on approach
+	if _north_gate_door != null and _north_gate_col != null and _north_gate_tex.size() >= 2:
+		var d_gh: float = survivor.global_position.distance_to(GATEHOUSE_POS)
+		var want_open: bool = (d_gh <= 38.0) if not _north_gate_open else (d_gh <= 48.0)
+		if want_open != _north_gate_open:
+			_north_gate_open = want_open
+			_north_gate_door.texture = _north_gate_tex[1 if want_open else 0]
+			_north_gate_col.disabled = want_open
+			AudioManager.play_gate_toggle()
+
+
+func _assemble_modular_building(node_name: String, pos: Vector2, base_png: String, roof_png: String, base_off: Vector2, roof_off: Vector2, sc: float, solid: bool, col_sz: Vector2, sh_tex: Texture2D, custom_base_path: String = "") -> Node2D:
+	var root: Node2D
+	if solid:
+		var sb := StaticBody2D.new()
+		var col := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = col_sz
+		col.shape = rect
+		col.position = Vector2(0, -4)
+		sb.add_child(col)
+		root = sb
+	else:
+		root = Node2D.new()
+	root.name = node_name
+	root.position = pos
+	if sh_tex != null:
+		var sh := Sprite2D.new()
+		sh.texture = sh_tex
+		sh.material = _shadow_skew_mat
+		sh.z_index = -1
+		sh.scale = Vector2(1.2, 0.9)
+		root.add_child(sh)
+	var bpath: String = custom_base_path if not custom_base_path.is_empty() else (("res://assets/art_sliced/v140/modular_buildings_25d/" + base_png) if not base_png.is_empty() else "")
+	if not bpath.is_empty() and ResourceLoader.exists(bpath):
+		var bsp := Sprite2D.new()
+		bsp.texture = load(bpath) as Texture2D
+		bsp.scale = Vector2.ONE * sc
+		bsp.offset = base_off
+		bsp.modulate = PROP_MUTE
+		root.add_child(bsp)
+	entities.add_child(root)
+	if not roof_png.is_empty():
+		var rpath: String = "res://assets/art_sliced/v140/modular_buildings_25d/" + roof_png
+		if ResourceLoader.exists(rpath) and _overhead_canopies != null:
+			var rsp := Sprite2D.new()
+			rsp.texture = load(rpath) as Texture2D
+			rsp.position = pos + roof_off
+			rsp.scale = Vector2.ONE * sc
+			rsp.modulate = PROP_MUTE
+			rsp.material = _canopy_fade_mat
+			_overhead_canopies.add_child(rsp)
+			_modular_l3_roofs.append(rsp)
+	return root
 
 
 func _on_hero_skill_triggered(hero_id: String, start_pos: Vector2, aim_dir: Vector2) -> void:
@@ -894,16 +1149,16 @@ func _tick_hero_projectiles(delta: float) -> void:
 			_hero_projectiles.remove_at(i)
 
 
-func _spawn_boss_telegraph(row: int, col: int, pos: Vector2, dur: float = 1.2) -> void:
-	var p: String = "res://assets/art_sliced/vfx/m5_07/r%d_c%d.png" % [row, col]
+func _spawn_boss_telegraph(_row: int, _col: int, pos: Vector2, dur: float = 1.2) -> void:
+	var p: String = "res://assets/art_sliced/v140/enemies_projectiles/telegraph_aoe_circle.png"
 	if not ResourceLoader.exists(p):
 		return
 	var sp := Sprite2D.new()
 	sp.texture = load(p) as Texture2D
 	sp.position = pos
 	sp.z_index = 1
-	sp.scale = Vector2(1.15, 1.15)
-	sp.modulate = Color(1, 1, 1, 0.9)
+	sp.scale = Vector2(1.25, 0.90)
+	sp.modulate = Color(1, 0.92, 0.90, 0.88)
 	add_child(sp)
 	_hazard_telegraphs.append({"node": sp, "t": 0.0, "dur": dur})
 
@@ -1411,10 +1666,42 @@ func _spawn_structure_node(k: String, tile: Vector2i, st: Dictionary) -> Node2D:
 		spr.texture = load("res://assets/art_sliced/base/m2_02b/%s.png" % ("r0_c2" if filled else "r0_c1")) as Texture2D
 		spr.scale = Vector2(0.68, 0.68)
 		spr.offset = Vector2(0, -6)
-	elif kind == "waystone":
-		spr.texture = load("res://assets/art_sliced/vfx/m4_09/r0_c3.png") as Texture2D
-		spr.scale = Vector2(0.92, 0.92)
+	elif kind == "wall_diag":
+		spr.texture = load(str(def["icon"])) as Texture2D
+		spr.scale = Vector2(0.56, 0.56)
 		spr.offset = Vector2(0, -18)
+	elif kind == "watchtower":
+		spr.texture = load("res://assets/art_sliced/v140/diag_cliffs_wf/tower_watch_round.png") as Texture2D
+		spr.scale = Vector2(0.66, 0.66)
+		spr.offset = Vector2(0, -28)
+		var wroof := Sprite2D.new()
+		wroof.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/watchtower_roof_L3.png") as Texture2D
+		wroof.scale = Vector2(0.66, 0.66)
+		wroof.position = Vector2(0, -44)
+		wroof.z_index = 4
+		wroof.material = _canopy_fade_mat
+		root.add_child(wroof)
+	elif kind == "gatehouse":
+		spr.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/gatehouse_pillars_L2.png") as Texture2D
+		spr.scale = Vector2(0.70, 0.70)
+		spr.offset = Vector2(0, -22)
+		var garch := Sprite2D.new()
+		garch.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/gatehouse_arch_L3.png") as Texture2D
+		garch.scale = Vector2(0.70, 0.70)
+		garch.position = Vector2(0, -32)
+		garch.z_index = 4
+		garch.material = _canopy_fade_mat
+		root.add_child(garch)
+	elif kind == "waystone":
+		spr.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/waystone_dormant_base_L2.png") as Texture2D
+		spr.scale = Vector2(0.56, 0.56)
+		spr.offset = Vector2(0, -24)
+		var wem := Sprite2D.new()
+		wem.texture = load("res://assets/art_sliced/v140/building_fx_overlays/waystone_rune_emit.png") as Texture2D
+		wem.scale = Vector2(0.56, 0.56)
+		wem.position = Vector2(0, -18)
+		wem.material = _glow_cyan_mat
+		root.add_child(wem)
 	elif kind == "defense":
 		var anim_def: AnimatedSprite2D = _make_defense_visual(sid)
 		if anim_def != null:
@@ -1620,13 +1907,13 @@ func _load_chunk(cx: int, cy: int) -> void:
 		entities.add_child(loop_sprite)
 		spawned.append(loop_sprite)
 
-	# Extra towering redwoods + M4-17 split overhead canopies on northern chunks!
+	# Painterly split-layer redwoods (L2 cedar trunk + L3 overhead canopy w/ occlusion fade) on northern chunks!
 	if cy <= -1:
 		var r_rng := RandomNumberGenerator.new()
 		r_rng.seed = ChunkManager.hash_chunk_seed(SaveManager.world_seed + 77, cx, cy)
-		var rw0: Texture2D = load("res://assets/art_sliced/props/m0_04/r0_c0.png") as Texture2D
-		var rw1: Texture2D = load("res://assets/art_sliced/props/m0_04/r0_c1.png") as Texture2D
-		var can_tex: Texture2D = load("res://assets/art_sliced/props/m4_17/r2_c1.png") as Texture2D
+		var rw_trunk: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_cedar_trunk_L2.png") as Texture2D
+		var rw_alder: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_alder_broadleaf.png") as Texture2D
+		var can_tex: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_redwood_canopy_L3.png") as Texture2D
 		var sh_lg: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_lg.png") as Texture2D
 		for _i in range(4):
 			var tx: int = start_x + r_rng.randi_range(1, ChunkManager.CHUNK_TILES - 2)
@@ -1636,13 +1923,15 @@ func _load_chunk(cx: int, cy: int) -> void:
 			var b: int = ChunkManager.get_biome(SaveManager.world_seed, tx, ty)
 			if b == ChunkManager.Biome.DEEP_REDWOOD or b == ChunkManager.Biome.COASTAL_MEADOW:
 				var wpos := Vector2(float(tx * TILE_PX + 8), float(ty * TILE_PX + 12))
-				var tr: Node2D = _make_prop_node(rw0 if r_rng.randi() % 2 == 0 else rw1, sh_lg, wpos, Vector2(0, -40), r_rng.randf_range(0.92, 1.08), true, 6.0)
+				var use_split: bool = (r_rng.randi() % 3 != 0)
+				var tr: Node2D = _make_prop_node(rw_trunk if use_split else rw_alder, sh_lg, wpos, Vector2(0, -28), r_rng.randf_range(0.68, 0.80) if use_split else r_rng.randf_range(0.60, 0.72), true, 6.0)
 				entities.add_child(tr)
 				spawned.append(tr)
-				if can_tex != null and _overhead_canopies != null:
+				if use_split and can_tex != null and _overhead_canopies != null:
 					var cap := Sprite2D.new()
 					cap.texture = can_tex
-					cap.position = wpos + Vector2(0, -46)
+					cap.position = wpos + Vector2(0, -44)
+					cap.scale = Vector2(0.84, 0.84)
 					cap.material = _canopy_fade_mat
 					_overhead_canopies.add_child(cap)
 					spawned.append(cap)
@@ -1668,6 +1957,8 @@ func _unload_chunk(ck: Vector2i) -> void:
 			clutter_layer.erase_cell(cell)
 			if _dg_grass_layer != null:
 				_dg_grass_layer.erase_cell(cell)
+			if _dg_forest_layer != null:
+				_dg_forest_layer.erase_cell(cell)
 			if _dg_riverbank_layer != null:
 				_dg_riverbank_layer.erase_cell(cell)
 			if _dg_dirt_layer != null:
@@ -1762,6 +2053,18 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 						_dg_riverbank_layer.erase_cell(cell)
 				else:
 					_dg_riverbank_layer.erase_cell(cell)
+
+			if _dg_forest_layer != null:
+				# Smooth low-frequency woodland moss strictly deep north (y <= -8) — zero checkerboard patches!
+				var f_tl: int = 1 if (y <= -8 and sin(float(x) * 0.14 + float(y) * 0.08) + cos(float(y) * 0.16) > 0.35) else 0
+				var f_tr: int = 2 if (y <= -8 and sin(float(x + 1) * 0.14 + float(y) * 0.08) + cos(float(y) * 0.16) > 0.35) else 0
+				var f_br: int = 4 if (y + 1 <= -8 and sin(float(x + 1) * 0.14 + float(y + 1) * 0.08) + cos(float(y + 1) * 0.16) > 0.35) else 0
+				var f_bl: int = 8 if (y + 1 <= -8 and sin(float(x) * 0.14 + float(y + 1) * 0.08) + cos(float(y + 1) * 0.16) > 0.35) else 0
+				var fmask: int = f_tl | f_tr | f_br | f_bl
+				if fmask > 0:
+					_dg_forest_layer.set_cell(cell, 0, Vector2i(fmask, 5))
+				else:
+					_dg_forest_layer.erase_cell(cell)
 
 			if _dg_dirt_layer != null:
 				var d_tl: int = 1 if _is_dirt_corner(x, y) else 0
@@ -2142,10 +2445,19 @@ class _FocusRing extends Node2D:
 
 
 func _setup_world_prompt() -> void:
-	_focus_ring = _FocusRing.new()
-	# Strictly below Entities (z=-1) so target rings NEVER cross hero feet/torso/head!
-	_focus_ring.z_index = -1
-	_focus_ring.visible = false
+	# Crisp v1.4.0 brass focus bracket strictly at z_index = -1 (under feet!)
+	var ring_root := Node2D.new()
+	ring_root.z_index = -1
+	ring_root.visible = false
+	var br := Sprite2D.new()
+	br.name = "BracketSprite"
+	var br_path: String = "res://assets/art_sliced/v140/vfx_static/focus_brass_bracket.png"
+	if ResourceLoader.exists(br_path):
+		br.texture = load(br_path) as Texture2D
+	br.scale = Vector2(0.56, 0.36)
+	br.modulate = Color(1.0, 0.96, 0.80, 0.92)
+	ring_root.add_child(br)
+	_focus_ring = ring_root
 	add_child(_focus_ring)
 
 	_prompt_badge = Sprite2D.new()
@@ -2177,8 +2489,9 @@ func _update_world_prompt() -> void:
 		_focus_pill.visible = false
 		return
 
-	# Hide world interact prompts cleanly during active combat
+	# Hide world interact prompts cleanly during active combat & auto-hide utility microbar!
 	var in_combat: bool = (_swarm_manager != null and _swarm_manager.spatial_hash.find_nearest(survivor.global_position, 96.0) >= 0) or (_crimson_boss != null and _crimson_boss.is_alive()) or (_treant_boss != null and _treant_boss.is_alive()) or (_abyssal_boss != null and _abyssal_boss.is_alive())
+	_in_combat_flag = in_combat
 	if in_combat:
 		_prompt_badge.visible = false
 		_focus_ring.visible = false
@@ -2194,6 +2507,20 @@ func _update_world_prompt() -> void:
 	var best_d: float = 48.0
 
 	# Single-target highlighting: ONLY the 1 closest interactable inside range!
+	var d_altar: float = ppos.distance_to(RELIC_ALTAR_POS)
+	if d_altar < best_d:
+		best_d = d_altar
+		best_pos = RELIC_ALTAR_POS + Vector2(0, -38)
+		best_ring = RELIC_ALTAR_POS + Vector2(0, 2)
+		best_key = "travel"
+		best_label = "Relics"
+	var d_gazebo: float = ppos.distance_to(GAZEBO_POS + Vector2(0, 10))
+	if d_gazebo < best_d:
+		best_d = d_gazebo
+		best_pos = GAZEBO_POS + Vector2(0, -38)
+		best_ring = GAZEBO_POS + Vector2(0, 8)
+		best_key = "gather"
+		best_label = "Craft"
 	var d_cabin: float = ppos.distance_to(HOMESTEAD_POS + Vector2(0, 12))
 	if d_cabin < best_d:
 		best_d = d_cabin
@@ -2271,16 +2598,33 @@ func _update_world_prompt() -> void:
 		_focus_pill_lbl.text = best_label
 		_focus_pill.global_position = best_pos + Vector2(-8.0, -9.0)
 		_focus_ring.global_position = best_ring
-		(_focus_ring as _FocusRing).pulse = _focus_pulse_t
-		_focus_ring.queue_redraw()
+		var bsp: Sprite2D = _focus_ring.get_node_or_null("BracketSprite") as Sprite2D
+		if bsp != null:
+			var psc: float = 1.0 + sin(_focus_pulse_t) * 0.08
+			bsp.scale = Vector2(0.56 * psc, 0.36 * psc)
 
 
 func _setup_traders_and_waystones() -> void:
 	var sh_sm: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
 	var sh_md: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_md.png") as Texture2D
-	# Isolated East Coastal Dock Alcove (zero overlapping bushes or bosses!)
-	entities.add_child(_make_prop_node(load("res://assets/art_sliced/characters/m4_04/r2_c2.png") as Texture2D, sh_md, TRADER_STALL_POS, Vector2(0, -18), 0.94, true, 12.0))
-	entities.add_child(_make_prop_node(load("res://assets/art_sliced/characters/m4_04/r2_c3.png") as Texture2D, sh_sm, TRADER_STALL_POS - Vector2(28, 2), Vector2(0, -16), 0.86, false, 0.0))
+	# Isolated East Coastal Dock Alcove — Modular Trader Counter (L2) + Awning (L3) + Swaying Lantern + Apothecary Tent (L3)!
+	_assemble_modular_building("TraderStallModular", TRADER_STALL_POS, "trader_counter_L2.png", "trader_awning_L3.png", Vector2(0, -14), Vector2(0, -24), 0.72, true, Vector2(36, 12), sh_md)
+	var ap_roof := Sprite2D.new()
+	ap_roof.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/apothecary_tent_roof_L3.png") as Texture2D
+	ap_roof.position = TRADER_HERBALIST_POS + Vector2(24, -18)
+	ap_roof.scale = Vector2(0.58, 0.58)
+	ap_roof.material = _canopy_fade_mat
+	_overhead_canopies.add_child(ap_roof)
+	_modular_l3_roofs.append(ap_roof)
+
+	# Swaying lantern overlay attached beside Trader awning
+	var lant := Sprite2D.new()
+	lant.texture = _lantern_sway_tex[0] if not _lantern_sway_tex.is_empty() else null
+	lant.position = TRADER_STALL_POS + Vector2(-24, -18)
+	lant.scale = Vector2(0.45, 0.45)
+	lant.z_index = 5
+	entities.add_child(lant)
+	_swaying_lanterns.append(lant)
 
 	# Lightweight unshaded additive lantern glow sprite at Trader stall (ZERO extra PointLight2D!)
 	_trader_lantern_glow = Sprite2D.new()
@@ -2332,17 +2676,18 @@ func _setup_traders_and_waystones() -> void:
 		sh.material = _shadow_skew_mat
 		sh.z_index = -1
 		wp_node.add_child(sh)
+		# Modular Waystone: dormant L2 stone base + additive glowing rune emit overlay!
 		var sp := Sprite2D.new()
-		sp.texture = load("res://assets/art_sliced/vfx/m4_09/%s.png" % ("r0_c3" if bool(ws["lit"]) else "r0_c0")) as Texture2D
-		sp.offset = Vector2(0, -19)
-		sp.scale = Vector2(0.92, 0.92)
+		sp.texture = load("res://assets/art_sliced/v140/modular_buildings_25d/waystone_dormant_base_L2.png") as Texture2D
+		sp.offset = Vector2(0, -24)
+		sp.scale = Vector2(0.56, 0.56)
 		sp.modulate = PROP_MUTE
 		wp_node.add_child(sp)
 		var emit := Sprite2D.new()
 		emit.name = "GlowEmit"
-		emit.texture = load("res://assets/art_sliced/characters/m4_01/waystone_emit.png") as Texture2D
-		emit.position = Vector2(0, -15)
-		emit.scale = Vector2(0.65, 0.65)
+		emit.texture = load("res://assets/art_sliced/v140/building_fx_overlays/waystone_rune_emit.png") as Texture2D
+		emit.position = Vector2(0, -18)
+		emit.scale = Vector2(0.56, 0.56)
 		emit.visible = bool(ws["lit"])
 		emit.material = _glow_cyan_mat
 		wp_node.add_child(emit)
@@ -2359,11 +2704,9 @@ func _refresh_waystone_visuals() -> void:
 		if _waystone_sprites.has(k):
 			var sp: Sprite2D = _waystone_sprites[k] as Sprite2D
 			if is_instance_valid(sp):
-				var lit: bool = bool(ws["lit"])
-				sp.texture = load("res://assets/art_sliced/vfx/m4_09/%s.png" % ("r0_c3" if lit else "r0_c0")) as Texture2D
 				var glow: Node = sp.get_parent().get_node_or_null("GlowEmit")
 				if glow != null:
-					(glow as Sprite2D).visible = lit
+					(glow as Sprite2D).visible = bool(ws["lit"])
 
 
 func _setup_companions() -> void:
@@ -2385,6 +2728,9 @@ func _setup_companions() -> void:
 		)
 		comp.healed_player.connect(func(amt: float) -> void:
 			hud.call("show_toast", "Wisp healed +%d HP!" % int(amt))
+		)
+		comp.pet_play_triggered.connect(func(_cid: String, play_lbl: String, _p: Vector2) -> void:
+			hud.call("show_toast", play_lbl)
 		)
 		entities.add_child(comp)
 		_companions.append(comp)
@@ -2449,40 +2795,44 @@ func _check_landmark_discovery() -> void:
 
 
 func _populate_camp_props() -> void:
-	var redwood_0: Texture2D = load("res://assets/art_sliced/props/m0_04/r0_c0.png") as Texture2D
-	var redwood_1: Texture2D = load("res://assets/art_sliced/props/m0_04/r0_c1.png") as Texture2D
+	var rw_trunk: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_cedar_trunk_L2.png") as Texture2D
+	var rw_alder: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_alder_broadleaf.png") as Texture2D
+	var rw_full: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_redwood_full.png") as Texture2D
 	var shadow_lg: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_lg.png") as Texture2D
 	var shadow_md: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_md.png") as Texture2D
-	var shadow_sm: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
-	var can_tex: Texture2D = load("res://assets/art_sliced/props/m4_17/r2_c1.png") as Texture2D
+	var can_tex: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/tree_redwood_canopy_L3.png") as Texture2D
 
 	var tree_spots: Array[Array] = [
-		[Vector2(126, 48), 1, 0.98],
-		[Vector2(218, 44), 0, 0.95],
-		[Vector2(428, 46), 1, 1.00],
-		[Vector2(506, 50), 0, 1.02],
-		[Vector2(114, 134), 1, 0.94],
-		[Vector2(552, 118), 0, 0.98],
+		[Vector2(126, 48), 1, 0.78],
+		[Vector2(218, 44), 0, 0.74],
+		[Vector2(428, 46), 1, 0.78],
+		[Vector2(506, 50), 2, 0.72],
+		[Vector2(114, 134), 1, 0.76],
+		[Vector2(552, 118), 0, 0.72],
 	]
 	for t in tree_spots:
 		var tpos: Vector2 = t[0] as Vector2
-		entities.add_child(_make_prop_node(redwood_0 if int(t[1]) == 0 else redwood_1, shadow_lg, tpos, Vector2(0, -40), float(t[2]), true, 6.0))
-		if can_tex != null and _overhead_canopies != null:
+		var kind_t: int = int(t[1])
+		var sc: float = float(t[2])
+		var tex_use: Texture2D = rw_trunk if kind_t == 1 else (rw_alder if kind_t == 2 else rw_full)
+		entities.add_child(_make_prop_node(tex_use, shadow_lg, tpos, Vector2(0, -32), sc, true, 6.0))
+		if kind_t == 1 and can_tex != null and _overhead_canopies != null:
 			var cap := Sprite2D.new()
 			cap.texture = can_tex
-			cap.position = tpos + Vector2(0, -46)
+			cap.position = tpos + Vector2(0, -48)
+			cap.scale = Vector2(0.86, 0.86)
 			cap.modulate = PROP_MUTE
 			cap.material = _canopy_fade_mat
 			_overhead_canopies.add_child(cap)
 
-	var boulder: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c0.png") as Texture2D
-	var log_tex: Texture2D = load("res://assets/art_sliced/props/m0_05/r1_c1.png") as Texture2D
+	var boulder: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/rock_mossy_cluster.png") as Texture2D
+	var log_tex: Texture2D = load("res://assets/art_sliced/v140/cliffs_trees/prop_mossy_log_shrooms.png") as Texture2D
 	for p in [
-		[boulder, shadow_md, Vector2(168, 92), 0.85, true, 8.0],
-		[boulder, shadow_md, Vector2(442, 92), 0.88, true, 9.0],
-		[log_tex, shadow_md, Vector2(156, 184), 0.92, true, 6.0],
+		[boulder, shadow_md, Vector2(168, 92), 0.56, true, 8.0],
+		[boulder, shadow_md, Vector2(442, 92), 0.58, true, 9.0],
+		[log_tex, shadow_md, Vector2(156, 184), 0.58, true, 6.0],
 	]:
-		var pn: Node2D = _make_prop_node(p[0] as Texture2D, p[1] as Texture2D, p[2] as Vector2, Vector2(0, -16), float(p[3]), bool(p[4]), float(p[5]))
+		var pn: Node2D = _make_prop_node(p[0] as Texture2D, p[1] as Texture2D, p[2] as Vector2, Vector2(0, -18), float(p[3]), bool(p[4]), float(p[5]))
 		entities.add_child(pn)
 
 
@@ -2527,6 +2877,15 @@ func _setup_sunbeams() -> void:
 
 
 func _try_interact_homestead_or_lighthouse() -> bool:
+	if survivor.global_position.distance_to(RELIC_ALTAR_POS) <= 44.0:
+		if _combat_manager != null:
+			var choices: Array[Dictionary] = _combat_manager.relic_system.roll_upgrade_choices(3)
+			hud.call("open_relic_upgrade", choices, _combat_manager.level)
+			get_tree().paused = true
+		return true
+	if survivor.global_position.distance_to(GAZEBO_POS + Vector2(0, 12)) <= 44.0:
+		hud.call("open_crafting", "Tools")
+		return true
 	if survivor.global_position.distance_to(HOMESTEAD_POS + Vector2(0, 14)) <= 46.0:
 		hud.call("open_homestead_interior", _comfort_score)
 		return true
@@ -2773,11 +3132,11 @@ func _on_survivor_action(action_name: String) -> void:
 
 
 func _build_layered_waterfall(pos: Vector2) -> StaticBody2D:
-	# 4-Layer Recessed Scrolling Waterfall Assembly (v1.3.0):
-	#   1. Dark wet recessed cliff backing
-	#   2. Slow UV-scrolling deep teal water core
-	#   3. Faster UV-scrolling pixel whitewater foam
-	#   4. Soft painted edge/lip mask + bubbling basin mist + solid collider
+	# True 4-Layer Moving Waterfall Assembly (v1.4.0 assets from diag_cliffs_wf/ + building_fx_overlays/):
+	#   1. wf_layer1_chute_backing + waterfall_grotto_arch framing
+	#   2. Slow UV-scrolling wf_layer2_teal_core
+	#   3. Fast UV-scrolling wf_layer3_foam_overlay
+	#   4. Looping 4-frame wf_splash_0..3 plunge-pool overlay + CPUParticles2D mist + solid 52x48 collider
 	var wf_root := StaticBody2D.new()
 	wf_root.name = "CliffWaterfall"
 	wf_root.position = pos
@@ -2790,95 +3149,80 @@ func _build_layered_waterfall(pos: Vector2) -> StaticBody2D:
 	wf_col.position = Vector2(0, -4)
 	wf_root.add_child(wf_col)
 
-	# Layer 1: Dark wet recessed cliff alcove backing
-	var backing := ColorRect.new()
-	backing.name = "WetBacking"
-	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backing.color = Color(0.09, 0.14, 0.19, 0.96)
-	backing.position = Vector2(-22, -24)
-	backing.size = Vector2(44, 42)
-	wf_root.add_child(backing)
-
-	# Procedural crisp seamless vertical water core texture (32x48)
-	var core_img := Image.create(32, 48, false, Image.FORMAT_RGBA8)
-	var foam_img := Image.create(32, 48, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 408130
-	for y in range(48):
-		for x in range(32):
-			var band: float = 0.5 + 0.5 * sin(float(x) * 0.55 + sin(float(y) * 0.25) * 1.4)
-			var n: float = rng.randf()
-			core_img.set_pixel(x, y, Color(0.16 + band * 0.14, 0.46 + band * 0.18, 0.58 + band * 0.16, 0.92))
-			var streak: float = 1.0 if ((x % 5 == 1 or x % 7 == 4) and sin(float(y) * 0.42 + float(x)) > 0.22) or n > 0.91 else 0.0
-			foam_img.set_pixel(x, y, Color(0.90, 0.98, 1.0, streak * 0.85))
-	var core_tex := ImageTexture.create_from_image(core_img)
-	var foam_tex := ImageTexture.create_from_image(foam_img)
 	var wf_sh: Shader = load("res://shaders/waterfall_scroll.gdshader") as Shader
 
-	# Layer 2: Slow deep teal UV-scrolling water core
+	# Layer 1: Dark recessed chute backing + painterly grotto stone arch
+	var back_sp := Sprite2D.new()
+	back_sp.name = "WetBacking"
+	back_sp.texture = load("res://assets/art_sliced/v140/diag_cliffs_wf/wf_layer1_chute_backing.png") as Texture2D
+	back_sp.position = Vector2(0, -4)
+	back_sp.scale = Vector2(0.84, 0.72)
+	wf_root.add_child(back_sp)
+
+	var arch_sp := Sprite2D.new()
+	arch_sp.name = "GrottoArch"
+	arch_sp.texture = load("res://assets/art_sliced/v140/cliffs_trees/waterfall_grotto_arch.png") as Texture2D
+	arch_sp.position = Vector2(0, -14)
+	arch_sp.scale = Vector2(0.92, 0.80)
+	wf_root.add_child(arch_sp)
+
+	# Layer 2: Slow deep teal UV-scrolling core
 	var core_mat := ShaderMaterial.new()
 	core_mat.shader = wf_sh
-	core_mat.set_shader_parameter("scroll_speed_y", -0.58)
+	core_mat.set_shader_parameter("scroll_speed_y", -0.52)
 	core_mat.set_shader_parameter("wobble_amp", 0.012)
-	core_mat.set_shader_parameter("edge_soft", 0.16)
+	core_mat.set_shader_parameter("edge_soft", 0.14)
 	core_mat.set_shader_parameter("top_fade", 0.06)
 	core_mat.set_shader_parameter("bottom_fade", 0.08)
-	core_mat.set_shader_parameter("alpha_mul", 0.95)
+	core_mat.set_shader_parameter("alpha_mul", 0.96)
 	var core_sp := Sprite2D.new()
 	core_sp.name = "WaterCore"
-	core_sp.texture = core_tex
+	core_sp.texture = load("res://assets/art_sliced/v140/diag_cliffs_wf/wf_layer2_teal_core.png") as Texture2D
 	core_sp.material = core_mat
 	core_sp.position = Vector2(0, -3)
-	core_sp.scale = Vector2(1.12, 0.88)
+	core_sp.scale = Vector2(0.88, 0.62)
 	wf_root.add_child(core_sp)
 
-	# Layer 3: Faster UV-scrolling pixel whitewater foam streaks
+	# Layer 3: Faster UV-scrolling pixel whitewater foam overlay
 	var foam_mat := ShaderMaterial.new()
 	foam_mat.shader = wf_sh
-	foam_mat.set_shader_parameter("scroll_speed_y", -1.28)
+	foam_mat.set_shader_parameter("scroll_speed_y", -1.18)
 	foam_mat.set_shader_parameter("wobble_amp", 0.020)
-	foam_mat.set_shader_parameter("edge_soft", 0.20)
+	foam_mat.set_shader_parameter("edge_soft", 0.18)
 	foam_mat.set_shader_parameter("top_fade", 0.08)
 	foam_mat.set_shader_parameter("bottom_fade", 0.05)
-	foam_mat.set_shader_parameter("alpha_mul", 0.82)
+	foam_mat.set_shader_parameter("alpha_mul", 0.88)
 	var foam_sp := Sprite2D.new()
 	foam_sp.name = "FoamLayer"
-	foam_sp.texture = foam_tex
+	foam_sp.texture = load("res://assets/art_sliced/v140/diag_cliffs_wf/wf_layer3_foam_overlay.png") as Texture2D
 	foam_sp.material = foam_mat
 	foam_sp.position = Vector2(0, -3)
-	foam_sp.scale = Vector2(1.06, 0.88)
+	foam_sp.scale = Vector2(0.76, 0.62)
 	wf_root.add_child(foam_sp)
 
-	# Layer 4: Framing natural mossy boulders & grassy bluff overhangs + bubbling plunge-pool mist
-	var cliff_rock_tex: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c0.png") as Texture2D
-	for sx in [-22.0, 22.0]:
-		var sr := Sprite2D.new()
-		sr.texture = cliff_rock_tex
-		sr.position = Vector2(sx, -2)
-		sr.scale = Vector2(0.72, 1.05)
-		sr.modulate = Color(0.68, 0.74, 0.78, 1.0)
-		wf_root.add_child(sr)
-	var moss_lip := Sprite2D.new()
-	var dg_t: Texture2D = load(ATLAS_DUAL_GRID_PATH) as Texture2D
-	if dg_t != null:
-		var lip_at := AtlasTexture.new()
-		lip_at.atlas = dg_t
-		lip_at.region = Rect2(8 * TILE_PX, 4 * TILE_PX, TILE_PX, TILE_PX)
-		moss_lip.texture = lip_at
-		moss_lip.position = Vector2(0, -24)
-		moss_lip.scale = Vector2(3.4, 0.65)
-		moss_lip.modulate = Color(0.86, 0.96, 0.80, 0.92)
-		wf_root.add_child(moss_lip)
+	# Layer 4: Looping 4-frame plunge-pool splash + base ring + bubbling CPUParticles2D mist
+	var ring_sp := Sprite2D.new()
+	ring_sp.name = "BasinFoam"
+	ring_sp.texture = load("res://assets/art_sliced/v140/diag_cliffs_wf/wf_layer4_plunge_ring.png") as Texture2D
+	ring_sp.position = Vector2(0, 18)
+	ring_sp.scale = Vector2(0.76, 0.56)
+	wf_root.add_child(ring_sp)
 
-	var basin_foam := Sprite2D.new()
-	basin_foam.name = "BasinFoam"
-	var rip_p: String = "res://assets/art_sliced/vfx/m1_13/r0_c1.png"
-	if ResourceLoader.exists(rip_p):
-		basin_foam.texture = load(rip_p) as Texture2D
-	basin_foam.position = Vector2(0, 16)
-	basin_foam.scale = Vector2(1.55, 0.68)
-	basin_foam.modulate = Color(0.92, 0.99, 1.0, 0.82)
-	wf_root.add_child(basin_foam)
+	var splash_fr := SpriteFrames.new()
+	splash_fr.add_animation(&"splash")
+	splash_fr.set_animation_loop(&"splash", true)
+	splash_fr.set_animation_speed(&"splash", 7.5)
+	for i in range(4):
+		var st: Texture2D = load("res://assets/art_sliced/v140/building_fx_overlays/wf_splash_%d.png" % i) as Texture2D
+		if st != null:
+			splash_fr.add_frame(&"splash", st)
+	var splash_anim := AnimatedSprite2D.new()
+	splash_anim.name = "SplashAnim"
+	splash_anim.sprite_frames = splash_fr
+	splash_anim.position = Vector2(0, 15)
+	splash_anim.scale = Vector2(0.86, 0.72)
+	splash_anim.play(&"splash")
+	wf_root.add_child(splash_anim)
 
 	var wf_spray := CPUParticles2D.new()
 	wf_spray.texture = load("res://assets/art_sliced/vfx/add_01/r1_c1.png") as Texture2D
@@ -2886,33 +3230,16 @@ func _build_layered_waterfall(pos: Vector2) -> StaticBody2D:
 	wf_spray.amount = 18
 	wf_spray.lifetime = 0.90
 	wf_spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	wf_spray.emission_rect_extents = Vector2(16, 2)
+	wf_spray.emission_rect_extents = Vector2(18, 2)
 	wf_spray.direction = Vector2(0, -1)
 	wf_spray.spread = 42.0
 	wf_spray.gravity = Vector2(0, 28)
 	wf_spray.initial_velocity_min = 12.0
 	wf_spray.initial_velocity_max = 26.0
 	wf_spray.scale_amount_min = 0.28
-	wf_spray.scale_amount_max = 0.60
+	wf_spray.scale_amount_max = 0.58
 	wf_spray.color = Color(0.90, 0.98, 1.0, 0.68)
 	wf_root.add_child(wf_spray)
-
-	var wf_fall := CPUParticles2D.new()
-	wf_fall.texture = load("res://assets/art_sliced/vfx/add_01/r0_c0.png") as Texture2D
-	wf_fall.position = Vector2(0, -18)
-	wf_fall.amount = 12
-	wf_fall.lifetime = 0.56
-	wf_fall.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	wf_fall.emission_rect_extents = Vector2(12, 1)
-	wf_fall.direction = Vector2(0, 1)
-	wf_fall.spread = 4.0
-	wf_fall.gravity = Vector2(0, 130)
-	wf_fall.initial_velocity_min = 26.0
-	wf_fall.initial_velocity_max = 42.0
-	wf_fall.scale_amount_min = 0.22
-	wf_fall.scale_amount_max = 0.42
-	wf_fall.color = Color(0.88, 0.98, 1.0, 0.72)
-	wf_root.add_child(wf_fall)
 
 	return wf_root
 
@@ -3003,7 +3330,7 @@ func _setup_combat_systems() -> void:
 		elif _abyssal_boss.is_alive(): _abyssal_boss.take_damage(dmg)
 	)
 	_combat_manager.synergy_triggered.connect(func(sname: String, _pos: Vector2) -> void:
-		hud.call("show_toast", "SYNERGY: %s!" % sname.replace("_", " ").to_upper())
+		hud.call("show_synergy_ribbon", sname.replace("_", " ").to_upper())
 	)
 	_combat_manager.loot_picked_up.connect(func(lbl: String) -> void:
 		hud.call("show_toast", lbl)
@@ -3107,6 +3434,8 @@ func _on_hitbox_connected(_swing_id: int, team: String, target_id: int, damage: 
 	if team == "player" and _swarm_manager != null:
 		var kdir: Vector2 = hit_pos - survivor.global_position
 		_swarm_manager.apply_damage(target_id, damage, kdir, false, false, false)
+		if _combat_manager != null:
+			_combat_manager.trigger_strike_procs(hit_pos, _swarm_manager, damage >= 30.0)
 		if _hit_feel != null:
 			_hit_feel.trigger_hitstop(CombatProfiles.HITSTOP_DURATION)
 			_hit_feel.add_trauma(0.24)
@@ -3200,6 +3529,10 @@ func get_debug_refs() -> Dictionary:
 		"abyssal_boss": _abyssal_boss,
 		"companions": _companions,
 		"autopilot": _autopilot,
+		"camera": camera,
+		"modular_l3_roofs": _modular_l3_roofs,
+		"relic_altar_pos": RELIC_ALTAR_POS,
+		"gatehouse_pos": GATEHOUSE_POS,
 		"homestead_sprite": _homestead_sprite,
 		"gated_camp_props": _gated_camp_props,
 		"camp_waystone_node": _camp_waystone_node,

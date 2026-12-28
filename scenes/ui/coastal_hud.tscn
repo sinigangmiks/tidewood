@@ -1,37 +1,45 @@
-[gd_scene load_steps=44 format=3]
+[gd_scene load_steps=46 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coastal_hud.gd" id="1_script"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_container.gd" id="2_safe"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/portrait_bars_frame.png" id="3_pb_fr"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/hp_fill.png" id="4_hp_fl"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/xp_fill.png" id="5_xp_fl"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/pet_ring.png" id="6_pet_ring"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/compass_medallion.png" id="7_compass"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/daynight_medallion.png" id="8_daynight"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_16/dock_halfwheel.png" id="9_dock"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/hero_frame_empty.png" id="3_pb_fr"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/hp_fill.png" id="4_hp_fl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/xp_fill.png" id="5_xp_fl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/pet_ring_ready.png" id="6_pet_ring"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/compass_dial.png" id="7_compass"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/daynight_dial.png" id="8_daynight"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/utility_microbar_4slot.png" id="9_microbar"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_17/r0_c0.png" id="10_hero_p"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c0.png" id="11_ollie"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c1.png" id="12_fenn"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c2.png" id="13_chubby"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/add_05/r0_c3.png" id="13b_wisp"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_14/radial_wheel.png" id="14_rad_wh"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/boss_bar_frame.png" id="15_boss_fr"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/boss_bar_fill.png" id="16_boss_fl"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_sword.png" id="17_sword"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_interact.png" id="18_int"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_build.png" id="19_bld"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_bag.png" id="20_bag"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_05/act_rest.png" id="21_rst"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_04/r3_c1.png" id="22_pot"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_17/r2_c0.png" id="23_skill"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/action_btn_primary.png" id="17_act_pri"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/action_btn_secondary.png" id="18_act_sec"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_attack.png" id="19_g_atk"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_interact.png" id="20_g_int"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_dodge.png" id="21_g_dodge"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_skill.png" id="22_g_skill"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_pack_assist.png" id="23_g_pack"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_victory.png" id="24_rib_v"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_defeat.png" id="25_rib_d"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/btn_x_brass.png" id="26_xbtn"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/btn_check_brass.png" id="27_chk"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_11/r2_c0.png" id="28_rad_book"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_11/r2_c2.png" id="29_rad_whistle"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/btn_gear.png" id="30_rad_auto"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_15/r2_c3.png" id="31_rad_cabin"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_close_x.png" id="26_xbtn"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_confirm_check.png" id="27_chk"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_map.png" id="28_g_map"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_build.png" id="29_g_build"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_bag.png" id="30_g_bag"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_wheel.png" id="31_g_wheel"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_03/r0_c0.png" id="32_toast_ic"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/stamina_pip.png" id="33_stam_pip"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/relic_socket.png" id="34_rel_sock"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/smart_hud/synergy_ribbon.png" id="35_syn_rib"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_11/r2_c0.png" id="36_rad_book"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_11/r2_c2.png" id="37_rad_whistle"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_autopilot.png" id="38_rad_auto"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/v140/hud_glyphs/glyph_camp_rest.png" id="39_rad_cabin"]
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="40_inv"]
 [ext_resource type="PackedScene" path="res://scenes/ui/crafting_modal.tscn" id="41_craft"]
 [ext_resource type="PackedScene" path="res://scenes/ui/relic_upgrade_modal.tscn" id="42_relic"]
@@ -41,8 +49,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/homestead_interior.tscn" id="46_home"]
 [ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="47_vic"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_modal.tscn" id="48_settings"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/arrow_right.png" id="49_dodge"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_04/r0_c0.png" id="50_craft_tool"]
 
 [node name="CoastalHUD" type="CanvasLayer"]
 process_mode = 3
@@ -68,13 +74,26 @@ mouse_filter = 2
 layout_mode = 0
 offset_left = 4.0
 offset_top = 3.0
-offset_right = 148.0
-offset_bottom = 76.0
+offset_right = 128.0
+offset_bottom = 96.0
+mouse_filter = 2
 theme_override_constants/separation = 2
 
 [node name="HeroBarWrap" type="Control" parent="SafeArea/Root/TopLeftCluster"]
-custom_minimum_size = Vector2(138, 46)
+custom_minimum_size = Vector2(120, 41)
 layout_mode = 2
+mouse_filter = 2
+
+[node name="HeroPortrait" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 5.0
+offset_right = 38.0
+offset_bottom = 35.0
+mouse_filter = 2
+texture = ExtResource("10_hero_p")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Frame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
 layout_mode = 1
@@ -88,23 +107,12 @@ texture = ExtResource("3_pb_fr")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="HeroPortrait" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
-layout_mode = 0
-offset_left = 7.0
-offset_top = 6.0
-offset_right = 39.0
-offset_bottom = 38.0
-mouse_filter = 2
-texture = ExtResource("10_hero_p")
-expand_mode = 1
-stretch_mode = 5
-
 [node name="HPBar" type="TextureProgressBar" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
 layout_mode = 0
-offset_left = 49.0
-offset_top = 12.0
-offset_right = 130.0
-offset_bottom = 22.0
+offset_left = 38.0
+offset_top = 11.0
+offset_right = 116.0
+offset_bottom = 17.0
 mouse_filter = 2
 value = 100.0
 nine_patch_stretch = true
@@ -112,10 +120,10 @@ texture_progress = ExtResource("4_hp_fl")
 
 [node name="XPBar" type="TextureProgressBar" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
 layout_mode = 0
-offset_left = 49.0
-offset_top = 26.0
-offset_right = 107.0
-offset_bottom = 35.0
+offset_left = 38.0
+offset_top = 20.0
+offset_right = 103.0
+offset_bottom = 25.0
 mouse_filter = 2
 max_value = 40.0
 value = 8.0
@@ -124,22 +132,71 @@ texture_progress = ExtResource("5_xp_fl")
 
 [node name="LevelLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
 layout_mode = 0
-offset_left = 109.0
-offset_top = 24.0
-offset_right = 135.0
-offset_bottom = 37.0
+offset_left = 10.0
+offset_top = 31.0
+offset_right = 34.0
+offset_bottom = 41.0
 mouse_filter = 2
 text = "Lv1"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="StaminaRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Pip0" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StaminaRow"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("33_stam_pip")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Pip1" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StaminaRow"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("33_stam_pip")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Pip2" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StaminaRow"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("33_stam_pip")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Pip3" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StaminaRow"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("33_stam_pip")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Pip4" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/StaminaRow"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("33_stam_pip")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="PetsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 3
 
-[node name="OllieWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
-custom_minimum_size = Vector2(22, 22)
+[node name="OllieWrap" type="TextureButton" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
+tooltip_text = "Ollie Play"
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="Ring" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/PetsRow/OllieWrap"]
 layout_mode = 1
@@ -157,9 +214,9 @@ stretch_mode = 5
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
-offset_right = 19.0
-offset_bottom = 19.0
-tooltip_text = "Ollie"
+offset_right = 17.0
+offset_bottom = 17.0
+mouse_filter = 2
 texture = ExtResource("11_ollie")
 expand_mode = 1
 stretch_mode = 5
@@ -174,9 +231,12 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="FennWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
-custom_minimum_size = Vector2(22, 22)
+[node name="FennWrap" type="TextureButton" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
+tooltip_text = "Fenn Play"
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="Ring" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/PetsRow/FennWrap"]
 layout_mode = 1
@@ -194,9 +254,9 @@ stretch_mode = 5
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
-offset_right = 19.0
-offset_bottom = 19.0
-tooltip_text = "Fenn"
+offset_right = 17.0
+offset_bottom = 17.0
+mouse_filter = 2
 texture = ExtResource("12_fenn")
 expand_mode = 1
 stretch_mode = 5
@@ -211,9 +271,12 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="ChubbyWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
-custom_minimum_size = Vector2(22, 22)
+[node name="ChubbyWrap" type="TextureButton" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
+tooltip_text = "Chubby Play"
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="Ring" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/PetsRow/ChubbyWrap"]
 layout_mode = 1
@@ -231,9 +294,9 @@ stretch_mode = 5
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
-offset_right = 19.0
-offset_bottom = 19.0
-tooltip_text = "Chubby"
+offset_right = 17.0
+offset_bottom = 17.0
+mouse_filter = 2
 texture = ExtResource("13_chubby")
 expand_mode = 1
 stretch_mode = 5
@@ -248,25 +311,144 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="WispWrap" type="TextureButton" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+tooltip_text = "Wisp Ward"
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Ring" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/PetsRow/WispWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("6_pet_ring")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WispPort" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/PetsRow/WispWrap"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 17.0
+offset_bottom = 17.0
+mouse_filter = 2
+texture = ExtResource("13b_wisp")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AlertRing" type="Panel" parent="SafeArea/Root/TopLeftCluster/PetsRow/WispWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="RelicSocketsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Socket0" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("34_rel_sock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow/Socket0"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Socket1" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("34_rel_sock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow/Socket1"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Socket2" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("34_rel_sock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow/Socket2"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Socket3" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("34_rel_sock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/RelicSocketsRow/Socket3"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="TopRightMedallions" type="VBoxContainer" parent="SafeArea/Root"]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -82.0
-offset_top = 4.0
+offset_left = -64.0
+offset_top = 3.0
 offset_right = -4.0
-offset_bottom = 58.0
+offset_bottom = 44.0
 grow_horizontal = 0
+mouse_filter = 2
 theme_override_constants/separation = 1
 
 [node name="Row" type="HBoxContainer" parent="SafeArea/Root/TopRightMedallions"]
 layout_mode = 2
-theme_override_constants/separation = 4
+mouse_filter = 2
+theme_override_constants/separation = 3
 alignment = 2
 
 [node name="CompassBtn" type="TextureButton" parent="SafeArea/Root/TopRightMedallions/Row"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
 tooltip_text = "World Map"
 texture_normal = ExtResource("7_compass")
@@ -274,7 +456,7 @@ ignore_texture_size = true
 stretch_mode = 5
 
 [node name="DayNightBtn" type="TextureButton" parent="SafeArea/Root/TopRightMedallions/Row"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
 tooltip_text = "Menu / Time / Settings"
 texture_normal = ExtResource("8_daynight")
@@ -286,6 +468,45 @@ layout_mode = 2
 mouse_filter = 2
 text = "D1 · 10:30"
 horizontal_alignment = 2
+
+[node name="SynergyRibbon" type="Control" parent="SafeArea/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -84.0
+offset_top = 30.0
+offset_right = 84.0
+offset_bottom = 64.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="RibbonTex" type="TextureRect" parent="SafeArea/Root/SynergyRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("35_syn_rib")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SynergyLabel" type="Label" parent="SafeArea/Root/SynergyRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 3.0
+offset_bottom = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+text = "TEMPEST SURGE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="BossBarWrap" type="Control" parent="SafeArea/Root"]
 visible = false
@@ -362,26 +583,27 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 8.0
-offset_top = -140.0
-offset_right = 128.0
+offset_top = -132.0
+offset_right = 126.0
 offset_bottom = -8.0
 grow_vertical = 0
 
-[node name="QuickDock" type="Control" parent="SafeArea/Root"]
+[node name="UtilityMicrobar" type="Control" parent="SafeArea/Root"]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -124.0
-offset_top = -56.0
-offset_right = 124.0
-offset_bottom = 0.0
+offset_left = -58.0
+offset_top = -38.0
+offset_right = 58.0
+offset_bottom = -2.0
 grow_horizontal = 2
 grow_vertical = 0
+mouse_filter = 2
 
-[node name="DockTex" type="TextureRect" parent="SafeArea/Root/QuickDock"]
+[node name="MicrobarTex" type="TextureRect" parent="SafeArea/Root/UtilityMicrobar"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -389,85 +611,51 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("9_dock")
+texture = ExtResource("9_microbar")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="SlotSkill" type="TextureButton" parent="SafeArea/Root/QuickDock"]
+[node name="BtnMap" type="TextureButton" parent="SafeArea/Root/UtilityMicrobar"]
 layout_mode = 0
 offset_left = 10.0
-offset_top = 24.0
-offset_right = 33.0
-offset_bottom = 47.0
+offset_top = 8.0
+offset_right = 28.0
+offset_bottom = 26.0
 tooltip_text = "World Map"
-texture_normal = ExtResource("7_compass")
+texture_normal = ExtResource("28_g_map")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="SlotPotion" type="TextureButton" parent="SafeArea/Root/QuickDock"]
+[node name="BtnBuild" type="TextureButton" parent="SafeArea/Root/UtilityMicrobar"]
 layout_mode = 0
-offset_left = 38.0
-offset_top = 24.0
-offset_right = 61.0
-offset_bottom = 47.0
-tooltip_text = "Quick Heal"
-texture_normal = ExtResource("22_pot")
-ignore_texture_size = true
-stretch_mode = 5
-
-[node name="BtnCraft" type="TextureButton" parent="SafeArea/Root/QuickDock"]
-layout_mode = 0
-offset_left = 81.0
-offset_top = 28.0
-offset_right = 101.0
-offset_bottom = 48.0
-tooltip_text = "Tool / Craft"
-texture_normal = ExtResource("50_craft_tool")
-ignore_texture_size = true
-stretch_mode = 5
-
-[node name="BtnRadial" type="TextureButton" parent="SafeArea/Root/QuickDock"]
-modulate = Color(1, 0.96, 0.85, 0.96)
-layout_mode = 0
-offset_left = 114.0
-offset_top = 12.0
-offset_right = 134.0
-offset_bottom = 32.0
-tooltip_text = "Quick Wheel"
-texture_normal = ExtResource("30_rad_auto")
-ignore_texture_size = true
-stretch_mode = 5
-
-[node name="BtnBuild" type="TextureButton" parent="SafeArea/Root/QuickDock"]
-layout_mode = 0
-offset_left = 147.0
-offset_top = 28.0
-offset_right = 167.0
-offset_bottom = 48.0
+offset_left = 36.0
+offset_top = 9.0
+offset_right = 54.0
+offset_bottom = 27.0
 tooltip_text = "Build Mode"
-texture_normal = ExtResource("19_bld")
+texture_normal = ExtResource("29_g_build")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="SlotBag" type="TextureButton" parent="SafeArea/Root/QuickDock"]
+[node name="BtnBag" type="TextureButton" parent="SafeArea/Root/UtilityMicrobar"]
 layout_mode = 0
-offset_left = 187.0
-offset_top = 24.0
-offset_right = 210.0
-offset_bottom = 47.0
-tooltip_text = "Bag / Craft"
-texture_normal = ExtResource("20_bag")
+offset_left = 62.0
+offset_top = 9.0
+offset_right = 80.0
+offset_bottom = 27.0
+tooltip_text = "Inventory"
+texture_normal = ExtResource("30_g_bag")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="SlotRest" type="TextureButton" parent="SafeArea/Root/QuickDock"]
+[node name="BtnWheel" type="TextureButton" parent="SafeArea/Root/UtilityMicrobar"]
 layout_mode = 0
-offset_left = 215.0
-offset_top = 24.0
-offset_right = 238.0
-offset_bottom = 47.0
-tooltip_text = "Cabin / Rest"
-texture_normal = ExtResource("21_rst")
+offset_left = 88.0
+offset_top = 8.0
+offset_right = 106.0
+offset_bottom = 26.0
+tooltip_text = "Quick Wheel"
+texture_normal = ExtResource("31_g_wheel")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -566,14 +754,15 @@ layout_mode = 2
 text = "Cancel"
 
 [node name="RightActionCluster" type="Control" parent="SafeArea/Root"]
+modulate = Color(1, 1, 1, 0.86)
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -114.0
-offset_top = -112.0
+offset_left = -112.0
+offset_top = -110.0
 offset_right = -4.0
 offset_bottom = -4.0
 grow_horizontal = 0
@@ -582,90 +771,111 @@ mouse_filter = 2
 
 [node name="AtkBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 58.0
-offset_top = 56.0
+offset_left = 64.0
+offset_top = 60.0
 offset_right = 104.0
-offset_bottom = 102.0
+offset_bottom = 100.0
 mouse_filter = 2
-texture = ExtResource("6_pet_ring")
+texture = ExtResource("17_act_pri")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="RightAttackBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 64.0
-offset_top = 62.0
-offset_right = 98.0
-offset_bottom = 96.0
+offset_left = 72.0
+offset_top = 68.0
+offset_right = 96.0
+offset_bottom = 92.0
 tooltip_text = "Attack"
-texture_normal = ExtResource("17_sword")
+texture_normal = ExtResource("19_g_atk")
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="IntBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 12.0
-offset_top = 66.0
-offset_right = 46.0
+offset_left = 26.0
+offset_top = 72.0
+offset_right = 54.0
 offset_bottom = 100.0
 mouse_filter = 2
-texture = ExtResource("6_pet_ring")
+texture = ExtResource("18_act_sec")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="RightInteractBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 18.0
-offset_top = 72.0
-offset_right = 40.0
+offset_left = 32.0
+offset_top = 78.0
+offset_right = 48.0
 offset_bottom = 94.0
 tooltip_text = "Interact / Harvest"
-texture_normal = ExtResource("18_int")
+texture_normal = ExtResource("20_g_int")
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="DodgeBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 66.0
-offset_top = 14.0
-offset_right = 100.0
-offset_bottom = 48.0
+offset_left = 74.0
+offset_top = 24.0
+offset_right = 102.0
+offset_bottom = 52.0
 mouse_filter = 2
-texture = ExtResource("6_pet_ring")
+texture = ExtResource("18_act_sec")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="RightDodgeBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
-modulate = Color(0.75, 0.96, 1, 1)
 layout_mode = 0
-offset_left = 73.0
-offset_top = 21.0
-offset_right = 93.0
-offset_bottom = 41.0
+offset_left = 80.0
+offset_top = 30.0
+offset_right = 96.0
+offset_bottom = 46.0
 tooltip_text = "Dodge / Dash"
-texture_normal = ExtResource("49_dodge")
+texture_normal = ExtResource("21_g_dodge")
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="SkillBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 24.0
-offset_right = 54.0
-offset_bottom = 58.0
+offset_left = 38.0
+offset_top = 36.0
+offset_right = 66.0
+offset_bottom = 64.0
 mouse_filter = 2
-texture = ExtResource("6_pet_ring")
+texture = ExtResource("18_act_sec")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="RightSkillBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
 layout_mode = 0
-offset_left = 26.0
-offset_top = 30.0
-offset_right = 48.0
-offset_bottom = 52.0
+offset_left = 44.0
+offset_top = 42.0
+offset_right = 60.0
+offset_bottom = 58.0
 tooltip_text = "Hero Skill"
-texture_normal = ExtResource("23_skill")
+texture_normal = ExtResource("22_g_skill")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="PackBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 46.0
+offset_right = 32.0
+offset_bottom = 74.0
+mouse_filter = 2
+texture = ExtResource("18_act_sec")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightPackAssistBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 52.0
+offset_right = 26.0
+offset_bottom = 68.0
+tooltip_text = "Pack Assist"
+texture_normal = ExtResource("23_g_pack")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -734,7 +944,7 @@ offset_right = 7.0
 offset_bottom = 13.0
 grow_horizontal = 2
 mouse_filter = 2
-texture = ExtResource("30_rad_auto")
+texture = ExtResource("38_rad_auto")
 expand_mode = 1
 stretch_mode = 5
 
@@ -758,7 +968,7 @@ offset_right = 7.0
 offset_bottom = 12.0
 grow_horizontal = 2
 mouse_filter = 2
-texture = ExtResource("29_rad_whistle")
+texture = ExtResource("37_rad_whistle")
 expand_mode = 1
 stretch_mode = 5
 
@@ -782,7 +992,7 @@ offset_right = 7.0
 offset_bottom = 12.0
 grow_horizontal = 2
 mouse_filter = 2
-texture = ExtResource("28_rad_book")
+texture = ExtResource("36_rad_book")
 expand_mode = 1
 stretch_mode = 5
 
@@ -806,7 +1016,7 @@ offset_right = 7.0
 offset_bottom = 12.0
 grow_horizontal = 2
 mouse_filter = 2
-texture = ExtResource("31_rad_cabin")
+texture = ExtResource("39_rad_cabin")
 expand_mode = 1
 stretch_mode = 5
 
@@ -826,9 +1036,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -140.0
-offset_top = 6.0
+offset_top = 5.0
 offset_right = 140.0
-offset_bottom = 34.0
+offset_bottom = 30.0
 grow_horizontal = 2
 mouse_filter = 2
 

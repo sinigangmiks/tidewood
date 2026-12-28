@@ -39,9 +39,12 @@ const FLOOR_TEXTURES: Dictionary = {
 }
 
 const BUILD_ITEMS: Array[Dictionary] = [
-	# Walls & Gates (M2-01)
+	# Walls & Gates (M2-01 + v1.4.0 diagonal palisades & modular gatehouse)
 	{"id": "wall", "cat": "Walls & Gates", "name": "Wall", "icon": "res://assets/art_sliced/base/m2_01/r0_c0.png", "kind": "wall", "cost": {"driftwood": 2}},
 	{"id": "smart_gate", "cat": "Walls & Gates", "name": "Gate", "icon": "res://assets/art_sliced/base/m2_01/r0_c3.png", "kind": "gate", "cost": {"driftwood": 3}},
+	{"id": "wall_palisade_diag_nw", "cat": "Walls & Gates", "name": "Diag NW", "icon": "res://assets/art_sliced/v140/diag_cliffs_wf/wall_palisade_diag_nw.png", "kind": "wall_diag", "solid": true, "cost": {"driftwood": 2}},
+	{"id": "wall_palisade_diag_ne", "cat": "Walls & Gates", "name": "Diag NE", "icon": "res://assets/art_sliced/v140/diag_cliffs_wf/wall_palisade_diag_ne.png", "kind": "wall_diag", "solid": true, "cost": {"driftwood": 2}},
+	{"id": "gatehouse", "cat": "Walls & Gates", "name": "Gatehouse", "icon": "res://assets/art_sliced/v140/diag_cliffs_wf/gatehouse_curved_full.png", "kind": "gatehouse", "solid": true, "cost": {"redwood_log": 4, "stone": 2}},
 	# Floors (ADD-02 row 0)
 	{"id": "floor_redwood", "cat": "Floors", "name": "Plank", "icon": "res://assets/art_sliced/base/add_02/r0_c0.png", "kind": "floor", "cost": {"redwood_log": 1}},
 	{"id": "floor_driftwood", "cat": "Floors", "name": "Drift Flr", "icon": "res://assets/art_sliced/base/add_02/r0_c1.png", "kind": "floor", "cost": {"driftwood": 1}},
@@ -70,6 +73,7 @@ const BUILD_ITEMS: Array[Dictionary] = [
 	{"id": "storm_totem", "cat": "Defenses", "name": "Storm", "icon": "res://assets/art_sliced/vfx/m3_06/r1_c2.png", "kind": "defense", "solid": true, "cost": {"stone": 3, "sea_crystal": 1}},
 	{"id": "ballista", "cat": "Defenses", "name": "Ballista", "icon": "res://assets/art_sliced/base/m3_08/r0_c0.png", "kind": "defense", "solid": true, "cost": {"redwood_log": 3, "iron_ore": 2}},
 	{"id": "catapult", "cat": "Defenses", "name": "Catapult", "icon": "res://assets/art_sliced/base/m3_08/r2_c0.png", "kind": "defense", "solid": true, "cost": {"redwood_log": 4, "stone": 3}},
+	{"id": "tower_watch_round", "cat": "Defenses", "name": "Tower", "icon": "res://assets/art_sliced/v140/diag_cliffs_wf/tower_watch_round.png", "kind": "watchtower", "solid": true, "cost": {"redwood_log": 4, "stone": 3}},
 	# Farming & Traps (M2-08, M2-02B canonical)
 	{"id": "crop_berry", "cat": "Farming & Traps", "name": "Berries", "icon": "res://assets/art_sliced/base/m2_08/r0_c3.png", "kind": "crop", "row": 0, "yield_item": "berries", "yield_qty": 3, "cost": {"berries": 1}},
 	{"id": "crop_tuber", "cat": "Farming & Traps", "name": "Tubers", "icon": "res://assets/art_sliced/base/m2_08/r1_c3.png", "kind": "crop", "row": 1, "yield_item": "tubers", "yield_qty": 3, "cost": {"driftwood": 1}},

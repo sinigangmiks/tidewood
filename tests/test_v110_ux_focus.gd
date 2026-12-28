@@ -118,14 +118,14 @@ func test_mobile_build_mode_hud_swap_and_categories() -> void:
 	assert_eq(BuildManager.MOBILE_CATEGORIES, ["Build", "Farm", "Defense", "Remove"])
 	var top_left: Control = hud.get_node("SafeArea/Root/TopLeftCluster") as Control
 	var top_right: Control = hud.get_node("SafeArea/Root/TopRightMedallions") as Control
-	var dock: Control = hud.get_node("SafeArea/Root/QuickDock") as Control
+	var dock: Control = hud.get_node("SafeArea/Root/UtilityMicrobar") as Control
 	var cat_strip: Control = hud.get_node("SafeArea/Root/BuildCatStrip") as Control
 	var drawer: Control = hud.get_node("SafeArea/Root/BuildDrawer") as Control
 
 	hud.call("set_build_mode", true)
 	assert_false(top_left.visible, "Build Mode must hide TopLeftCluster")
 	assert_false(top_right.visible, "Build Mode must hide TopRightMedallions")
-	assert_false(dock.visible, "Build Mode must hide QuickDock")
+	assert_false(dock.visible, "Build Mode must hide UtilityMicrobar")
 	assert_true(cat_strip.visible, "Build Mode must display 4-pill category strip")
 	assert_true(drawer.visible, "Build Mode opens blueprint drawer for Build category")
 

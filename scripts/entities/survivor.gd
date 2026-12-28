@@ -12,6 +12,7 @@ signal action_triggered(action_name: String)
 signal manual_input_detected
 signal hero_skill_triggered(hero_id: String, start_pos: Vector2, aim_dir: Vector2)
 signal hero_attack_vfx_requested(hero_id: String, start_pos: Vector2, aim_dir: Vector2)
+signal dodge_triggered(start_pos: Vector2)
 
 const MOVE_SPEED: float = 84.0
 const LANTERN_TEX_PATH: String = "res://assets/runtime/textures/pointlight_lantern_warm.png"
@@ -178,6 +179,7 @@ func trigger_dodge() -> bool:
 	_stamina_show_timer = 1.4
 	_play_if_needed(&"dive")
 	AudioManager.play_sfx("dodge", -7.0, true)
+	dodge_triggered.emit(global_position)
 	queue_redraw()
 	return true
 

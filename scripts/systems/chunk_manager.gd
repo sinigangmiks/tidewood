@@ -266,11 +266,11 @@ static func get_islet_landmarks(base_seed: int = 4082026) -> Array[Dictionary]:
 	var w_center := Vector2i(4, shore_base + 7)
 	var e_center := Vector2i(42, shore_base + 6 + int(round(sin(phase) * 0.5)))
 	return [
-		{"id": "islet_w_pine", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_04/r0_c1.png", "tile": w_center + Vector2i(-1, -1), "solid": true, "offset": Vector2(0, -38), "scale": 0.90},
-		{"id": "islet_w_rock", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_05/r0_c0.png", "tile": w_center + Vector2i(1, 0), "solid": true, "offset": Vector2(0, -14), "scale": 0.80},
+		{"id": "islet_w_pine", "kind": "prop", "tex": "res://assets/art_sliced/v140/cliffs_trees/tree_cliff_pine_gnarled.png", "tile": w_center + Vector2i(-1, -1), "solid": true, "offset": Vector2(0, -30), "scale": 0.62},
+		{"id": "islet_w_rock", "kind": "prop", "tex": "res://assets/art_sliced/v140/cliffs_trees/rock_mossy_cluster.png", "tile": w_center + Vector2i(1, 0), "solid": true, "offset": Vector2(0, -14), "scale": 0.44},
 		{"id": "islet_w_crystal", "kind": "harvest", "item": "sea_crystal", "qty": 3, "label": "Islet Tide-Ore", "tex": "res://assets/art_sliced/props/add_04/r0_c3.png", "tile": w_center + Vector2i(0, 1)},
-		{"id": "islet_e_pine", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_04/r0_c0.png", "tile": e_center + Vector2i(-1, -1), "solid": true, "offset": Vector2(0, -38), "scale": 0.92},
-		{"id": "islet_e_rock", "kind": "prop", "tex": "res://assets/art_sliced/props/m0_05/r0_c0.png", "tile": e_center + Vector2i(1, -1), "solid": true, "offset": Vector2(0, -14), "scale": 0.78},
+		{"id": "islet_e_pine", "kind": "prop", "tex": "res://assets/art_sliced/v140/cliffs_trees/tree_cliff_pine_gnarled.png", "tile": e_center + Vector2i(-1, -1), "solid": true, "offset": Vector2(0, -30), "scale": 0.64},
+		{"id": "islet_e_rock", "kind": "prop", "tex": "res://assets/art_sliced/v140/cliffs_trees/rock_mossy_cluster.png", "tile": e_center + Vector2i(1, -1), "solid": true, "offset": Vector2(0, -14), "scale": 0.42},
 		{"id": "islet_e_salvage", "kind": "harvest", "item": "brass_gear", "qty": 2, "label": "Salvage Chest", "tex": "res://assets/art_sliced/props/add_04/r0_c0.png", "tile": e_center + Vector2i(0, 1)},
 	]
 

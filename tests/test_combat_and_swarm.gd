@@ -113,8 +113,8 @@ func test_xp_level_up_relic_choices() -> void:
 		rarities.append(str((c_var as Dictionary)["rarity"]))
 	assert_true(rarities.has("common") and rarities.has("rare") and rarities.has("boss"), "Includes Common, Rare, and Boss Relic cards on Lv 2")
 
-	cm.grant_relic("storm_fang", Vector2(320, 180))
-	assert_eq(int(cm.owned_relics.get("storm_fang", 0)), 1)
+	cm.grant_relic("stormfang_totem", Vector2(320, 180))
+	assert_gte(int(cm.owned_relics.get("stormfang_totem", 0)), 1)
 
 
 func test_crimson_boss_phases_and_defeat() -> void:

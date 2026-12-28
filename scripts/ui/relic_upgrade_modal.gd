@@ -55,15 +55,18 @@ func _rebuild_cards() -> void:
 		card_btn.add_child(vbox)
 
 		var tag_lbl := Label.new()
-		tag_lbl.text = "%s · LV %d" % [rarity.to_upper(), int(c_dict.get("next_level", 1))]
-		TidewoodUITheme.style_parchment_label(tag_lbl, 6, Color("#7A2B1D") if rarity == "boss" else (Color("#1D5F6E") if rarity == "rare" else Color("#5A422D")))
+		var fam: String = str(c_dict.get("family", rarity.to_upper()))
+		tag_lbl.text = "%s · RK %d" % [fam, int(c_dict.get("rank", int(c_dict.get("next_level", 1))))]
+		TidewoodUITheme.style_parchment_label(tag_lbl, 5, Color("#7A2B1D") if rarity == "boss" else (Color("#1D5F6E") if rarity == "rare" else Color("#5A422D")))
 		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(tag_lbl)
 
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(30, 30)
-		icon.texture = load(str(c_dict["icon"])) as Texture2D
+		icon.custom_minimum_size = Vector2(34, 34)
+		var ipath: String = str(c_dict.get("icon", ""))
+		if ResourceLoader.exists(ipath):
+			icon.texture = load(ipath) as Texture2D
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -71,13 +74,14 @@ func _rebuild_cards() -> void:
 
 		var name_lbl := Label.new()
 		name_lbl.text = str(c_dict["name"])
-		TidewoodUITheme.style_parchment_label(name_lbl, 7, TidewoodUITheme.COL_PARCHMENT_INK)
+		TidewoodUITheme.style_parchment_label(name_lbl, 6, TidewoodUITheme.COL_PARCHMENT_INK)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(name_lbl)
 
 		var desc_lbl := Label.new()
-		desc_lbl.text = str(c_dict["desc"])
+		desc_lbl.text = str(c_dict.get("blurb", c_dict.get("desc", "")))
 		TidewoodUITheme.style_parchment_label(desc_lbl, 5, Color("#4D3423"))
 		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -85,9 +89,10 @@ func _rebuild_cards() -> void:
 		desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(desc_lbl)
 
+		var res_prev: String = str(c_dict.get("resonance_preview", ""))
 		var pick_lbl := Label.new()
-		pick_lbl.text = "TAP TO PICK"
-		TidewoodUITheme.style_parchment_label(pick_lbl, 5, Color("#7A3E18"))
+		pick_lbl.text = ("+ %s" % res_prev) if not res_prev.is_empty() else "TAP TO EQUIP"
+		TidewoodUITheme.style_parchment_label(pick_lbl, 5, Color("#156B70") if not res_prev.is_empty() else Color("#7A3E18"))
 		pick_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pick_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(pick_lbl)

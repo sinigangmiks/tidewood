@@ -1,11 +1,11 @@
 extends CanvasLayer
 
-## Target-Look Minimalist HUD for Tidewood v1.1.0 (UI-16 + UI-13 + UI-14 + UI-17).
-## Features:
-## - Clean two-step mobile Build Mode (hides combat HUD, 4 pills + Done, blueprint drawer + Place/Cancel)
-## - process_mode = PROCESS_MODE_ALWAYS so X/close buttons always respond even while paused
-## - Lv1 badge beside cyan XP bar, crisp red border ring on threatened pets (no pink fill)
-## - Icon + 1-word labels inside UI-14 radial wedges, zero-clip ToastBanner
+## Smart Minimalist Full-Viewport HUD for Tidewood v1.4.0 (`v140/smart_hud/` + `v140/hud_glyphs/`).
+## - Deletes bulky QuickDock; replaces with low-profile 4-slot UtilityMicrobar (auto-hides in combat!)
+## - 5 dynamic stamina pips, 4 tappable Pet Play rings (cyan halo when ready), 4 tiny relic sockets
+## - SynergyRibbon banner for Duo Resonances
+## - Contextual auto-fade (alpha = 0.34 after 3.0s calm full-HP idle; snaps to 1.0 on input/combat/damage)
+## - Clean two-step mobile Build Mode + PROCESS_MODE_ALWAYS so X buttons work while paused
 
 signal build_mode_toggled(active: bool)
 signal build_selection_changed(item_id: String, demolish_mode: bool)
@@ -16,11 +16,14 @@ signal relic_selected(relic_id: String)
 signal autopilot_toggled(flag_name: String)
 signal waystone_travel_requested(tile: Vector2i, label: String)
 signal hero_skill_requested
+signal pack_assist_requested(companion_id: String)
 signal whistle_pets_requested
 signal enter_homestead_requested
 
 const TEX_JOY_RING: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joystick_ring.png")
 const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joystick_knob.png")
+const IDLE_FADE_DELAY: float = 3.0
+const IDLE_FADE_ALPHA: float = 0.56
 
 @onready var top_left_cluster: Control = $SafeArea/Root/TopLeftCluster
 @onready var top_right_medallions: Control = $SafeArea/Root/TopRightMedallions
@@ -28,16 +31,35 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var hp_bar: TextureProgressBar = $SafeArea/Root/TopLeftCluster/HeroBarWrap/HPBar
 @onready var xp_bar: TextureProgressBar = $SafeArea/Root/TopLeftCluster/HeroBarWrap/XPBar
 @onready var level_label: Label = $SafeArea/Root/TopLeftCluster/HeroBarWrap/LevelLabel
+@onready var stamina_row: HBoxContainer = $SafeArea/Root/TopLeftCluster/StaminaRow
+@onready var relic_sockets_row: HBoxContainer = $SafeArea/Root/TopLeftCluster/RelicSocketsRow
+
+@onready var ollie_btn: TextureButton = $SafeArea/Root/TopLeftCluster/PetsRow/OllieWrap
+@onready var ollie_ring: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/OllieWrap/Ring
 @onready var ollie_port: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/OllieWrap/OlliePort
 @onready var ollie_alert: Panel = $SafeArea/Root/TopLeftCluster/PetsRow/OllieWrap/AlertRing
+
+@onready var fenn_btn: TextureButton = $SafeArea/Root/TopLeftCluster/PetsRow/FennWrap
+@onready var fenn_ring: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/FennWrap/Ring
 @onready var fenn_port: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/FennWrap/FennPort
 @onready var fenn_alert: Panel = $SafeArea/Root/TopLeftCluster/PetsRow/FennWrap/AlertRing
+
+@onready var chubby_btn: TextureButton = $SafeArea/Root/TopLeftCluster/PetsRow/ChubbyWrap
+@onready var chubby_ring: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/ChubbyWrap/Ring
 @onready var chubby_port: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/ChubbyWrap/ChubbyPort
 @onready var chubby_alert: Panel = $SafeArea/Root/TopLeftCluster/PetsRow/ChubbyWrap/AlertRing
+
+@onready var wisp_btn: TextureButton = $SafeArea/Root/TopLeftCluster/PetsRow/WispWrap
+@onready var wisp_ring: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/WispWrap/Ring
+@onready var wisp_port: TextureRect = $SafeArea/Root/TopLeftCluster/PetsRow/WispWrap/WispPort
+@onready var wisp_alert: Panel = $SafeArea/Root/TopLeftCluster/PetsRow/WispWrap/AlertRing
 
 @onready var compass_btn: TextureButton = $SafeArea/Root/TopRightMedallions/Row/CompassBtn
 @onready var daynight_btn: TextureButton = $SafeArea/Root/TopRightMedallions/Row/DayNightBtn
 @onready var clock_label: Label = $SafeArea/Root/TopRightMedallions/ClockLabel
+
+@onready var synergy_ribbon: Control = $SafeArea/Root/SynergyRibbon
+@onready var synergy_label: Label = $SafeArea/Root/SynergyRibbon/SynergyLabel
 
 @onready var boss_bar_wrap: Control = $SafeArea/Root/BossBarWrap
 @onready var boss_name_label: Label = $SafeArea/Root/BossBarWrap/BossName
@@ -45,14 +67,11 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var secondary_boss_pill: Label = $SafeArea/Root/BossBarWrap/SecondaryBossPill
 
 @onready var joystick: VirtualJoystick = $SafeArea/Root/VirtualJoystick
-@onready var quick_dock: Control = $SafeArea/Root/QuickDock
-@onready var slot_skill: TextureButton = $SafeArea/Root/QuickDock/SlotSkill
-@onready var slot_potion: TextureButton = $SafeArea/Root/QuickDock/SlotPotion
-@onready var btn_craft: TextureButton = $SafeArea/Root/QuickDock/BtnCraft
-@onready var btn_build: TextureButton = $SafeArea/Root/QuickDock/BtnBuild
-@onready var btn_radial: TextureButton = $SafeArea/Root/QuickDock/BtnRadial
-@onready var slot_bag: TextureButton = $SafeArea/Root/QuickDock/SlotBag
-@onready var slot_rest: TextureButton = $SafeArea/Root/QuickDock/SlotRest
+@onready var utility_microbar: Control = $SafeArea/Root/UtilityMicrobar
+@onready var btn_map: TextureButton = $SafeArea/Root/UtilityMicrobar/BtnMap
+@onready var btn_build: TextureButton = $SafeArea/Root/UtilityMicrobar/BtnBuild
+@onready var btn_bag: TextureButton = $SafeArea/Root/UtilityMicrobar/BtnBag
+@onready var btn_wheel: TextureButton = $SafeArea/Root/UtilityMicrobar/BtnWheel
 
 @onready var build_drawer: PanelContainer = $SafeArea/Root/BuildDrawer
 @onready var items_scroll: ScrollContainer = $SafeArea/Root/BuildDrawer/DrawerPad/ItemsScroll
@@ -62,6 +81,7 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var right_interact_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightInteractBtn
 @onready var right_dodge_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightDodgeBtn
 @onready var right_skill_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightSkillBtn
+@onready var right_pack_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightPackAssistBtn
 @onready var build_cat_strip: PanelContainer = $SafeArea/Root/BuildCatStrip
 @onready var cat_row: HBoxContainer = $SafeArea/Root/BuildCatStrip/CatHBox/CatRow
 @onready var done_build_btn: TextureButton = $SafeArea/Root/BuildCatStrip/CatHBox/DoneBuildBtn
@@ -97,6 +117,7 @@ var _survivor: Node2D = null
 var _hearth: Node2D = null
 var _toast_timer: float = 0.0
 var _banner_timer: float = 0.0
+var _synergy_timer: float = 0.0
 var _build_active: bool = false
 var _build_cat: String = "Build"
 var _drawer_open: bool = false
@@ -105,7 +126,11 @@ var _demolish_mode: bool = false
 var _cat_buttons: Dictionary = {}
 var _comfort_score: int = 25
 var _is_enclosed: bool = false
+var _combat_active: bool = false
+var _idle_timer: float = 0.0
+var _hud_alpha: float = 1.0
 var _pet_alert_style: StyleBoxFlat = null
+var _relic_tex_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -115,7 +140,7 @@ func _ready() -> void:
 	_pet_alert_style.border_color = Color("#FF4A42")
 	_pet_alert_style.set_border_width_all(2)
 	_pet_alert_style.set_corner_radius_all(12)
-	for ar in [ollie_alert, fenn_alert, chubby_alert]:
+	for ar in [ollie_alert, fenn_alert, chubby_alert, wisp_alert]:
 		ar.add_theme_stylebox_override("panel", _pet_alert_style)
 
 	_style_hud()
@@ -124,49 +149,64 @@ func _ready() -> void:
 	_sync_hero_icons()
 
 	compass_btn.pressed.connect(func() -> void:
+		wake_hud()
 		AudioManager.play_ui_tap()
 		_forward_action("map")
 	)
 	daynight_btn.pressed.connect(func() -> void:
+		wake_hud()
 		AudioManager.play_ui_tap()
 		open_pause_settings()
 	)
 
-	btn_craft.pressed.connect(func() -> void:
-		AudioManager.play_ui_tap()
-		open_crafting("Tools")
-	)
-	btn_build.pressed.connect(func() -> void: _forward_action("build"))
-	right_attack_btn.pressed.connect(func() -> void: _forward_action("attack"))
-	right_interact_btn.pressed.connect(func() -> void: _forward_action("interact"))
-	right_dodge_btn.pressed.connect(func() -> void: _forward_action("dodge"))
-	right_skill_btn.pressed.connect(func() -> void:
-		AudioManager.play_ui_tap()
-		hero_skill_requested.emit()
-	)
-	slot_bag.pressed.connect(func() -> void: _forward_action("inventory"))
-	slot_rest.pressed.connect(func() -> void:
-		AudioManager.play_ui_tap()
-		enter_homestead_requested.emit()
-	)
-	slot_skill.pressed.connect(func() -> void:
-		AudioManager.play_ui_tap()
+	btn_map.pressed.connect(func() -> void:
+		wake_hud()
 		_forward_action("map")
 	)
-	slot_potion.pressed.connect(func() -> void:
-		var res: Dictionary = RecipeCatalog.use_consumable("healing_tonic")
-		if not bool(res["ok"]):
-			res = RecipeCatalog.use_consumable("berries")
-		if bool(res["ok"]):
-			AudioManager.play_sfx("drink", -9.0)
-			show_toast("Healed +%d HP!" % int(res["hp"]))
-		else:
-			show_toast("No potion or berries!")
+	btn_build.pressed.connect(func() -> void:
+		wake_hud()
+		_forward_action("build")
 	)
-	btn_radial.pressed.connect(func() -> void:
+	btn_bag.pressed.connect(func() -> void:
+		wake_hud()
+		_forward_action("inventory")
+	)
+	btn_wheel.pressed.connect(func() -> void:
+		wake_hud()
 		AudioManager.play_radial_hover()
 		set_radial_open(not radial_overlay.visible)
 	)
+
+	right_attack_btn.pressed.connect(func() -> void:
+		wake_hud()
+		_forward_action("attack")
+	)
+	right_interact_btn.pressed.connect(func() -> void:
+		wake_hud()
+		_forward_action("interact")
+	)
+	right_dodge_btn.pressed.connect(func() -> void:
+		wake_hud()
+		_forward_action("dodge")
+	)
+	right_skill_btn.pressed.connect(func() -> void:
+		wake_hud()
+		AudioManager.play_ui_tap()
+		hero_skill_requested.emit()
+	)
+	right_pack_btn.pressed.connect(func() -> void:
+		wake_hud()
+		AudioManager.play_ui_tap()
+		pack_assist_requested.emit("")
+	)
+
+	for pair in [["ollie", ollie_btn], ["fenn", fenn_btn], ["chubby", chubby_btn], ["wisp", wisp_btn]]:
+		var cid: String = str(pair[0])
+		(pair[1] as TextureButton).pressed.connect(func() -> void:
+			wake_hud()
+			AudioManager.play_ui_tap()
+			pack_assist_requested.emit(cid)
+		)
 
 	rad_autopilot.pressed.connect(func() -> void:
 		radial_overlay.visible = false
@@ -231,11 +271,32 @@ func _ready() -> void:
 	_rebuild_build_drawer()
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventKey or event is InputEventMouseButton:
+		wake_hud()
+
+
+func wake_hud() -> void:
+	_idle_timer = 0.0
+	if _hud_alpha < 0.99:
+		_hud_alpha = 1.0
+		_apply_hud_alpha(1.0)
+
+
+func get_hud_alpha() -> float:
+	return _hud_alpha
+
+
+func _apply_hud_alpha(a: float) -> void:
+	top_left_cluster.modulate.a = a
+	top_right_medallions.modulate.a = a
+	utility_microbar.modulate.a = a
+	right_cluster.modulate.a = minf(a, 0.88)
+
+
 func _sync_hero_icons() -> void:
 	hero_portrait.texture = load(GameConfig.get_hero_portrait_path()) as Texture2D
-	var emb_tex: Texture2D = load(GameConfig.get_hero_emblem_path()) as Texture2D
 	if right_skill_btn != null:
-		right_skill_btn.texture_normal = emb_tex
 		right_skill_btn.tooltip_text = str(GameConfig.get_active_hero()["skill_name"])
 
 
@@ -253,6 +314,47 @@ func set_xp_state(xp_val: int, xp_next: int, level_val: int) -> void:
 	xp_bar.max_value = maxf(1.0, float(xp_next))
 	xp_bar.value = clampf(float(xp_val), 0.0, float(xp_next))
 	level_label.text = "Lv%d" % maxi(1, level_val)
+
+
+func set_stamina_ratio(ratio: float) -> void:
+	var filled: int = clampi(int(ceil(clampf(ratio, 0.0, 1.0) * 5.0)), 0, 5)
+	for i in range(stamina_row.get_child_count()):
+		var pip: CanvasItem = stamina_row.get_child(i) as CanvasItem
+		if pip != null:
+			pip.modulate = Color.WHITE if i < filled else Color(0.32, 0.34, 0.38, 0.45)
+
+
+func set_relic_sockets(equipped_ids: Array[String]) -> void:
+	for i in range(relic_sockets_row.get_child_count()):
+		var sock: TextureRect = relic_sockets_row.get_child(i) as TextureRect
+		var icon: TextureRect = sock.get_node_or_null("Icon") as TextureRect
+		if icon == null:
+			continue
+		if i < equipped_ids.size() and not equipped_ids[i].is_empty():
+			var rid: String = equipped_ids[i]
+			if not _relic_tex_cache.has(rid):
+				var def: Dictionary = RelicSystem.get_relic(rid)
+				var ip: String = str(def.get("icon", ""))
+				if ResourceLoader.exists(ip):
+					_relic_tex_cache[rid] = load(ip) as Texture2D
+			icon.texture = _relic_tex_cache.get(rid) as Texture2D
+			icon.visible = (icon.texture != null)
+		else:
+			icon.texture = null
+			icon.visible = false
+
+
+func set_combat_active(active: bool) -> void:
+	if active == _combat_active:
+		return
+	_combat_active = active
+	if active:
+		wake_hud()
+	utility_microbar.visible = (not active) and (not _build_active) and (not is_modal_open())
+
+
+func is_combat_active() -> bool:
+	return _combat_active
 
 
 func set_boss_state(visible_flag: bool, hp_val: float, max_hp_val: float, boss_name: String = "REEF LEVIATHAN", secondary_text: String = "") -> void:
@@ -276,23 +378,41 @@ func set_autopilot_ui(_auto_fight: bool, _auto_work: bool, _auto_home: bool) -> 
 func set_radial_open(open_flag: bool) -> void:
 	radial_overlay.visible = open_flag
 	if open_flag:
+		wake_hud()
 		toast_panel.visible = false
+	utility_microbar.visible = (not open_flag) and (not _combat_active) and (not _build_active)
 
 
-func update_companion_portraits(states: Dictionary) -> void:
+func update_companion_portraits(states: Dictionary, ready_map: Dictionary = {}) -> void:
 	var low_hp: bool = SaveManager.player_hp < 35.0
-	for pair in [["ollie", ollie_port, ollie_alert], ["fenn", fenn_port, fenn_alert], ["chubby", chubby_port, chubby_alert]]:
+	for pair in [
+		["ollie", ollie_port, ollie_alert, ollie_ring],
+		["fenn", fenn_port, fenn_alert, fenn_ring],
+		["chubby", chubby_port, chubby_alert, chubby_ring],
+		["wisp", wisp_port, wisp_alert, wisp_ring],
+	]:
 		var cid: String = str(pair[0])
 		var rect: TextureRect = pair[1] as TextureRect
 		var alert_ring: Panel = pair[2] as Panel
+		var ring_tex: TextureRect = pair[3] as TextureRect
 		var lbl: String = str(states.get(cid, "Camp"))
+		var ready: bool = bool(ready_map.get(cid, false))
 		rect.tooltip_text = "%s: %s" % [cid.capitalize(), lbl]
-		# Keep portraits crisp natural colors — show ONLY a crisp red border ring when threatened / low HP!
 		rect.modulate = Color(0.84, 0.88, 0.94, 0.88) if lbl == "Napping" else Color.WHITE
 		alert_ring.visible = (lbl == "Alert!") or low_hp
+		ring_tex.modulate = Color(0.68, 1.32, 1.42, 1.0) if ready else Color(0.66, 0.62, 0.56, 0.64)
+
+
+func show_synergy_ribbon(text: String, duration: float = 2.6) -> void:
+	wake_hud()
+	synergy_label.text = text.to_upper()
+	synergy_ribbon.visible = true
+	synergy_ribbon.modulate.a = 1.0
+	_synergy_timer = duration
 
 
 func show_banner(is_victory: bool, text: String, duration: float = 3.2) -> void:
+	wake_hud()
 	banner_wrap.visible = true
 	victory_tex.visible = is_victory
 	defeat_tex.visible = not is_victory
@@ -380,9 +500,10 @@ func toggle_build_mode() -> void:
 
 func set_build_mode(active: bool) -> void:
 	_build_active = active
+	wake_hud()
 	top_left_cluster.visible = not active
 	top_right_medallions.visible = not active
-	quick_dock.visible = not active
+	utility_microbar.visible = (not active) and (not _combat_active)
 	right_cluster.visible = not active
 	joystick.visible = not active
 	build_cat_strip.visible = active
@@ -419,7 +540,6 @@ func select_mobile_category(cat: String) -> void:
 
 
 func update_build_confirm_pill(show_flag: bool, _screen_pos: Vector2, valid_flag: bool) -> void:
-	# Dock compact Place/Cancel bar cleanly right above BuildDrawer instead of covering active grid tiles
 	build_confirm_pill.visible = _build_active and show_flag
 	if not build_confirm_pill.visible:
 		return
@@ -451,6 +571,7 @@ func select_build_item(cat: String, item_id: String, demolish: bool = false) -> 
 func show_toast(msg: String) -> void:
 	if is_modal_open() or boss_bar_wrap.visible or _build_active:
 		return
+	wake_hud()
 	toast_label.text = msg
 	toast_panel.visible = true
 	toast_panel.modulate.a = 1.0
@@ -465,6 +586,18 @@ func _player_tile() -> Vector2i:
 
 func _process(delta: float) -> void:
 	_refresh_clock()
+	set_stamina_ratio(SaveManager.player_stamina / 100.0)
+
+	# Contextual auto-fade after 3.0s calm full-HP idle
+	var calm_idle: bool = (not _combat_active) and (not _build_active) and (not is_modal_open()) and (SaveManager.player_hp >= 95.0)
+	if calm_idle:
+		_idle_timer += delta
+		if _idle_timer >= IDLE_FADE_DELAY:
+			_hud_alpha = lerpf(_hud_alpha, IDLE_FADE_ALPHA, clampf(delta * 3.0, 0.0, 1.0))
+			_apply_hud_alpha(_hud_alpha)
+	else:
+		wake_hud()
+
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.55:
@@ -475,6 +608,12 @@ func _process(delta: float) -> void:
 		_banner_timer -= delta
 		if _banner_timer <= 0.0:
 			banner_wrap.visible = false
+	if _synergy_timer > 0.0:
+		_synergy_timer -= delta
+		if _synergy_timer <= 0.45:
+			synergy_ribbon.modulate.a = maxf(0.0, _synergy_timer / 0.45)
+		if _synergy_timer <= 0.0:
+			synergy_ribbon.visible = false
 
 
 func _refresh_clock() -> void:
@@ -492,8 +631,10 @@ func _style_hud() -> void:
 	build_confirm_pill.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(12.0, 3.0))
 	toast_panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(10.0, 3.0))
 
-	TidewoodUITheme.style_label(clock_label, 6, TidewoodUITheme.COL_CREAM, 2)
-	TidewoodUITheme.style_label(level_label, 6, TidewoodUITheme.COL_GOLD, 2)
+	compass_btn.modulate = Color(1.12, 1.08, 1.0, 1.0)
+	TidewoodUITheme.style_label(clock_label, 5, TidewoodUITheme.COL_CREAM, 2)
+	TidewoodUITheme.style_label(level_label, 5, TidewoodUITheme.COL_GOLD, 2)
+	TidewoodUITheme.style_label(synergy_label, 7, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_label(boss_name_label, 7, Color("#FFD2C8"), 2)
 	TidewoodUITheme.style_label(secondary_boss_pill, 5, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_label(banner_label, 14, TidewoodUITheme.COL_INK, 0)

@@ -16,6 +16,7 @@
 - **VRAM Compression:** Keep `Import ETC2 ASTC` identical across sprites in the same atlas. Clear `.godot/imported` once if compression defaults change.
 
 ## 3. Asset Pipeline (51 Audit-Verified Masters)
+- **Modular 2.5D Buildings Rule (PERMANENT):** **Never duplicate static building geometry across full-frame animation sheets.** All structures must assemble modularly from (1) a static Layer 2 walkable or unlit base, (2) a detached Layer 3 overhead roof, canopy, or arch using `canopy_occlusion_fade.gdshader` for walk-under depth, and (3) lightweight child overlays for flames, smoke, swaying lanterns, swinging door leaves, glowing rune masks (`additive_night_glow.gdshader`), or code-bobbed crystals (`sin(TIME)`). Reserve full-frame animation sheets strictly for deforming actors (heroes, pets, enemies, wildlife) and one-shot VFX bursts.
 - Raw Nano Banana sheets live untouched in `assets/art/` and are indexed in `assets/art/asset_manifest.json`.
 - Always run `python tools/slice_assets.py` to generate nearest-neighbor, alpha-gap-sliced, shared-scale, bottom-center foot-pivoted PNGs in `assets/art_sliced/` before wiring `TileSet` or `SpriteFrames`.
 - **Canonical Asset Overrides:**

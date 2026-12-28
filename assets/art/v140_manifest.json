@@ -1,0 +1,473 @@
+{
+  "pack": "tidewood_v140_complete_pack",
+  "version": "1.4.0",
+  "architecture_rule": "Modular 2.5D Layering: static Layer 2 bases + detached Layer 3 roofs/arches/canopies (with canopy_occlusion_fade.gdshader) + tiny isolated Layer 2/4 animated flame/smoke/rune/splash overlays. Full-frame animation sheets are used ONLY for deforming entities (heroes, pets, enemies, wildlife, burst VFX).",
+  "total_master_sheets": 16,
+  "sheets": [
+    {
+      "id": "V140-04",
+      "name": "Smart Minimalist HUD Chrome Kit",
+      "master": "assets/art/ui/v140_smart_hud_minimal_kit.png",
+      "sliced_dir": "assets/art_sliced/v140/smart_hud/",
+      "layer": "Layer 5 (Smart Dynamic HUD)",
+      "notes": "Hollowed empty HP/XP bar troughs + standalone crimson HP fill, cyan XP fill, stamina pip, glowing pet ring, relic socket, slim dials, 4-slot micro-bar, smoked-glass circular action rims, and synergy ribbon."
+    },
+    {
+      "id": "V140-01",
+      "master": "assets/art/terrain/v140_painterly_ground_trails_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 0 (Base Ground & Seamless Tiles)",
+      "sliced_dir": "assets/art_sliced/v140/terrain_ground/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-02",
+      "master": "assets/art/terrain/v140_organic_cliffs_trees_25d_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2 (Trunks/Cliffs) + Layer 3 (Canopy Crowns)",
+      "sliced_dir": "assets/art_sliced/v140/cliffs_trees/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-03",
+      "master": "assets/art/ui/v140_relics_artifacts_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 5 (Relic Cards & HUD Sockets)",
+      "sliced_dir": "assets/art_sliced/v140/relics/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-05",
+      "master": "assets/art/vfx/v140_pet_plays_relic_procs_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2/4 (Brief Trigger VFX & Focus Bracket)",
+      "sliced_dir": "assets/art_sliced/v140/vfx_static/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-06",
+      "master": "assets/art/terrain/v140_round_paths_diagonal_bridges_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 1 (Circular Clearings, Diagonal Trails & Bridges)",
+      "sliced_dir": "assets/art_sliced/v140/round_paths/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-07",
+      "master": "assets/art/terrain/v140_diagonal_cliffs_waterfall_layers_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2 (Diagonal Cliffs, 4-Layer Waterfall & Fortifications)",
+      "sliced_dir": "assets/art_sliced/v140/diag_cliffs_wf/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-08",
+      "master": "assets/art/base/v140_round_camp_structures_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2 (Round & Angled Camp Stations)",
+      "sliced_dir": "assets/art_sliced/v140/camp_structures/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-09",
+      "master": "assets/art/enemies/v140_cohesive_enemies_wildlife_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2B (Rim-Lit Threats, Projectiles & Round Telegraph)",
+      "sliced_dir": "assets/art_sliced/v140/enemies_projectiles/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-10",
+      "master": "assets/art/ui/v140_smart_hud_glyphs_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 5 (Smart HUD Button & Micro-Bar Glyphs)",
+      "sliced_dir": "assets/art_sliced/v140/hud_glyphs/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-11",
+      "master": "assets/art/enemies/v140_melee_enemies_anim_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "resolution": [
+        1344,
+        756
+      ],
+      "cell_px": [
+        224,
+        189
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2B (Animated Melee Enemies 4x6)",
+      "sliced_dir": "assets/art_sliced/v140/anim_melee_enemies/",
+      "sliced_count": 24
+    },
+    {
+      "id": "V140-12",
+      "master": "assets/art/enemies/v140_ranged_enemies_anim_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "resolution": [
+        1344,
+        756
+      ],
+      "cell_px": [
+        224,
+        189
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2B (Animated Ranged Enemies 4x6)",
+      "sliced_dir": "assets/art_sliced/v140/anim_ranged_enemies/",
+      "sliced_count": 24
+    },
+    {
+      "id": "V140-13",
+      "master": "assets/art/wildlife/v140_coastal_wildlife_anim_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "resolution": [
+        1344,
+        756
+      ],
+      "cell_px": [
+        224,
+        189
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2B (Animated Coastal Wildlife 4x6)",
+      "sliced_dir": "assets/art_sliced/v140/anim_wildlife/",
+      "sliced_count": 24
+    },
+    {
+      "id": "V140-14",
+      "master": "assets/art/base/v140_modular_buildings_25d_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2 (Walkable & Unlit Bases) + Layer 3 (Detached Roofs/Arches)",
+      "sliced_dir": "assets/art_sliced/v140/modular_buildings_25d/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-15",
+      "master": "assets/art/vfx/v140_building_fx_overlays_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 2/4 (Isolated Flame, Smoke, Lantern, Emissive & Splash Overlays)",
+      "sliced_dir": "assets/art_sliced/v140/building_fx_overlays/",
+      "sliced_count": 16
+    },
+    {
+      "id": "V140-16",
+      "master": "assets/art/vfx/v140_relic_pet_vfx_anim_4x4.png",
+      "grid": [
+        4,
+        4
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "cell_px": [
+        256,
+        256
+      ],
+      "cut_bleed": [
+        0,
+        0
+      ],
+      "layer": "Layer 4 (Animated 4-Frame Relic & Pet Play VFX Bursts)",
+      "sliced_dir": "assets/art_sliced/v140/anim_vfx_bursts/",
+      "sliced_count": 16
+    }
+  ],
+  "smart_hud_widgets": {
+    "hero_frame_empty": {
+      "path": "assets/art_sliced/v140/smart_hud/hero_frame_empty.png",
+      "size": [
+        465,
+        159
+      ]
+    },
+    "hp_fill": {
+      "path": "assets/art_sliced/v140/smart_hud/hp_fill.png",
+      "size": [
+        311,
+        21
+      ]
+    },
+    "xp_fill": {
+      "path": "assets/art_sliced/v140/smart_hud/xp_fill.png",
+      "size": [
+        248,
+        9
+      ]
+    },
+    "stamina_pip": {
+      "path": "assets/art_sliced/v140/smart_hud/stamina_pip.png",
+      "size": [
+        20,
+        20
+      ]
+    },
+    "stamina_pips_5": {
+      "path": "assets/art_sliced/v140/smart_hud/stamina_pips_5.png",
+      "size": [
+        116,
+        20
+      ]
+    },
+    "pet_ring_ready": {
+      "path": "assets/art_sliced/v140/smart_hud/pet_ring_ready.png",
+      "size": [
+        118,
+        119
+      ]
+    },
+    "relic_socket": {
+      "path": "assets/art_sliced/v140/smart_hud/relic_socket.png",
+      "size": [
+        90,
+        90
+      ]
+    },
+    "compass_dial": {
+      "path": "assets/art_sliced/v140/smart_hud/compass_dial.png",
+      "size": [
+        133,
+        134
+      ]
+    },
+    "daynight_dial": {
+      "path": "assets/art_sliced/v140/smart_hud/daynight_dial.png",
+      "size": [
+        133,
+        134
+      ]
+    },
+    "utility_microbar_4slot": {
+      "path": "assets/art_sliced/v140/smart_hud/utility_microbar_4slot.png",
+      "size": [
+        371,
+        117
+      ]
+    },
+    "action_btn_primary": {
+      "path": "assets/art_sliced/v140/smart_hud/action_btn_primary.png",
+      "size": [
+        141,
+        141
+      ]
+    },
+    "action_btn_secondary": {
+      "path": "assets/art_sliced/v140/smart_hud/action_btn_secondary.png",
+      "size": [
+        115,
+        115
+      ]
+    },
+    "synergy_ribbon": {
+      "path": "assets/art_sliced/v140/smart_hud/synergy_ribbon.png",
+      "size": [
+        283,
+        62
+      ]
+    }
+  },
+  "relic_catalog_icons": {
+    "stormfang_totem": "assets/art_sliced/v140/relics/stormfang_totem.png",
+    "tidebreaker_conch": "assets/art_sliced/v140/relics/tidebreaker_conch.png",
+    "abyssal_compass": "assets/art_sliced/v140/relics/abyssal_compass.png",
+    "maelstrom_anchor": "assets/art_sliced/v140/relics/maelstrom_anchor.png",
+    "cinderbrand_crest": "assets/art_sliced/v140/relics/cinderbrand_crest.png",
+    "hearthstone_amulet": "assets/art_sliced/v140/relics/hearthstone_amulet.png",
+    "driftwood_lantern": "assets/art_sliced/v140/relics/driftwood_lantern.png",
+    "volcanic_coral": "assets/art_sliced/v140/relics/volcanic_coral.png",
+    "mistveil_feather": "assets/art_sliced/v140/relics/mistveil_feather.png",
+    "jade_kunai_charm": "assets/art_sliced/v140/relics/jade_kunai_charm.png",
+    "phantom_fox_mask": "assets/art_sliced/v140/relics/phantom_fox_mask.png",
+    "witch_astrolabe": "assets/art_sliced/v140/relics/witch_astrolabe.png",
+    "alpha_pet_whistle": "assets/art_sliced/v140/relics/alpha_pet_whistle.png",
+    "guardian_paw_shield": "assets/art_sliced/v140/relics/guardian_paw_shield.png",
+    "wisp_dewdrop_vial": "assets/art_sliced/v140/relics/wisp_dewdrop_vial.png",
+    "redwood_heart_seed": "assets/art_sliced/v140/relics/redwood_heart_seed.png"
+  },
+  "total_sliced_pngs": 277
+}

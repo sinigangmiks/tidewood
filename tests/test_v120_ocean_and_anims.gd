@@ -82,18 +82,21 @@ func test_no_duplicate_attack_or_interact_in_quick_dock() -> void:
 	add_child_autofree(hud)
 	await get_tree().process_frame
 
-	var qd: Control = hud.get_node("SafeArea/Root/QuickDock") as Control
-	assert_null(qd.get_node_or_null("BtnAttack"), "QuickDock must not duplicate RightAttackBtn")
-	assert_null(qd.get_node_or_null("BtnInteract"), "QuickDock must not duplicate RightInteractBtn")
-	assert_not_null(qd.get_node_or_null("BtnCraft"), "QuickDock holds unique Craft/Tool slot")
-	assert_not_null(qd.get_node_or_null("BtnBuild"), "QuickDock holds unique Build Mode slot")
-	assert_not_null(qd.get_node_or_null("BtnRadial"), "QuickDock holds centered Radial Wheel gear")
+	assert_null(hud.get_node_or_null("SafeArea/Root/QuickDock"), "Bulky QuickDock permanently removed in v1.4.0")
+	var mb: Control = hud.get_node("SafeArea/Root/UtilityMicrobar") as Control
+	assert_not_null(mb.get_node_or_null("BtnMap"), "UtilityMicrobar holds Map")
+	assert_not_null(mb.get_node_or_null("BtnBuild"), "UtilityMicrobar holds Build")
+	assert_not_null(mb.get_node_or_null("BtnBag"), "UtilityMicrobar holds Bag")
+	assert_not_null(mb.get_node_or_null("BtnWheel"), "UtilityMicrobar holds Quick Wheel")
+	assert_null(mb.get_node_or_null("BtnAttack"), "UtilityMicrobar must not duplicate RightAttackBtn")
+	assert_null(mb.get_node_or_null("BtnInteract"), "UtilityMicrobar must not duplicate RightInteractBtn")
 
 	var rc: Control = hud.get_node("SafeArea/Root/RightActionCluster") as Control
 	assert_not_null(rc.get_node_or_null("RightAttackBtn"))
 	assert_not_null(rc.get_node_or_null("RightInteractBtn"))
 	assert_not_null(rc.get_node_or_null("RightDodgeBtn"))
 	assert_not_null(rc.get_node_or_null("RightSkillBtn"))
+	assert_not_null(rc.get_node_or_null("RightPackAssistBtn"))
 
 
 func test_dual_grid_atlas_curved_cliff_and_2tile_river_bridge() -> void:
@@ -154,15 +157,12 @@ func test_orbiting_relics_hidden_during_calm_exploration_and_deployed_in_combat(
 	var combat: CombatManager = refs["combat"] as CombatManager
 	var swarm: SwarmManager = refs["swarm"] as SwarmManager
 
-	# Calm camp clearing
+	# v1.4.0 permanent guarantee: ZERO orbiting/spinning sprites anywhere (calm OR combat)!
 	combat.step_combat(0.016, Vector2(320.0, 174.0), swarm)
-	assert_false(combat.are_relics_deployed(), "Relics hidden in calm camp")
+	assert_eq(combat.get_orbit_sprite_count(), 0, "Zero orbiting sprites in camp")
+	assert_false(combat.are_relics_deployed(), "Orbiting relics permanently removed in v1.4.0")
 
-	# Calm exploration far outside camp (e.g. northern woods or cabin side) with ZERO enemies
-	combat.step_combat(0.016, Vector2(320.0, -140.0), swarm)
-	assert_false(combat.are_relics_deployed(), "Relics MUST stay hidden during calm exploration with no enemies")
-
-	# Enemy enters combat range -> relics manifest cleanly!
 	swarm.spawn_enemy("shadow_wolf", Vector2(370.0, -140.0))
 	combat.step_combat(0.016, Vector2(320.0, -140.0), swarm)
-	assert_true(combat.are_relics_deployed(), "Relics deploy cleanly when threat is within combat range")
+	assert_eq(combat.get_orbit_sprite_count(), 0, "Zero orbiting sprites even during combat")
+	assert_false(combat.are_relics_deployed(), "Zero orbiting sprites even during combat")

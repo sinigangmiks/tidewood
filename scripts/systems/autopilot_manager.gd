@@ -92,7 +92,7 @@ func _compute_cell_solid(tile: Vector2i, world_seed: int, tide: int, placed_stru
 	var k: String = "%d,%d" % [tile.x, tile.y]
 	if placed_structures.has(k):
 		var st: Dictionary = placed_structures[k] as Dictionary
-		if EnclosureChecker.is_enclosing_structure(st) and str(st.get("id", "")) != "gate":
+		if EnclosureChecker.is_enclosing_structure(st) and not (str(st.get("id", "")) in ["gate", "smart_gate", "gatehouse"]):
 			return true
 	return false
 

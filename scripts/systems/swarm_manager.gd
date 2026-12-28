@@ -17,84 +17,82 @@ const MAX_HEALTH_BARS: int = 16
 const ANIM_FRAMES: int = 4
 
 const ENEMY_DEFS: Dictionary = {
-	"shore_stalker": {
-		"sheet": "res://assets/art_sliced/enemies/m3_00/r0_c%d.png",
+	"tide_crab": {
+		"sheet": "res://assets/art_sliced/v140/anim_melee_enemies/tide_crab_move_%d.png",
 		"eye_tex": "res://assets/art_sliced/enemies/m3_02/eyes_blue.png",
 		"eye_offset": Vector2(0, -14),
-		"eye_size": Vector2(12, 6),
-		"size": Vector2(28, 28),
-		"hp": 34.0,
-		"speed": 30.0,
-		"dmg": 6.0,
-		"radius": 10.0,
-		"elite": false,
-		"ranged": false,
+		"eye_size": Vector2(10, 5),
+		"size": Vector2(28, 26),
+		"hp": 34.0, "speed": 30.0, "dmg": 6.0, "radius": 10.0, "elite": false, "ranged": false, "proj": "",
 	},
 	"shadow_wolf": {
-		"sheet": "res://assets/art_sliced/enemies/m3_00/r1_c%d.png",
+		"sheet": "res://assets/art_sliced/v140/anim_melee_enemies/shadow_wolf_move_%d.png",
 		"eye_tex": "res://assets/art_sliced/enemies/m3_02/eyes_amber.png",
 		"eye_offset": Vector2(5, -13),
 		"eye_size": Vector2(10, 5),
-		"size": Vector2(30, 28),
-		"hp": 42.0,
-		"speed": 46.0,
-		"dmg": 8.0,
-		"radius": 10.0,
-		"elite": false,
-		"ranged": false,
+		"size": Vector2(32, 28),
+		"hp": 42.0, "speed": 46.0, "dmg": 8.0, "radius": 10.0, "elite": false, "ranged": false, "proj": "",
 	},
-	"horned_brute": {
-		"sheet": "res://assets/art_sliced/enemies/m3_00/r2_c%d.png",
+	"moss_boar": {
+		"sheet": "res://assets/art_sliced/v140/anim_melee_enemies/moss_boar_move_%d.png",
 		"eye_tex": "res://assets/art_sliced/enemies/m3_02/eyes_orange.png",
-		"eye_offset": Vector2(0, -21),
+		"eye_offset": Vector2(0, -17),
 		"eye_size": Vector2(12, 6),
-		"size": Vector2(34, 34),
-		"hp": 115.0,
-		"speed": 24.0,
-		"dmg": 14.0,
-		"radius": 13.0,
-		"elite": true,
-		"ranged": false,
+		"size": Vector2(34, 30),
+		"hp": 74.0, "speed": 38.0, "dmg": 11.0, "radius": 12.0, "elite": true, "ranged": false, "proj": "",
 	},
-	"reef_spitter": {
-		"sheet": "res://assets/art_sliced/enemies/m3_12/r0_c%d.png",
+	"crystal_slime": {
+		"sheet": "res://assets/art_sliced/v140/anim_melee_enemies/crystal_slime_move_%d.png",
+		"eye_tex": "res://assets/art_sliced/enemies/m3_13/r1_c0.png",
+		"eye_offset": Vector2(0, -14),
+		"eye_size": Vector2(24, 24),
+		"size": Vector2(28, 26),
+		"hp": 56.0, "speed": 28.0, "dmg": 9.0, "radius": 11.0, "elite": true, "ranged": false, "proj": "",
+	},
+	"coral_spitter": {
+		"sheet": "res://assets/art_sliced/v140/anim_ranged_enemies/coral_spitter_move_%d.png",
+		"eye_tex": "res://assets/art_sliced/enemies/m3_13/r0_c0.png",
+		"eye_offset": Vector2(0, -15),
+		"eye_size": Vector2(24, 24),
+		"size": Vector2(30, 28),
+		"hp": 46.0, "speed": 26.0, "dmg": 7.0, "radius": 11.0, "elite": false, "ranged": true,
+		"proj": "res://assets/art_sliced/v140/enemies_projectiles/proj_coral_acid_glob.png",
+	},
+	"ink_squid": {
+		"sheet": "res://assets/art_sliced/v140/anim_ranged_enemies/ink_squid_move_%d.png",
 		"eye_tex": "res://assets/art_sliced/enemies/m3_13/r0_c0.png",
 		"eye_offset": Vector2(0, -16),
-		"eye_size": Vector2(32, 32),
-		"size": Vector2(32, 32),
-		"hp": 48.0,
-		"speed": 26.0,
-		"dmg": 7.0,
-		"radius": 11.0,
-		"elite": false,
-		"ranged": true,
+		"eye_size": Vector2(24, 24),
+		"size": Vector2(30, 30),
+		"hp": 48.0, "speed": 28.0, "dmg": 8.0, "radius": 11.0, "elite": false, "ranged": true,
+		"proj": "res://assets/art_sliced/v140/enemies_projectiles/proj_coral_acid_glob.png",
 	},
-	"tusk_boar": {
-		"sheet": "res://assets/art_sliced/enemies/m3_12/r1_c%d.png",
-		"eye_tex": "res://assets/art_sliced/enemies/m3_13/r0_c1.png",
+	"boglin_archer": {
+		"sheet": "res://assets/art_sliced/v140/anim_ranged_enemies/boglin_archer_move_%d.png",
+		"eye_tex": "res://assets/art_sliced/enemies/m3_02/eyes_amber.png",
 		"eye_offset": Vector2(0, -16),
-		"eye_size": Vector2(32, 32),
+		"eye_size": Vector2(10, 5),
+		"size": Vector2(30, 28),
+		"hp": 52.0, "speed": 30.0, "dmg": 9.0, "radius": 10.0, "elite": false, "ranged": true,
+		"proj": "res://assets/art_sliced/v140/enemies_projectiles/proj_bramble_dart.png",
+	},
+	"storm_harpy": {
+		"sheet": "res://assets/art_sliced/v140/anim_ranged_enemies/storm_harpy_move_%d.png",
+		"eye_tex": "res://assets/art_sliced/enemies/m3_02/eyes_blue.png",
+		"eye_offset": Vector2(0, -18),
+		"eye_size": Vector2(10, 5),
 		"size": Vector2(34, 32),
-		"hp": 72.0,
-		"speed": 40.0,
-		"dmg": 11.0,
-		"radius": 12.0,
-		"elite": true,
-		"ranged": false,
+		"hp": 68.0, "speed": 36.0, "dmg": 10.0, "radius": 11.0, "elite": true, "ranged": true,
+		"proj": "res://assets/art_sliced/v140/enemies_projectiles/proj_storm_feather_bolt.png",
 	},
-	"bog_wraith": {
-		"sheet": "res://assets/art_sliced/enemies/m3_12/r2_c%d.png",
-		"eye_tex": "res://assets/art_sliced/enemies/m3_13/r1_c0.png",
-		"eye_offset": Vector2(0, -16),
-		"eye_size": Vector2(32, 32),
-		"size": Vector2(32, 32),
-		"hp": 60.0,
-		"speed": 33.0,
-		"dmg": 9.0,
-		"radius": 11.0,
-		"elite": true,
-		"ranged": false,
-	},
+}
+
+const ENEMY_ALIASES: Dictionary = {
+	"shore_stalker": "tide_crab",
+	"horned_brute": "moss_boar",
+	"tusk_boar": "moss_boar",
+	"bog_wraith": "crystal_slime",
+	"reef_spitter": "coral_spitter",
 }
 
 const TEX_BAR_FRAME: Texture2D = preload("res://assets/art_sliced/ui/kit/enemy_bar_frame.png")
@@ -110,6 +108,11 @@ var _enemies: Array[Dictionary] = []
 var _next_id: int = 1
 var _spawn_timer: float = 0.0
 var _anim_clock: float = 0.0
+var _taunt_pos: Vector2 = Vector2.ZERO
+var _taunt_timer: float = 0.0
+var _ward_pos: Vector2 = Vector2.ZERO
+var _ward_radius: float = 0.0
+var _ward_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 var _body_buckets: Dictionary = {}   # "type:frame" -> MultiMeshInstance2D
@@ -243,16 +246,41 @@ func _push_outside_camp(sp: Vector2) -> Vector2:
 	return sp
 
 
+func apply_taunt(pos: Vector2, duration: float = 4.0) -> void:
+	_taunt_pos = pos
+	_taunt_timer = maxf(_taunt_timer, duration)
+
+
+func is_taunt_active() -> bool:
+	return _taunt_timer > 0.0
+
+
+func set_sanctuary_ward(pos: Vector2, radius: float, duration: float = 6.0) -> void:
+	_ward_pos = pos
+	_ward_radius = radius
+	_ward_timer = maxf(_ward_timer, duration)
+
+
+func apply_ambush_mark(enemy_id: int, duration: float = 5.0) -> bool:
+	for e in _enemies:
+		if int(e["id"]) == enemy_id:
+			e["mark_timer"] = duration
+			e["atk_cd"] = maxf(float(e["atk_cd"]), 1.2) # Interrupt windups/casts!
+			return true
+	return false
+
+
 func spawn_enemy(enemy_type: String, pos: Vector2) -> int:
-	if _enemies.size() >= MAX_TOTAL_ENEMIES or not ENEMY_DEFS.has(enemy_type):
+	var resolved: String = str(ENEMY_ALIASES.get(enemy_type, enemy_type))
+	if _enemies.size() >= MAX_TOTAL_ENEMIES or not ENEMY_DEFS.has(resolved):
 		return -1
-	var def: Dictionary = ENEMY_DEFS[enemy_type] as Dictionary
+	var def: Dictionary = ENEMY_DEFS[resolved] as Dictionary
 	var eid: int = _next_id
 	_next_id += 1
 	var hp: float = float(def["hp"])
 	_enemies.append({
 		"id": eid,
-		"type": enemy_type,
+		"type": resolved,
 		"pos": pos,
 		"spawn_origin": pos,
 		"leashing": false,
@@ -271,6 +299,7 @@ func spawn_enemy(enemy_type: String, pos: Vector2) -> int:
 		"wet_timer": 0.0,
 		"slow_timer": 0.0,
 		"burn_timer": 0.0,
+		"mark_timer": 0.0,
 		"frame_offset": _rng.randi_range(0, ANIM_FRAMES - 1),
 	})
 	spatial_hash.insert(eid, pos, float(def["radius"]))
@@ -313,7 +342,8 @@ func apply_damage(enemy_id: int, amount: float, knock_dir: Vector2 = Vector2.ZER
 		var e: Dictionary = _enemies[i]
 		if int(e["id"]) != enemy_id:
 			continue
-		e["hp"] = float(e["hp"]) - amount
+		var mult_mark: float = 1.35 if float(e.get("mark_timer", 0.0)) > 0.0 else 1.0
+		e["hp"] = float(e["hp"]) - (amount * mult_mark)
 		e["hit_flash"] = CombatProfiles.HIT_FLASH_DURATION
 		e["hit_squash"] = 1.0
 		if apply_wet:
@@ -353,6 +383,8 @@ func get_enemy_snapshot(enemy_id: int) -> Dictionary:
 
 func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, auto_spawn: bool = true) -> void:
 	_anim_clock += delta
+	_taunt_timer = maxf(0.0, _taunt_timer - delta)
+	_ward_timer = maxf(0.0, _ward_timer - delta)
 	_tick_vfx(delta)
 
 	if auto_spawn and is_night_or_crimson and _enemies.size() < 18:
@@ -360,9 +392,11 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 		var interval: float = 4.2 if TimeManager.crimson_tide_active else 6.8
 		if _spawn_timer >= interval:
 			_spawn_timer = 0.0
-			var pool: Array[String] = ["shore_stalker", "shadow_wolf", "reef_spitter", "tusk_boar", "bog_wraith"]
+			var pool: Array[String] = ["tide_crab", "shadow_wolf", "coral_spitter", "ink_squid", "boglin_archer"]
 			if TimeManager.day >= 2 or TimeManager.crimson_tide_active:
-				pool.append("horned_brute")
+				pool.append("moss_boar")
+				pool.append("crystal_slime")
+				pool.append("storm_harpy")
 			var ang: float = _rng.randf_range(-PI, PI)
 			var sp := target_pos + Vector2(cos(ang) * 195.0, sin(ang) * 65.0)
 			sp = _push_outside_camp(sp)
@@ -378,6 +412,7 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 		e["hit_squash"] = maxf(0.0, float(e["hit_squash"]) - delta * 7.5)
 		e["wet_timer"] = maxf(0.0, float(e["wet_timer"]) - delta)
 		e["slow_timer"] = maxf(0.0, float(e["slow_timer"]) - delta)
+		e["mark_timer"] = maxf(0.0, float(e.get("mark_timer", 0.0)) - delta)
 		e["atk_cd"] = maxf(0.0, float(e["atk_cd"]) - delta)
 
 		# Smooth directional knockback tween decay (clamped off cliffs!)
@@ -415,7 +450,8 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 			e["leashing"] = false
 			e["hp"] = minf(float(e["max_hp"]), float(e["hp"]) + float(e["max_hp"]) * 0.25)
 
-		var spd: float = float(e["speed"]) * (0.58 if float(e["slow_timer"]) > 0.0 else 1.0)
+		var ward_slow: float = 0.65 if (_ward_timer > 0.0 and pos.distance_to(_ward_pos) <= _ward_radius) else 1.0
+		var spd: float = float(e["speed"]) * (0.58 if float(e["slow_timer"]) > 0.0 else 1.0) * ward_slow
 		if is_leashing:
 			var to_home: Vector2 = spawn_orig - pos
 			if to_home.length() > 2.0:
@@ -425,13 +461,14 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 			spatial_hash.insert(int(e["id"]), pos, float(e["radius"]))
 			continue
 
-		var to_target: Vector2 = target_pos - pos
+		var is_ranged: bool = bool(e["ranged"])
+		var eff_target: Vector2 = _taunt_pos if (_taunt_timer > 0.0 and not is_ranged) else target_pos
+		var to_target: Vector2 = eff_target - pos
 		var dist: float = to_target.length()
 		e["facing"] = 1.0 if to_target.x >= 0.0 else -1.0
-		var is_ranged: bool = bool(e["ranged"])
 
 		# Melee enemies fan out across 8 surrounding slots around target instead of stacking!
-		var desired_goal: Vector2 = CombatProfiles.get_surround_slot_pos(target_pos, int(e["id"])) if (not is_ranged and dist > 20.0) else target_pos
+		var desired_goal: Vector2 = CombatProfiles.get_surround_slot_pos(eff_target, int(e["id"])) if (not is_ranged and dist > 20.0) else eff_target
 		var to_goal: Vector2 = desired_goal - pos
 		var move_dir: Vector2 = to_goal.normalized() if to_goal.length() > 2.0 else Vector2.ZERO
 
@@ -452,9 +489,10 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 				e["pos"] = pos
 			elif dist <= CombatProfiles.RANGED_MAX_RANGE:
 				if float(e["atk_cd"]) <= 0.0:
-					if CombatProfiles.has_line_of_sight(space_state, pos + Vector2(0, -10), target_pos + Vector2(0, -10), 1):
+					if CombatProfiles.has_line_of_sight(space_state, pos + Vector2(0, -10), eff_target + Vector2(0, -10), 1):
 						e["atk_cd"] = 2.4
-						enemy_fired_projectile.emit(pos + Vector2(0, -10), to_target.normalized(), float(e["dmg"]), "res://assets/art_sliced/vfx/m3_10/r2_c0.png")
+						var proj_p: String = str((ENEMY_DEFS[str(e["type"])] as Dictionary).get("proj", "res://assets/art_sliced/v140/enemies_projectiles/proj_coral_acid_glob.png"))
+						enemy_fired_projectile.emit(pos + Vector2(0, -10), to_target.normalized(), float(e["dmg"]), proj_p)
 					else:
 						# Strafe gently around blocked LOS
 						pos += Vector2(-to_target.y, to_target.x).normalized() * spd * 0.65 * delta

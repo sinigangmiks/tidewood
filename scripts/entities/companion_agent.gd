@@ -10,8 +10,16 @@ extends Node2D
 signal chore_deposited(companion_id: String, item_id: String, qty: int)
 signal threat_alerted(companion_id: String, enemy_pos: Vector2)
 signal healed_player(amount: float)
+signal pet_play_triggered(companion_id: String, play_label: String, pos: Vector2)
 
 enum State { IDLE, FOLLOW, CHORE_FETCH, CHORE_DEPOSIT, ALERT, PLAY, NAP, HEAL, CUDDLE }
+
+const PLAY_BASE_COOLDOWNS: Dictionary = {
+	"chubby": 8.0,
+	"fenn": 7.0,
+	"ollie": 12.0,
+	"wisp": 10.0,
+}
 
 const EMOTE_HEART: String = "res://assets/art_sliced/ui/add_05/r1_c0.png"
 const EMOTE_ALERT: String = "res://assets/art_sliced/ui/add_05/r1_c1.png"
@@ -35,6 +43,7 @@ var _target_pos: Vector2 = Vector2.ZERO
 var _carrying_item: String = ""
 var _carrying_qty: int = 0
 var _heal_cd: float = 5.0
+var _play_cd: float = 0.0
 var _bob_t: float = 0.0
 var _stuck_timer: float = 0.0
 var _last_check_pos: Vector2 = Vector2.ZERO
@@ -199,10 +208,117 @@ func execute_deposit_into_camp(camp_tile: Vector2i = ChunkManager.CAMP_HEARTH_TI
 	return true
 
 
+func get_play_cooldown() -> float:
+	return _play_cd
+
+
+func is_play_ready() -> bool:
+	return _play_cd <= 0.0
+
+
+func trigger_pack_play(player_pos: Vector2, swarm: SwarmManager, combat: CombatManager = null) -> bool:
+	if _play_cd > 0.0:
+		return false
+	var cd_mult: float = 1.0
+	var has_paw_shield: bool = false
+	var wisp_mult: float = 1.0
+	if combat != null and combat.relic_system != null:
+		cd_mult = combat.relic_system.get_pet_cd_multiplier()
+		has_paw_shield = combat.relic_system.has_relic("guardian_paw_shield")
+		wisp_mult = combat.relic_system.get_wisp_heal_multiplier()
+	var base_cd: float = float(PLAY_BASE_COOLDOWNS.get(companion_id, 10.0))
+	_play_cd = base_cd * cd_mult
+
+	match companion_id:
+		"chubby":
+			if swarm != null:
+				swarm.apply_taunt(global_position, 4.0)
+				for eid in swarm.spatial_hash.query_radius(global_position, 82.0):
+					swarm.apply_damage(eid, 12.0, Vector2.ZERO, false, true, false)
+			if combat != null:
+				combat.spawn_animated_burst("taunt_ember", global_position + Vector2(0, -10), 1.15, 0.48)
+				combat.spawn_static_proc("chubby_taunt_ring", global_position + Vector2(0, -4), 1.25, 0.55)
+				if has_paw_shield:
+					combat.bark_shield_hp = maxf(combat.bark_shield_hp, 24.0)
+					combat.spawn_static_proc("chubby_bark_shield", player_pos + Vector2(0, -12), 0.92, 0.65)
+			state = State.ALERT
+			_state_timer = 2.0
+			_play_if_needed(&"alert")
+			show_emote(EMOTE_ALERT, 1.8)
+			AudioManager.play_pet_sound("chubby")
+			pet_play_triggered.emit("chubby", "Chubby Taunt!", global_position)
+			return true
+		"fenn":
+			var target_pos: Vector2 = player_pos + Vector2(36, 0)
+			if swarm != null:
+				var eid: int = swarm.spatial_hash.find_nearest(player_pos, 150.0)
+				if eid >= 0:
+					target_pos = swarm.spatial_hash.get_position_of(eid)
+					swarm.apply_ambush_mark(eid, 5.0)
+					swarm.apply_damage(eid, 18.0, (target_pos - global_position), false, false, false)
+			if combat != null:
+				combat.spawn_static_proc("fenn_ambush_mark", target_pos + Vector2(0, -24), 0.72, 1.1)
+				combat.spawn_static_proc("fenn_pounce_slash", target_pos + Vector2(0, -12), 0.92, 0.36)
+			state = State.ALERT
+			_state_timer = 1.6
+			_play_if_needed(&"alert")
+			show_emote(EMOTE_ALERT, 1.8)
+			AudioManager.play_pet_sound("fenn")
+			pet_play_triggered.emit("fenn", "Fenn Ambush!", target_pos)
+			return true
+		"ollie":
+			var healed: bool = false
+			if SaveManager.player_hp < 55.0:
+				SaveManager.player_hp = minf(100.0, SaveManager.player_hp + 22.0)
+				healed = true
+				healed_player.emit(22.0)
+			var p_tile := Vector2i(int(floor(player_pos.x / 16.0)), int(floor(player_pos.y / 16.0)))
+			var repaired_any: bool = false
+			for k_var in SaveManager.placed_structures.keys():
+				var st: Dictionary = SaveManager.placed_structures[k_var] as Dictionary
+				if EnclosureChecker.is_enclosing_structure(st) and float(st.get("hp", 60.0)) < float(st.get("max_hp", 60.0)):
+					var wt: Vector2i = SaveManager.parse_tile_key(str(k_var))
+					if wt.distance_to(p_tile) <= 14.0:
+						BuildManager.repair_structure(wt, 35.0)
+						repaired_any = true
+						if combat != null:
+							combat.spawn_static_proc("ollie_repair_burst", Vector2(float(wt.x * 16 + 8), float(wt.y * 16 + 4)), 0.85, 0.50)
+						break
+			if combat != null:
+				combat.spawn_static_proc("ollie_field_ration" if healed else "ollie_loot_magnet_glint", player_pos + Vector2(0, -14), 0.88, 0.65)
+			state = State.CHORE_DEPOSIT
+			_state_timer = 1.8
+			show_emote(EMOTE_HEART, 2.0)
+			AudioManager.play_pet_sound("ollie")
+			var lbl: String = "Ollie Ration +22!" if healed else ("Ollie Repair!" if repaired_any else "Ollie Gather!")
+			pet_play_triggered.emit("ollie", lbl, player_pos)
+			return true
+		"wisp":
+			var heal_amt: float = 10.0 * wisp_mult
+			SaveManager.player_hp = minf(100.0, SaveManager.player_hp + heal_amt)
+			SaveManager.player_stamina = minf(100.0, SaveManager.player_stamina + 35.0)
+			if swarm != null:
+				swarm.set_sanctuary_ward(player_pos, 78.0, 6.0)
+			if combat != null:
+				combat.spawn_animated_burst("sanctuary_heal", player_pos + Vector2(0, -12), 1.15, 0.55)
+				combat.spawn_static_proc("wisp_sanctuary_ward", player_pos + Vector2(0, -6), 1.45, 0.85)
+				combat.spawn_static_proc("wisp_heal_ring", player_pos + Vector2(0, -10), 1.0, 0.60)
+			state = State.HEAL
+			_state_timer = 1.8
+			_play_if_needed(&"heal")
+			show_emote(EMOTE_HEART, 2.0)
+			healed_player.emit(heal_amt)
+			AudioManager.play_pet_sound("wisp")
+			pet_play_triggered.emit("wisp", "Wisp Ward +%d!" % int(heal_amt), player_pos)
+			return true
+	return false
+
+
 func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_night: bool, siblings: Array = []) -> void:
 	_siblings = siblings
 	_bob_t += delta * 3.8
 	_heal_cd = maxf(0.0, _heal_cd - delta)
+	_play_cd = maxf(0.0, _play_cd - delta)
 	if companion_id == "wisp" and _spr != null:
 		_spr.position.y = sin(_bob_t) * 2.5
 	if _ripple != null:

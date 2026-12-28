@@ -1,8 +1,10 @@
 class_name CombatManager
 extends Node2D
 
-## Passive Orbiting Relics, Auto-Strike Melee, Elemental Relic Synergies (M3-14),
-## Physical World-Floor Loot Drops (M1-10), XP Progression, and Enemy Projectiles.
+## Tidewood v1.4.0 — Clean Zero-Orbit Combat Manager with 16-Relic Synergy System,
+## One-Shot Animated VFX Bursts (`v140/anim_vfx_bursts/`), Duo Resonance Announcements,
+## World-Floor Loot Drops, XP Progression & Enemy Projectiles.
+## ZERO permanent orbiting/spinning sprites around the hero!
 
 signal xp_changed(xp: int, xp_to_next: int, level: int)
 signal level_up_ready(choices: Array[Dictionary])
@@ -18,9 +20,10 @@ const DROP_TEXTURES: Dictionary = {
 	"blueprint": "res://assets/art_sliced/props/m1_10/r2_c3.png",
 }
 
+var relic_system: RelicSystem = RelicSystem.new()
 var owned_relics: Dictionary = {
-	"sun_blade": 1,
-	"tide_orb": 1,
+	"stormfang_totem": 1,
+	"tidebreaker_conch": 1,
 }
 var level: int = 1
 var xp: int = 0
@@ -28,16 +31,12 @@ var xp_to_next: int = 40
 var coins: int = 0
 var trophies: int = 0
 var blueprints: int = 0
+var bark_shield_hp: float = 0.0
 
-var _orbit_sprites: Dictionary = {}  # relic_id -> Sprite2D
-var _orbit_angle: float = 0.0
 var _auto_strike_cd: float = 0.0
-var _combat_active_timer: float = 0.0
-var _relic_hit_cd: Dictionary = {}
 var _drops: Array[Dictionary] = []
 var _enemy_projectiles: Array[Dictionary] = []
-var _spell_vfx: Array[Dictionary] = []
-var _ward_sprite: Sprite2D = null
+var _burst_vfx: Array[Dictionary] = []
 var _unshaded_add_mat: CanvasItemMaterial = null
 var _boss_ref: Node2D = null
 var _extra_boss_refs: Array[Node2D] = []
@@ -45,19 +44,18 @@ var _rng := RandomNumberGenerator.new()
 var camp_safe_center: Vector2 = Vector2(320.0, 152.0)
 var camp_safe_radius: float = 132.0
 var build_mode_active: bool = false
-var _relics_deployed: bool = false
-var _vfx_frame_cache: Dictionary = {}
+var _burst_cache: Dictionary = {} # key -> Array[Texture2D]
+var _static_vfx_cache: Dictionary = {}
 var _drop_tex_cache: Dictionary = {}
 var _proj_tex_cache: Dictionary = {}
 
 
 func _ready() -> void:
-	_rng.seed = 20260410
+	_rng.seed = 2026140
 	_unshaded_add_mat = CanvasItemMaterial.new()
 	_unshaded_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_unshaded_add_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_cache_textures()
-	_sync_orbit_sprites()
 
 
 func _cache_textures() -> void:
@@ -65,24 +63,42 @@ func _cache_textures() -> void:
 		var p: String = str(DROP_TEXTURES[k_var])
 		if ResourceLoader.exists(p):
 			_drop_tex_cache[str(k_var)] = load(p) as Texture2D
-	for sheet in ["m3_14", "m3_15"]:
-		for r in range(4):
-			for c in range(4):
-				var p: String = "res://assets/art_sliced/vfx/%s/r%d_c%d.png" % [sheet, r, c]
-				if ResourceLoader.exists(p):
-					_vfx_frame_cache["%s:%d:%d" % [sheet, r, c]] = load(p) as Texture2D
+	for bname in ["lightning", "tidal_wave", "taunt_ember", "sanctuary_heal"]:
+		var arr: Array[Texture2D] = []
+		for i in range(4):
+			var bp: String = "res://assets/art_sliced/v140/anim_vfx_bursts/%s_%d.png" % [bname, i]
+			if ResourceLoader.exists(bp):
+				arr.append(load(bp) as Texture2D)
+		_burst_cache[bname] = arr
+	for sname in ["proc_cinderbrand_ring", "proc_mistveil_smoke", "proc_chain_lightning", "proc_tidal_wave", "chubby_bark_shield", "chubby_taunt_ring", "fenn_ambush_mark", "fenn_pounce_slash", "ollie_field_ration", "ollie_repair_burst", "wisp_heal_ring", "wisp_sanctuary_ward", "synergy_tempest_surge", "synergy_wildfire_pack"]:
+		var sp: String = "res://assets/art_sliced/v140/vfx_static/%s.png" % sname
+		if ResourceLoader.exists(sp):
+			_static_vfx_cache[sname] = load(sp) as Texture2D
 
 
 func _exit_tree() -> void:
-	_orbit_sprites.clear()
 	_drops.clear()
 	_enemy_projectiles.clear()
-	_spell_vfx.clear()
-	_vfx_frame_cache.clear()
+	_burst_vfx.clear()
+	_burst_cache.clear()
+	_static_vfx_cache.clear()
 	_drop_tex_cache.clear()
 	_proj_tex_cache.clear()
 	_unshaded_add_mat = null
 	_boss_ref = null
+
+
+func get_orbit_sprite_count() -> int:
+	# Permanent guarantee: ZERO spinning/orbiting sprites ever attached to hero!
+	return 0
+
+
+func are_relics_deployed() -> bool:
+	return false
+
+
+func trigger_weapon_drawn(_duration: float = 5.0) -> void:
+	pass
 
 
 func bind_boss(boss_node: Node2D) -> void:
@@ -94,25 +110,17 @@ func bind_extra_boss(boss_node: Node2D) -> void:
 		_extra_boss_refs.append(boss_node)
 
 
-func are_relics_deployed() -> bool:
-	return _relics_deployed
-
-
-func trigger_weapon_drawn(duration: float = 5.0) -> void:
-	_combat_active_timer = maxf(_combat_active_timer, duration)
-
-
 func damage_boss(amount: float) -> void:
 	boss_damaged.emit(amount)
 
 
 func grant_relic(relic_id: String, player_pos: Vector2) -> void:
-	var cur: int = int(owned_relics.get(relic_id, 0))
-	owned_relics[relic_id] = cur + 1
-	if relic_id == "hearth_grace":
-		SaveManager.player_hp = clampf(SaveManager.player_hp + 20.0, 0.0, 100.0)
-	_sync_orbit_sprites()
-	_spawn_levelup_aura(player_pos)
+	relic_system.equip_or_upgrade(relic_id)
+	owned_relics[relic_id] = relic_system.get_rank(relic_id)
+	spawn_animated_burst("sanctuary_heal", player_pos + Vector2(0, -12), 1.05, 0.48)
+	var reson_now: Array[Dictionary] = relic_system.get_active_resonances()
+	if not reson_now.is_empty():
+		synergy_triggered.emit(str(reson_now[0]["name"]), player_pos)
 	AudioManager.play_craft_done()
 
 
@@ -124,26 +132,103 @@ func gain_xp(amount: int) -> bool:
 		level += 1
 		xp_to_next = int(round(float(xp_to_next) * 1.38))
 		leveled = true
-		var choices: Array[Dictionary] = RelicCatalog.roll_choices(owned_relics, level, 3)
+		var choices: Array[Dictionary] = relic_system.roll_upgrade_choices(3)
 		level_up_ready.emit(choices)
 	xp_changed.emit(xp, xp_to_next, level)
 	return leveled
 
 
 func apply_damage_to_player(amount: float) -> float:
-	var has_ward: bool = int(owned_relics.get("rune_ward", 0)) > 0
-	var final_dmg: float = amount * (0.65 if has_ward else 1.0)
-	SaveManager.player_hp = maxf(0.0, SaveManager.player_hp - final_dmg)
-	player_damaged.emit(SaveManager.player_hp, has_ward)
-	return final_dmg
+	if relic_system.stealth_timer > 0.0:
+		return 0.0
+	var rem: float = amount
+	var absorbed: bool = false
+	if bark_shield_hp > 0.0:
+		var blk: float = minf(bark_shield_hp, rem)
+		bark_shield_hp -= blk
+		rem -= blk
+		absorbed = blk > 0.0
+	SaveManager.player_hp = maxf(0.0, SaveManager.player_hp - rem)
+	player_damaged.emit(SaveManager.player_hp, absorbed)
+	return rem
 
 
 func get_turret_rate_multiplier() -> float:
-	return 1.0 + float(int(owned_relics.get("hearth_grace", 0))) * 0.14
+	return 1.0 + (0.14 if relic_system.has_relic("hearthstone_amulet") else 0.0)
 
 
 func get_move_speed_multiplier() -> float:
-	return 1.0 + float(int(owned_relics.get("swift_boots", 0))) * 0.12
+	return 1.0 + (0.10 if relic_system.has_relic("phantom_fox_mask") else 0.0)
+
+
+func trigger_strike_procs(target_pos: Vector2, swarm: SwarmManager, is_crit: bool = false) -> void:
+	var procs: Array[Dictionary] = relic_system.on_player_strike(is_crit)
+	for pr in procs:
+		var vfx_nm: String = str(pr["vfx"])
+		var dmg: float = float(pr["dmg"])
+		var rad: float = float(pr["radius"])
+		var res_nm: String = str(pr.get("resonance", ""))
+		if vfx_nm == "lightning" or vfx_nm == "tidal_wave" or vfx_nm == "taunt_ember" or vfx_nm == "sanctuary_heal":
+			spawn_animated_burst(vfx_nm, target_pos + Vector2(0, -14), 0.96, 0.42)
+		else:
+			spawn_static_proc("proc_cinderbrand_ring" if vfx_nm == "cinderbrand" else "proc_mistveil_smoke", target_pos + Vector2(0, -10), 0.85, 0.36)
+		if not res_nm.is_empty():
+			synergy_triggered.emit(res_nm, target_pos)
+		if swarm != null and dmg > 0.0:
+			var hits: PackedInt32Array = swarm.spatial_hash.query_radius(target_pos, rad)
+			for hid in hits:
+				swarm.apply_damage(hid, dmg, Vector2.ZERO, vfx_nm == "tidal_wave", false, vfx_nm == "cinderbrand")
+
+
+func trigger_dodge_procs(player_pos: Vector2, swarm: SwarmManager) -> void:
+	var procs: Array[Dictionary] = relic_system.on_player_dodge()
+	for pr in procs:
+		var vfx_nm: String = str(pr["vfx"])
+		if vfx_nm == "tidal_wave":
+			spawn_animated_burst("tidal_wave", player_pos + Vector2(0, -10), 1.05, 0.42)
+		else:
+			spawn_static_proc("proc_mistveil_smoke", player_pos + Vector2(0, -10), 0.92, 0.40)
+		var dmg: float = float(pr["dmg"])
+		var rad: float = float(pr["radius"])
+		var push: float = float(pr["push"])
+		if swarm != null and (dmg > 0.0 or push != 0.0):
+			for eid in swarm.spatial_hash.query_radius(player_pos, rad):
+				var epos: Vector2 = swarm.spatial_hash.get_position_of(eid)
+				var kdir: Vector2 = (epos - player_pos).normalized() * (1.0 if push >= 0.0 else -1.0)
+				swarm.apply_damage(eid, dmg, kdir, true, true, false)
+
+
+func spawn_animated_burst(burst_name: String, pos: Vector2, sc: float = 0.92, dur: float = 0.44) -> void:
+	var frames: Array = _burst_cache.get(burst_name, []) as Array
+	if frames.is_empty():
+		return
+	var sp := Sprite2D.new()
+	sp.texture = frames[0] as Texture2D
+	sp.position = pos
+	sp.scale = Vector2.ONE * sc
+	sp.z_index = 6
+	sp.material = _unshaded_add_mat
+	add_child(sp)
+	_burst_vfx.append({"node": sp, "frames": frames, "t": 0.0, "dur": dur, "static": false})
+
+
+func spawn_static_proc(static_name: String, pos: Vector2, sc: float = 0.85, dur: float = 0.42) -> void:
+	var tex: Texture2D = _static_vfx_cache.get(static_name) as Texture2D
+	if tex == null:
+		return
+	var sp := Sprite2D.new()
+	sp.texture = tex
+	sp.position = pos
+	sp.scale = Vector2.ONE * sc
+	sp.z_index = 6
+	sp.material = _unshaded_add_mat
+	add_child(sp)
+	_burst_vfx.append({"node": sp, "frames": [], "t": 0.0, "dur": dur, "static": true})
+
+
+func trigger_spell_vfx(row: int, pos: Vector2, scale_val: float = 0.95) -> void:
+	var map_names: Array[String] = ["lightning", "taunt_ember", "tidal_wave", "sanctuary_heal"]
+	spawn_animated_burst(map_names[clampi(row, 0, 3)], pos, scale_val, 0.42)
 
 
 func spawn_drop(drop_type: String, pos: Vector2, value: int = 10) -> void:
@@ -163,198 +248,47 @@ func spawn_enemy_projectile(start_pos: Vector2, dir: Vector2, dmg: float, proj_t
 	sp.texture = _proj_tex_cache.get(proj_tex) as Texture2D
 	sp.position = start_pos
 	sp.rotation = dir.angle()
-	sp.scale = Vector2(0.78, 0.78)
+	sp.scale = Vector2(0.55, 0.55)
 	sp.z_index = 4
 	sp.material = _unshaded_add_mat
 	add_child(sp)
-	_enemy_projectiles.append({"node": sp, "pos": start_pos, "vel": dir * 105.0, "dmg": dmg, "life": 2.4})
+	_enemy_projectiles.append({"node": sp, "pos": start_pos, "vel": dir * 108.0, "dmg": dmg, "life": 2.4})
 
 
 func trigger_manual_strike(player_pos: Vector2, swarm: SwarmManager) -> bool:
-	trigger_weapon_drawn(5.0)
 	return _perform_melee_strike(player_pos, swarm, 1.3)
 
 
-func trigger_spell_vfx(row: int, pos: Vector2, scale_val: float = 0.95) -> void:
-	var sp := Sprite2D.new()
-	sp.texture = _vfx_frame_cache.get("m3_14:%d:0" % row) as Texture2D
-	sp.position = pos
-	sp.scale = Vector2.ONE * scale_val
-	sp.z_index = 6
-	sp.material = _unshaded_add_mat
-	add_child(sp)
-	_spell_vfx.append({"node": sp, "row": row, "t": 0.0, "dur": 0.42, "sheet": "m3_14", "sc": scale_val})
-
-
-func _spawn_levelup_aura(player_pos: Vector2) -> void:
-	var sp := Sprite2D.new()
-	sp.texture = _vfx_frame_cache.get("m3_15:3:0") as Texture2D
-	sp.position = player_pos + Vector2(0, -10)
-	sp.scale = Vector2(1.45, 1.45)
-	sp.z_index = 7
-	sp.material = _unshaded_add_mat
-	add_child(sp)
-	_spell_vfx.append({"node": sp, "row": 3, "t": 0.0, "dur": 0.65, "sheet": "m3_15", "sc": 1.45})
-
-
 func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void:
-	_orbit_angle += delta * 2.5
+	relic_system.step(delta)
 	_auto_strike_cd = maxf(0.0, _auto_strike_cd - delta)
-	_combat_active_timer = maxf(0.0, _combat_active_timer - delta)
-
-	# Hide passive orbiting relics safely inside calm camp clearing so pets and hero stay readable!
-	var enemy_nearby: bool = (swarm != null and swarm.spatial_hash.find_nearest(player_pos, 150.0) >= 0)
-	var any_boss_alive: bool = (_boss_ref != null and _boss_ref.visible and bool(_boss_ref.call("is_alive")))
-	if not any_boss_alive:
-		for eb in _extra_boss_refs:
-			if is_instance_valid(eb) and eb.visible and bool(eb.call("is_alive")):
-				any_boss_alive = true
-				break
-	var outside_camp: bool = player_pos.distance_to(camp_safe_center) > camp_safe_radius
-	var _unused_camp_flag: bool = outside_camp
-	# Hide passive orbiting relics during ALL calm travel/exploration (camp, trails, water, build mode)!
-	# Only manifest cleanly when enemies/bosses are nearby or weapons are actively drawn!
-	_relics_deployed = (not build_mode_active) and ((_combat_active_timer > 0.0) or enemy_nearby or any_boss_alive)
-
-	# Position orbiting relics cleanly around Survivor (visible only when deployed)
-	var active_ids: Array[String] = []
-	for rid_var in _orbit_sprites.keys():
-		active_ids.append(str(rid_var))
-	for i in range(active_ids.size()):
-		var rid: String = active_ids[i]
-		var sp: Sprite2D = _orbit_sprites[rid] as Sprite2D
-		if not is_instance_valid(sp):
-			continue
-		sp.visible = _relics_deployed
-		if not _relics_deployed:
-			continue
-		var ang: float = _orbit_angle + (TAU * float(i) / maxf(1.0, float(active_ids.size())))
-		var orb_pos := player_pos + Vector2(cos(ang) * 31.0, sin(ang) * 16.0 - 8.0)
-		sp.position = orb_pos
-		sp.rotation = ang + PI * 0.25 if rid == "sun_blade" else 0.0
-
-		var cd_rem: float = maxf(0.0, float(_relic_hit_cd.get(rid, 0.0)) - delta)
-		_relic_hit_cd[rid] = cd_rem
-		if cd_rem <= 0.0 and swarm != null:
-			var hit_id: int = swarm.spatial_hash.find_nearest(orb_pos, 18.0)
-			if hit_id >= 0:
-				_relic_hit_cd[rid] = 0.45
-				_apply_relic_hit(rid, hit_id, orb_pos, swarm)
-			elif _boss_ref != null and _boss_ref.visible and bool(_boss_ref.call("is_alive")) and orb_pos.distance_to(_boss_ref.global_position + Vector2(0, -22)) <= 32.0:
-				_relic_hit_cd[rid] = 0.55
-				boss_damaged.emit(_get_relic_damage(rid))
-				if rid == "storm_fang" and TimeManager.is_wet_weather():
-					trigger_spell_vfx(0, _boss_ref.global_position + Vector2(0, -24), 1.1)
-
-	# Rune Ward dome visual (only when deployed)
-	if _ward_sprite != null:
-		_ward_sprite.visible = _relics_deployed and int(owned_relics.get("rune_ward", 0)) > 0
-		_ward_sprite.position = player_pos + Vector2(0, -10)
-		_ward_sprite.modulate.a = 0.34 + 0.12 * sin(_orbit_angle * 2.0)
-
-	# Survivor auto-strike nearest threat in melee range
-	if _auto_strike_cd <= 0.0 and swarm != null:
-		var has_threat: bool = (swarm.spatial_hash.find_nearest(player_pos, 34.0) >= 0) or (_boss_ref != null and _boss_ref.visible and bool(_boss_ref.call("is_alive")) and player_pos.distance_to(_boss_ref.global_position) <= 44.0)
-		if has_threat:
-			var swift_lv: int = int(owned_relics.get("swift_boots", 0))
-			_auto_strike_cd = maxf(0.45, 0.92 - float(swift_lv) * 0.1)
-			_perform_melee_strike(player_pos, swarm, 1.0)
-
+	if relic_system.has_relic("hearthstone_amulet") and player_pos.distance_to(camp_safe_center) <= 96.0:
+		SaveManager.player_hp = minf(100.0, SaveManager.player_hp + 2.0 * delta)
 	_tick_drops(delta, player_pos)
 	_tick_enemy_projectiles(delta, player_pos)
-	_tick_spell_vfx(delta)
-
-
-func _get_relic_damage(rid: String) -> float:
-	var lv: int = maxi(1, int(owned_relics.get(rid, 1)))
-	var tb: float = 1.0 + float(int(owned_relics.get("tide_breaker", 0))) * 0.5
-	return (14.0 + float(lv - 1) * 7.0) * tb
-
-
-func _apply_relic_hit(rid: String, enemy_id: int, orb_pos: Vector2, swarm: SwarmManager) -> void:
-	var dmg: float = _get_relic_damage(rid)
-	var e_pos: Vector2 = swarm.spatial_hash.get_position_of(enemy_id)
-	var is_wet: bool = swarm.is_enemy_wet(enemy_id)
-	var has_storm: bool = (rid == "storm_fang" or int(owned_relics.get("storm_fang", 0)) > 0)
-	var has_ember: bool = (rid == "sun_blade" or int(owned_relics.get("ember_wind", 0)) > 0)
-	var has_wind: bool = (int(owned_relics.get("swift_boots", 0)) > 0 or int(owned_relics.get("ember_wind", 0)) > 0)
-
-	var syn: Dictionary = RelicCatalog.compute_synergy(is_wet, has_storm and rid == "storm_fang", has_ember and rid == "sun_blade", has_wind)
-	if bool(syn["triggered"]):
-		dmg *= float(syn["multiplier"])
-		var s_name: String = str(syn["synergy"])
-		trigger_spell_vfx(int(syn["vfx_row"]), e_pos + Vector2(0, -12), 1.05)
-		synergy_triggered.emit(s_name, e_pos)
-		if s_name == "chain_lightning":
-			var extra_hits: PackedInt32Array = swarm.spatial_hash.query_radius(e_pos, 68.0, enemy_id)
-			var cnt: int = 0
-			for cid in extra_hits:
-				if cnt >= int(syn["chains"]):
-					break
-				swarm.apply_damage(cid, dmg * 0.6, Vector2.ZERO, false, false, false)
-				cnt += 1
-		elif s_name == "firestorm_vortex":
-			var vortex_hits: PackedInt32Array = swarm.spatial_hash.query_radius(e_pos, 48.0, enemy_id)
-			for vid in vortex_hits:
-				swarm.apply_damage(vid, dmg * 0.55, (swarm.spatial_hash.get_position_of(vid) - e_pos), false, false, true)
-
-	swarm.apply_damage(
-		enemy_id,
-		dmg,
-		(e_pos - orb_pos),
-		rid == "tide_orb",
-		rid == "tide_orb",
-		rid == "sun_blade"
-	)
+	_tick_burst_vfx(delta)
 
 
 func _perform_melee_strike(player_pos: Vector2, swarm: SwarmManager, mult: float) -> bool:
 	var sword_bonus: float = 10.0 if SaveManager.get_item_count("iron_sword") > 0 else 0.0
 	var dmg: float = (18.0 + sword_bonus) * mult
 	var hit_any: bool = false
+	var last_pos: Vector2 = player_pos
 	if swarm != null:
 		var near_ids: PackedInt32Array = swarm.spatial_hash.query_radius(player_pos, 38.0)
 		for eid in near_ids:
 			var epos: Vector2 = swarm.spatial_hash.get_position_of(eid)
 			swarm.apply_damage(eid, dmg, (epos - player_pos), false, false, false)
+			last_pos = epos
 			hit_any = true
 	if _boss_ref != null and _boss_ref.visible and bool(_boss_ref.call("is_alive")) and player_pos.distance_to(_boss_ref.global_position) <= 48.0:
 		boss_damaged.emit(dmg)
+		last_pos = _boss_ref.global_position
 		hit_any = true
 	if hit_any:
 		AudioManager.play_harvest_stone()
-		# Play M3-15 crimson claw/slash spark
-		var sp := Sprite2D.new()
-		sp.texture = _vfx_frame_cache.get("m3_15:0:0") as Texture2D
-		sp.position = player_pos + Vector2(12, -12)
-		sp.scale = Vector2(0.75, 0.75)
-		sp.z_index = 6
-		sp.material = _unshaded_add_mat
-		add_child(sp)
-		_spell_vfx.append({"node": sp, "row": 0, "t": 0.0, "dur": 0.18, "sheet": "m3_15", "sc": 0.75})
+		trigger_strike_procs(last_pos, swarm, false)
 	return hit_any
-
-
-func _sync_orbit_sprites() -> void:
-	for rid in ["sun_blade", "tide_orb", "storm_fang"]:
-		if int(owned_relics.get(rid, 0)) > 0 and not _orbit_sprites.has(rid):
-			var info: Dictionary = RelicCatalog.find_relic(rid)
-			var sp := Sprite2D.new()
-			sp.texture = load(str(info["icon"])) as Texture2D
-			sp.scale = Vector2(0.56, 0.56)
-			sp.z_index = 4
-			sp.material = _unshaded_add_mat
-			add_child(sp)
-			_orbit_sprites[rid] = sp
-
-	if _ward_sprite == null:
-		_ward_sprite = Sprite2D.new()
-		_ward_sprite.texture = load("res://assets/art_sliced/vfx/m3_14/r3_c2.png") as Texture2D
-		_ward_sprite.scale = Vector2(0.95, 0.95)
-		_ward_sprite.z_index = 5
-		_ward_sprite.material = _unshaded_add_mat
-		_ward_sprite.visible = false
-		add_child(_ward_sprite)
 
 
 func _tick_drops(delta: float, player_pos: Vector2) -> void:
@@ -367,8 +301,8 @@ func _tick_drops(delta: float, player_pos: Vector2) -> void:
 		var bob: float = float(d["bob"]) + delta * 4.5
 		d["bob"] = bob
 		var dist: float = sp.position.distance_to(player_pos)
-		if dist < 58.0:
-			sp.position = sp.position.move_toward(player_pos, 110.0 * delta)
+		if dist < 64.0:
+			sp.position = sp.position.move_toward(player_pos, 118.0 * delta)
 		else:
 			sp.position.y += sin(bob) * 0.08
 		if dist < 14.0:
@@ -412,9 +346,9 @@ func _tick_enemy_projectiles(delta: float, player_pos: Vector2) -> void:
 			_enemy_projectiles.remove_at(i)
 
 
-func _tick_spell_vfx(delta: float) -> void:
-	for i in range(_spell_vfx.size() - 1, -1, -1):
-		var v: Dictionary = _spell_vfx[i]
+func _tick_burst_vfx(delta: float) -> void:
+	for i in range(_burst_vfx.size() - 1, -1, -1):
+		var v: Dictionary = _burst_vfx[i]
 		var sp: Sprite2D = v["node"] as Sprite2D
 		var t: float = float(v["t"]) + delta
 		var dur: float = float(v["dur"])
@@ -422,11 +356,13 @@ func _tick_spell_vfx(delta: float) -> void:
 		if t >= dur or not is_instance_valid(sp):
 			if is_instance_valid(sp):
 				sp.queue_free()
-			_spell_vfx.remove_at(i)
+			_burst_vfx.remove_at(i)
 			continue
 		var u: float = t / dur
-		var fi: int = clampi(int(floor(u * 4.0)), 0, 3)
-		var tex: Texture2D = _vfx_frame_cache.get("%s:%d:%d" % [str(v["sheet"]), int(v["row"]), fi]) as Texture2D
-		if tex != null:
-			sp.texture = tex
-		sp.modulate.a = 1.0 - maxf(0.0, (u - 0.55) / 0.45)
+		if not bool(v["static"]):
+			var frames: Array = v["frames"] as Array
+			var fi: int = clampi(int(floor(u * float(frames.size()))), 0, frames.size() - 1)
+			sp.texture = frames[fi] as Texture2D
+		else:
+			sp.scale *= (1.0 + 0.35 * delta)
+		sp.modulate.a = 1.0 - maxf(0.0, (u - 0.5) / 0.5)

@@ -10,8 +10,8 @@ uniform sampler2D caustics_tex : filter_linear, repeat_enable;
 uniform vec2 field_origin_world = vec2(-1024.0, -768.0);
 uniform vec2 field_size_world = vec2(3072.0, 1536.0);
 uniform float tide_offset = 0.0;
-uniform vec3 dry_sand_col : source_color = vec3(0.84, 0.71, 0.50);
-uniform vec3 wet_sand_col : source_color = vec3(0.62, 0.49, 0.35);
+uniform vec3 dry_sand_col : source_color = vec3(0.908, 0.773, 0.528);
+uniform vec3 wet_sand_col : source_color = vec3(0.639, 0.512, 0.337);
 uniform vec3 shallow_col : source_color = vec3(0.35, 0.70, 0.76);
 uniform vec3 mid_col : source_color = vec3(0.16, 0.46, 0.62);
 uniform vec3 deep_col : source_color = vec3(0.08, 0.19, 0.33);
@@ -105,14 +105,14 @@ void fragment() {
         foam_amt *= smoothstep(0.12, 0.42, fn + foam_edge * 0.55);
         col = mix(col, foam_col, foam_amt * 0.90);
 
-        // Soft sunlit / moonlit wave glints strictly offshore (depth > 0.56)!
-        float off_mask = smoothstep(0.54, 0.76, d);
+        // Delicate twinkling sunlit / moonlit sea sparkles offshore (zero chunky rectangles!)
+        float off_mask = smoothstep(0.56, 0.78, d);
         if (off_mask > 0.02) {
-            vec2 gcell = floor(wp / vec2(6.0, 3.0));
-            float gh = hash21(gcell);
-            float pulse = sin(TIME * 2.4 + gh * 18.0 + wp.x * 0.06) * 0.5 + 0.5;
-            float glint = step(0.94, gh + pulse * 0.06) * step(0.72, pulse);
-            col = mix(col, glint_col, glint * off_mask * glint_strength);
+            vec2 gcell = floor(wp / vec2(4.0, 1.0));
+            float gh = hash21(gcell + vec2(3.7, 11.3));
+            float pulse = sin(TIME * 2.2 + gh * 24.0 + wp.x * 0.05) * 0.5 + 0.5;
+            float glint = step(0.972, gh) * step(0.76, pulse);
+            col = mix(col, glint_col, glint * off_mask * glint_strength * 0.62);
         }
 
         COLOR = vec4(col, 1.0);

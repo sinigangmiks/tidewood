@@ -34,7 +34,7 @@ static func is_enclosing_structure(st: Dictionary) -> bool:
 		return false
 	var st_id: String = str(st.get("id", ""))
 	# Smart gates keep the base enclosed even while swung open for the survivor.
-	return st_id == "wall" or st_id == "smart_gate"
+	return st_id in ["wall", "smart_gate", "wall_palisade_diag_nw", "wall_palisade_diag_ne", "gatehouse", "tower_watch_round"]
 
 
 static func _get_structure_at(tile: Vector2i, structures: Dictionary) -> Dictionary:
