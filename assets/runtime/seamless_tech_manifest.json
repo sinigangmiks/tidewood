@@ -1,0 +1,117 @@
+{
+  "pack": "tidewood_seamless_tech_kit",
+  "description": "Mathematically seamless toroidal shader textures, mobile-safe gl_compatibility polish shaders, and 12 natural UX micro-SFX.",
+  "textures": [
+    "assets/runtime/textures/ground_mottle_noise_seamless.png",
+    "assets/runtime/textures/cloud_shadows_seamless.png",
+    "assets/runtime/textures/water_caustics_seamless.png",
+    "assets/runtime/textures/pointlight_cubic_soft.png",
+    "assets/runtime/textures/pointlight_lantern_warm.png",
+    "assets/runtime/textures/cinematic_vignette_480x270.png"
+  ],
+  "shaders": [
+    "shaders/cloud_shadows_overlay.gdshader",
+    "shaders/water_caustics_scroll.gdshader",
+    "shaders/hit_flash_squash.gdshader",
+    "shaders/foliage_wind_sway.gdshader",
+    "shaders/world_ground_variation_fast.gdshader"
+  ],
+  "ux_audio": [
+    {
+      "id": "ux_slider_tick",
+      "path": "audio/sfx/ux/ux_slider_tick.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.045,
+      "notes": "Soft rosewood slider detent tick"
+    },
+    {
+      "id": "ux_toggle_on",
+      "path": "audio/sfx/ux/ux_toggle_on.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.095,
+      "notes": "Crisp wooden latch toggle ON"
+    },
+    {
+      "id": "ux_toggle_off",
+      "path": "audio/sfx/ux/ux_toggle_off.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.095,
+      "notes": "Soft wooden latch toggle OFF"
+    },
+    {
+      "id": "ux_radial_hover",
+      "path": "audio/sfx/ux/ux_radial_hover.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.055,
+      "notes": "Airy soft brass detent hover"
+    },
+    {
+      "id": "ux_map_pin_drop",
+      "path": "audio/sfx/ux/ux_map_pin_drop.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.22,
+      "notes": "Brass pin tack into parchment map"
+    },
+    {
+      "id": "ux_page_flip",
+      "path": "audio/sfx/ux/ux_page_flip.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.24,
+      "notes": "Almanac parchment page turn"
+    },
+    {
+      "id": "ux_toast_chime",
+      "path": "audio/sfx/ux/ux_toast_chime.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.65,
+      "notes": "Gentle two-note coastal wood-brass toast chime"
+    },
+    {
+      "id": "ux_hearth_ignite",
+      "path": "audio/sfx/ux/ux_hearth_ignite.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.75,
+      "notes": "Warm hearth fire light-up whoosh"
+    },
+    {
+      "id": "ux_boat_oar_dip",
+      "path": "audio/sfx/ux/ux_boat_oar_dip.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 0.45,
+      "notes": "Wooden oar dip and gentle wake pull"
+    },
+    {
+      "id": "ux_pet_purr_loop",
+      "path": "audio/sfx/ux/ux_pet_purr_loop.wav",
+      "bus": "SFX",
+      "loop": true,
+      "duration_s": 4.0,
+      "notes": "Soft rhythmic cat purr loop when petting Ollie or Fenn"
+    },
+    {
+      "id": "ux_shrine_blessing",
+      "path": "audio/sfx/ux/ux_shrine_blessing.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 1.4,
+      "notes": "Warm resonant coastal shrine activation swell"
+    },
+    {
+      "id": "ux_victory_horn_fanfare",
+      "path": "audio/sfx/ux/ux_victory_horn_fanfare.wav",
+      "bus": "SFX",
+      "loop": false,
+      "duration_s": 2.2,
+      "notes": "Warm brass maritime horn and chime fanfare for boss defeats and sunrise victory"
+    }
+  ]
+}

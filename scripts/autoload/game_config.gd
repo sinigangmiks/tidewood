@@ -5,10 +5,59 @@ extends Node
 
 signal customization_changed
 signal debug_bar_toggled(enabled: bool)
+signal hero_changed(hero_idx: int)
+signal outfit_changed(outfit_idx: int)
 
 const GITHUB_OWNER: String = "sinigangmiks"
 const GITHUB_REPO: String = "tidewood"
 const TARGET_FPS: int = 60
+
+const HERO_DEFS: Array[Dictionary] = [
+	{
+		"id": "survivor",
+		"name": "Coastal Survivor",
+		"role": "Balanced · Blade & Bow",
+		"desc": "Customizable cloak & skin, buckler parry, lantern sprint, and relic weapons.",
+		"portrait": "res://assets/art_sliced/ui/ui_17/r0_c0.png",
+		"pin": "res://assets/art_sliced/ui/ui_17/r1_c0.png",
+		"emblem": "res://assets/art_sliced/ui/ui_17/r2_c0.png",
+		"speed_mult": 1.0,
+		"skill_name": "Relic Cleave",
+	},
+	{
+		"id": "witch",
+		"name": "Starlight Witch",
+		"role": "Aerial · Arcane Caster",
+		"desc": "Broomstick hover & dash, comet bolts, starfall rain, rune barrier & cat familiar.",
+		"portrait": "res://assets/art_sliced/ui/ui_17/r0_c1.png",
+		"pin": "res://assets/art_sliced/ui/ui_17/r1_c1.png",
+		"emblem": "res://assets/art_sliced/ui/ui_17/r2_c1.png",
+		"speed_mult": 1.12,
+		"skill_name": "Starfall Rain",
+	},
+	{
+		"id": "fox_spy",
+		"name": "White Fox Spy",
+		"role": "Ranged · Gun-Kata",
+		"desc": "Dual-pistol tracers, dive-roll & slide shoot, cyan stun flashbang & grapple.",
+		"portrait": "res://assets/art_sliced/ui/ui_17/r0_c2.png",
+		"pin": "res://assets/art_sliced/ui/ui_17/r1_c2.png",
+		"emblem": "res://assets/art_sliced/ui/ui_17/r2_c2.png",
+		"speed_mult": 1.14,
+		"skill_name": "Stun Flashbang",
+	},
+	{
+		"id": "red_panda",
+		"name": "Red Panda Shinobi",
+		"role": "Agile · Jade Daggers",
+		"desc": "Low ninja sprint, X-slash waves, shuriken/kunai, somersault & shadow vanish.",
+		"portrait": "res://assets/art_sliced/ui/ui_17/r0_c3.png",
+		"pin": "res://assets/art_sliced/ui/ui_17/r1_c3.png",
+		"emblem": "res://assets/art_sliced/ui/ui_17/r2_c3.png",
+		"speed_mult": 1.22,
+		"skill_name": "Jade Shadow Step",
+	},
+]
 
 var APP_VERSION: String = str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
 
@@ -68,6 +117,7 @@ var cloak_index: int = 0
 var starter_charm_index: int = 0
 var next_scene_path: String = "res://scenes/world/m0_coastal_slice.tscn"
 var loading_theme: String = "coast"
+var active_hero_index: int = 0
 var unlocked_outfits: Array[int] = [0]
 var active_outfit_index: int = -1  # -1 = custom palette-swapped M0-06, 0..3 = M0-18/M0-19 outfit
 var muted_all: bool = false
@@ -80,7 +130,30 @@ const OUTFIT_DEFS: Array[Dictionary] = [
 	{"id": 3, "name": "Rune Mantle", "desc": "Rune-woven deepwoods mantle"},
 ]
 
-signal outfit_changed(outfit_idx: int)
+
+func set_hero(idx: int) -> void:
+	active_hero_index = clampi(idx, 0, HERO_DEFS.size() - 1)
+	hero_changed.emit(active_hero_index)
+
+
+func get_active_hero() -> Dictionary:
+	return HERO_DEFS[clampi(active_hero_index, 0, HERO_DEFS.size() - 1)]
+
+
+func get_active_hero_id() -> String:
+	return str(get_active_hero()["id"])
+
+
+func get_hero_portrait_path() -> String:
+	return str(get_active_hero()["portrait"])
+
+
+func get_hero_pin_path() -> String:
+	return str(get_active_hero()["pin"])
+
+
+func get_hero_emblem_path() -> String:
+	return str(get_active_hero()["emblem"])
 
 
 func set_outfit(idx: int) -> void:

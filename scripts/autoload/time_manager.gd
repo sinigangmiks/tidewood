@@ -104,26 +104,26 @@ func get_sunbeam_alpha() -> float:
 	if crimson_tide_active or current_weather == WeatherState.RAIN or current_weather == WeatherState.STORM:
 		return 0.0
 	if current_hour >= 8.0 and current_hour <= 16.5:
-		return 0.22
+		return 0.12
 	if current_hour >= 6.0 and current_hour < 8.0:
-		return lerpf(0.0, 0.22, (current_hour - 6.0) / 2.0)
+		return lerpf(0.0, 0.12, (current_hour - 6.0) / 2.0)
 	if current_hour > 16.5 and current_hour < 18.0:
-		return lerpf(0.22, 0.0, (current_hour - 16.5) / 1.5)
+		return lerpf(0.12, 0.0, (current_hour - 16.5) / 1.5)
 	return 0.0
 
 
 func get_vignette_alpha() -> float:
 	if crimson_tide_active:
-		return 0.32
+		return 0.28
 	match current_phase:
 		Phase.NIGHT:
-			return 0.32
+			return 0.26
 		Phase.DUSK:
-			return lerpf(0.18, 0.32, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.10, 0.26, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
 		Phase.DAWN:
-			return lerpf(0.30, 0.18, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.24, 0.10, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
 		_:
-			return 0.18
+			return 0.10
 
 
 func is_wet_weather() -> bool:

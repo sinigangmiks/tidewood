@@ -58,20 +58,14 @@ func _build_frames() -> void:
 
 
 func _build_light_texture() -> void:
-	# Wide soft cubic falloff: alpha(t) = (1.0 - t)^3 so glow lifts darkness gracefully.
-	var offsets := PackedFloat32Array()
-	var colors := PackedColorArray()
-	var steps: int = 8
-	for i in range(steps + 1):
-		var t: float = float(i) / float(steps)
-		var inv: float = 1.0 - t
-		var falloff: float = inv * inv * inv
-		offsets.append(t)
-		var col: Color = Color(1.0, 0.89, 0.70).lerp(Color(0.92, 0.56, 0.34), t)
-		colors.append(Color(col.r, col.g, col.b, falloff))
+	var soft_path: String = "res://assets/runtime/textures/pointlight_cubic_soft.png"
+	if ResourceLoader.exists(soft_path):
+		hearth_light.texture = load(soft_path) as Texture2D
+		hearth_light.color = Color("#FFCF96")
+		return
 	var grad := Gradient.new()
-	grad.offsets = offsets
-	grad.colors = colors
+	grad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	grad.colors = PackedColorArray([Color(1.0, 0.89, 0.70, 1.0), Color(0.96, 0.72, 0.48, 0.2), Color(0.92, 0.56, 0.34, 0.0)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL

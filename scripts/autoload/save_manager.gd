@@ -20,6 +20,13 @@ var waystones: Dictionary = {}          # "tx,ty" -> { "name": String, "lit": bo
 var landmarks_found: Dictionary = {}    # id -> { "type": String, "tile": [x,y], "name": String }
 var trader_bought_rare: Dictionary = {} # item_id -> bool
 var coins: int = 45
+var homestead_tier: int = 1 # 1=Hut, 2=Mossy Cottage, 3=Two-Story Lookout Homestead
+var bosses_defeated: Dictionary = {} # "crimson_leviathan", "elder_treant", "abyssal_monarch"
+var landmarks_restored: Dictionary = {} # "shrine", "shipwreck", "watchtower", "lighthouse"
+var achievements: Dictionary = {} # 8 UI-11 medallion IDs
+var bestiary_seen: Dictionary = {}
+var victory_triggered: bool = false
+var monsters_slain: int = 0
 # Map "x,y" tile key -> Dictionary describing placed floor/structure/crop/trap
 var placed_floors: Dictionary = {}      # "tx,ty" -> floor_id
 var placed_structures: Dictionary = {}  # "tx,ty" -> { id, tier, hp, max_hp, stage, filled, items }
@@ -29,6 +36,8 @@ var well_rested_hours: int = 0
 
 signal coins_changed(new_coins: int)
 signal map_updated
+signal achievement_unlocked(ach_id: String, ach_name: String)
+signal victory_achieved
 
 
 func _ready() -> void:
@@ -84,6 +93,13 @@ func reset_world_state(new_seed: int = 4082026) -> void:
 	landmarks_found.clear()
 	trader_bought_rare.clear()
 	coins = 45
+	homestead_tier = 1
+	bosses_defeated.clear()
+	landmarks_restored.clear()
+	achievements.clear()
+	bestiary_seen.clear()
+	victory_triggered = false
+	monsters_slain = 0
 	placed_floors.clear()
 	placed_structures.clear()
 	player_hp = 100.0
@@ -318,6 +334,78 @@ func mark_landmark_found(landmark_id: String, landmark_type: String, tile: Vecto
 	return true
 
 
+# --- Milestone 5 Endgame, Boss Trophies, Achievements & Victory ---
+
+const ACHIEVEMENT_DEFS: Array[Dictionary] = [
+	{"id": "hearthstone", "name": "Hearthstone", "desc": "Build & light your coastal sanctuary.", "icon": "res://assets/art_sliced/ui/ui_11/r0_c0.png"},
+	{"id": "fortifier", "name": "Fortifier", "desc": "Enclose camp with walls & gate.", "icon": "res://assets/art_sliced/ui/ui_11/r0_c1.png"},
+	{"id": "crimson_slayer", "name": "Crimson Slayer", "desc": "Defeat the Reef Leviathan.", "icon": "res://assets/art_sliced/ui/ui_11/r0_c2.png"},
+	{"id": "treant_conqueror", "name": "Treant Conqueror", "desc": "Defeat Elder Redwood Treant.", "icon": "res://assets/art_sliced/ui/ui_11/r0_c3.png"},
+	{"id": "abyssal_victor", "name": "Abyssal Victor", "desc": "Defeat Abyssal Crystal Monarch.", "icon": "res://assets/art_sliced/ui/ui_11/r1_c0.png"},
+	{"id": "pack_leader", "name": "Pack Leader", "desc": "Bond & care for Ollie, Fenn & Chubby.", "icon": "res://assets/art_sliced/ui/ui_11/r1_c1.png"},
+	{"id": "sea_voyager", "name": "Sea Voyager", "desc": "Craft a raft/boat or restore shipwreck.", "icon": "res://assets/art_sliced/ui/ui_11/r1_c2.png"},
+	{"id": "master_artisan", "name": "Master Artisan", "desc": "Upgrade Homestead or light Lighthouse.", "icon": "res://assets/art_sliced/ui/ui_11/r1_c3.png"},
+]
+
+
+func record_boss_defeat(boss_id: String) -> void:
+	bosses_defeated[boss_id] = true
+	bestiary_seen[boss_id] = true
+	match boss_id:
+		"crimson_leviathan":
+			unlock_achievement("crimson_slayer")
+		"elder_treant":
+			unlock_achievement("treant_conqueror")
+		"abyssal_monarch":
+			unlock_achievement("abyssal_victor")
+	check_victory_condition()
+
+
+func restore_landmark(lid: String) -> bool:
+	if landmarks_restored.has(lid):
+		return false
+	landmarks_restored[lid] = true
+	if lid == "shipwreck":
+		unlock_achievement("sea_voyager")
+	elif lid == "lighthouse":
+		unlock_achievement("master_artisan")
+	check_victory_condition()
+	return true
+
+
+func upgrade_homestead() -> int:
+	if homestead_tier < 3:
+		homestead_tier += 1
+		if homestead_tier >= 3:
+			unlock_achievement("master_artisan")
+	return homestead_tier
+
+
+func unlock_achievement(ach_id: String) -> bool:
+	if achievements.has(ach_id):
+		return false
+	achievements[ach_id] = true
+	var nm: String = ach_id.capitalize()
+	for d in ACHIEVEMENT_DEFS:
+		if str(d["id"]) == ach_id:
+			nm = str(d["name"])
+			break
+	achievement_unlocked.emit(ach_id, nm)
+	return true
+
+
+func check_victory_condition() -> bool:
+	if victory_triggered:
+		return false
+	var all_bosses: bool = bool(bosses_defeated.get("crimson_leviathan", false)) and bool(bosses_defeated.get("elder_treant", false)) and bool(bosses_defeated.get("abyssal_monarch", false))
+	var lighthouse_lit: bool = bool(landmarks_restored.get("lighthouse", false))
+	if all_bosses or lighthouse_lit:
+		victory_triggered = true
+		victory_achieved.emit()
+		return true
+	return false
+
+
 func _ensure_chunk_entry(chunk_key: String) -> Dictionary:
 	if not modified_chunks.has(chunk_key):
 		modified_chunks[chunk_key] = {
@@ -380,6 +468,13 @@ func save_game() -> bool:
 		"landmarks_found": landmarks_found,
 		"trader_bought_rare": trader_bought_rare,
 		"coins": coins,
+		"homestead_tier": homestead_tier,
+		"bosses_defeated": bosses_defeated,
+		"landmarks_restored": landmarks_restored,
+		"achievements": achievements,
+		"bestiary_seen": bestiary_seen,
+		"victory_triggered": victory_triggered,
+		"monsters_slain": monsters_slain,
 		"placed_floors": placed_floors,
 		"placed_structures": placed_structures,
 		"player_hp": player_hp,
@@ -424,6 +519,17 @@ func load_game() -> bool:
 	if typeof(data.get("trader_bought_rare")) == TYPE_DICTIONARY:
 		trader_bought_rare = (data["trader_bought_rare"] as Dictionary).duplicate(true)
 	coins = int(data.get("coins", 45))
+	homestead_tier = clampi(int(data.get("homestead_tier", 1)), 1, 3)
+	if typeof(data.get("bosses_defeated")) == TYPE_DICTIONARY:
+		bosses_defeated = (data["bosses_defeated"] as Dictionary).duplicate(true)
+	if typeof(data.get("landmarks_restored")) == TYPE_DICTIONARY:
+		landmarks_restored = (data["landmarks_restored"] as Dictionary).duplicate(true)
+	if typeof(data.get("achievements")) == TYPE_DICTIONARY:
+		achievements = (data["achievements"] as Dictionary).duplicate(true)
+	if typeof(data.get("bestiary_seen")) == TYPE_DICTIONARY:
+		bestiary_seen = (data["bestiary_seen"] as Dictionary).duplicate(true)
+	victory_triggered = bool(data.get("victory_triggered", false))
+	monsters_slain = int(data.get("monsters_slain", 0))
 	if typeof(data.get("placed_floors")) == TYPE_DICTIONARY:
 		placed_floors = (data["placed_floors"] as Dictionary).duplicate(true)
 	if typeof(data.get("placed_structures")) == TYPE_DICTIONARY:

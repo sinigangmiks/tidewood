@@ -1,35 +1,55 @@
 extends CharacterBody2D
 
-## Playable hooded survivor (M0-06 + HSV palette swap, M0-18/M0-19 unlockable outfits,
-## and redone v2 M1-08 swim / log raft / rowboat / bamboo rod fishing animations).
-## Supports instant manual VirtualJoystick / WASD override over AutopilotManager.
+## Playable 4-Hero Controller for Tidewood v1.0.0:
+##   - survivor  (Coastal Survivor: M0-06 HSV palette-swap + M0-20..M0-24 + M3-16)
+##   - witch     (Starlight Witch: H0-01 5x8 + H0-07 VFX + H0-08 survival/flight + familiar)
+##   - fox_spy   (White Fox Mercenary Spy: H0-02 5x8 + H0-04 VFX + H0-05/H0-06)
+##   - red_panda (Red Panda Shinobi Assassin: H0-03 5x8 + H0-04 VFX + H0-05/H0-06)
+## Supports 10-12 FPS fluid animations, signature hero skills, surface-aware footsteps,
+## contextual micro-stamina arc, instant manual override, and M1-08 water travel.
 
 signal action_triggered(action_name: String)
 signal manual_input_detected
+signal hero_skill_triggered(hero_id: String, start_pos: Vector2, aim_dir: Vector2)
 
-const MOVE_SPEED: float = 82.0
+const MOVE_SPEED: float = 84.0
+const LANTERN_TEX_PATH: String = "res://assets/runtime/textures/pointlight_lantern_warm.png"
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var lantern_light: PointLight2D = $PlayerLantern
 
 var _facing: StringName = &"down"
+var _aim_dir: Vector2 = Vector2(1.0, 0.0)
 var _shader_mat: ShaderMaterial = null
 var _hop_tween: Tween = null
 var _water_mode: String = "none" # "none" | "swim" | "raft" | "rowboat" | "fish"
 var _fishing_timer: float = 0.0
+var _skill_anim_timer: float = 0.0
+var _skill_cd: float = 0.0
+var _step_timer: float = 0.0
+var _stamina_show_timer: float = 0.0
 var _autopilot_vec: Vector2 = Vector2.ZERO
+var _active_hero_id: String = "survivor"
+
 var _default_frames: SpriteFrames = null
 var _outfit_frames: Dictionary = {}
 var _maritime_frames: SpriteFrames = null
+var _hero_frames: Dictionary = {} # hero_id -> SpriteFrames
+var _witch_familiar: Sprite2D = null
+var _familiar_t: float = 0.0
 var speed_multiplier: float = 1.0
+var current_surface: String = "grass"
 
 
 func _ready() -> void:
 	_build_all_frames()
 	_setup_shader()
 	_setup_lantern_texture()
+	_setup_witch_familiar()
 	GameConfig.customization_changed.connect(_apply_palette)
 	GameConfig.outfit_changed.connect(_on_outfit_changed)
+	GameConfig.hero_changed.connect(_on_hero_changed)
+	_active_hero_id = GameConfig.get_active_hero_id()
 	_apply_active_visual_mode()
 	_update_lantern_light()
 
@@ -39,6 +59,12 @@ func _exit_tree() -> void:
 		GameConfig.customization_changed.disconnect(_apply_palette)
 	if GameConfig.outfit_changed.is_connected(_on_outfit_changed):
 		GameConfig.outfit_changed.disconnect(_on_outfit_changed)
+	if GameConfig.hero_changed.is_connected(_on_hero_changed):
+		GameConfig.hero_changed.disconnect(_on_hero_changed)
+
+
+func get_hero_id() -> String:
+	return _active_hero_id
 
 
 func set_autopilot_vector(vec: Vector2) -> void:
@@ -58,14 +84,56 @@ func set_water_mode(mode: String) -> void:
 	_apply_active_visual_mode()
 
 
-func play_fishing_cast(duration: float = 1.1) -> void:
+func play_fishing_cast(duration: float = 1.0) -> void:
 	_water_mode = "fish"
 	_fishing_timer = duration
 	_apply_active_visual_mode()
-	sprite.play(&"fish")
+	_play_if_needed(&"fish")
+
+
+func trigger_hero_skill() -> bool:
+	if _skill_cd > 0.0:
+		return false
+	_skill_cd = 1.15
+	_skill_anim_timer = 0.42
+	SaveManager.player_stamina = maxf(0.0, SaveManager.player_stamina - 12.0)
+	_stamina_show_timer = 1.6
+	_play_if_needed(&"skill")
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.kill()
+	_hop_tween = create_tween()
+	_hop_tween.tween_property(sprite, "scale", Vector2(1.16, 0.88), 0.08)
+	_hop_tween.tween_property(sprite, "scale", Vector2.ONE, 0.14)
+	match _active_hero_id:
+		"witch":
+			AudioManager.play_sfx("magic", -8.0, true)
+		"fox_spy":
+			AudioManager.play_sfx("bow", -7.0, true)
+		"red_panda":
+			AudioManager.play_sfx("dodge", -7.0, true)
+		_:
+			AudioManager.play_sfx("sword_1", -8.0, true)
+	hero_skill_triggered.emit(_active_hero_id, global_position + Vector2(0, -14), _aim_dir)
+	queue_redraw()
+	return true
 
 
 func _physics_process(delta: float) -> void:
+	_skill_cd = maxf(0.0, _skill_cd - delta)
+	_skill_anim_timer = maxf(0.0, _skill_anim_timer - delta)
+	_stamina_show_timer = maxf(0.0, _stamina_show_timer - delta)
+
+	if SaveManager.player_stamina < 100.0 and _skill_anim_timer <= 0.0:
+		SaveManager.player_stamina = minf(100.0, SaveManager.player_stamina + 16.0 * delta)
+	if _stamina_show_timer > 0.0 or SaveManager.player_stamina < 99.0:
+		queue_redraw()
+
+	if _witch_familiar != null:
+		_witch_familiar.visible = (_active_hero_id == "witch")
+		if _witch_familiar.visible:
+			_familiar_t += delta * 2.8
+			_witch_familiar.position = Vector2(cos(_familiar_t) * 18.0, -24.0 + sin(_familiar_t * 2.0) * 4.0)
+
 	if _fishing_timer > 0.0:
 		_fishing_timer -= delta
 		velocity = Vector2.ZERO
@@ -83,49 +151,79 @@ func _physics_process(delta: float) -> void:
 	elif _autopilot_vec.length_squared() > 0.02:
 		move_vec = _autopilot_vec
 
+	var hero_mult: float = float(GameConfig.get_active_hero().get("speed_mult", 1.0))
 	var terrain_mult: float = 0.68 if _water_mode == "swim" else (1.12 if _water_mode == "rowboat" else (0.94 if _water_mode == "raft" else 1.0))
-	velocity = move_vec * (MOVE_SPEED * speed_multiplier * terrain_mult)
+	if _active_hero_id == "witch" and _water_mode == "none":
+		terrain_mult = 1.04
+	velocity = move_vec * (MOVE_SPEED * speed_multiplier * hero_mult * terrain_mult)
 	move_and_slide()
 
 	if move_vec.length_squared() > 0.01:
-		if _water_mode == "swim":
-			sprite.flip_h = move_vec.x < -0.05
-			_play_if_needed(&"swim")
-		elif _water_mode == "raft":
-			sprite.flip_h = move_vec.x < -0.05
-			_play_if_needed(&"raft")
-		elif _water_mode == "rowboat":
-			# Per Pack v3 M1-08 spec: cols 0,1,3 for side rowing, col 2 for north rowing!
-			if move_vec.y < -0.35 and absf(move_vec.y) > absf(move_vec.x):
-				sprite.flip_h = false
-				_play_if_needed(&"rowboat_north")
+		_aim_dir = move_vec.normalized()
+		_step_timer += delta
+		var step_interval: float = 0.30 if hero_mult > 1.05 else 0.35
+		if _active_hero_id != "witch" and _step_timer >= step_interval:
+			_step_timer = 0.0
+			var surf: String = "water" if _water_mode == "swim" else current_surface
+			if _water_mode != "raft" and _water_mode != "rowboat":
+				AudioManager.play_footstep(surf)
 			else:
+				AudioManager.play_sfx("oar_dip", -16.0, true)
+
+		if _skill_anim_timer <= 0.0:
+			if _water_mode == "swim":
 				sprite.flip_h = move_vec.x < -0.05
-				_play_if_needed(&"rowboat_side")
-		else:
-			if absf(move_vec.x) > absf(move_vec.y):
-				_facing = &"left" if move_vec.x < 0.0 else &"right"
-				sprite.flip_h = (move_vec.x < 0.0)
-				_play_if_needed(&"walk_right")
-			elif move_vec.y < 0.0:
-				_facing = &"up"
-				sprite.flip_h = false
-				_play_if_needed(&"walk_up")
+				_play_if_needed(&"swim")
+			elif _water_mode == "raft":
+				sprite.flip_h = move_vec.x < -0.05
+				_play_if_needed(&"raft")
+			elif _water_mode == "rowboat":
+				if move_vec.y < -0.35 and absf(move_vec.y) > absf(move_vec.x):
+					sprite.flip_h = false
+					_play_if_needed(&"rowboat_north")
+				else:
+					sprite.flip_h = move_vec.x < -0.05
+					_play_if_needed(&"rowboat_side")
 			else:
-				_facing = &"down"
-				sprite.flip_h = false
-				_play_if_needed(&"walk_down")
+				if absf(move_vec.x) > absf(move_vec.y):
+					_facing = &"left" if move_vec.x < 0.0 else &"right"
+					sprite.flip_h = (move_vec.x < 0.0)
+					_play_if_needed(&"walk_right")
+				elif move_vec.y < 0.0:
+					_facing = &"up"
+					sprite.flip_h = false
+					_play_if_needed(&"walk_up")
+				else:
+					_facing = &"down"
+					sprite.flip_h = false
+					_play_if_needed(&"walk_down")
 	else:
-		if _water_mode == "none":
-			sprite.stop()
-			sprite.frame = 0
-		elif _water_mode == "swim":
-			sprite.pause()
-			sprite.frame = 0
-		else:
-			sprite.pause()
+		_step_timer = 0.0
+		if _skill_anim_timer <= 0.0:
+			if _water_mode == "none":
+				if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(&"idle"):
+					_play_if_needed(&"idle")
+				else:
+					sprite.stop()
+					sprite.frame = 0
+			elif _water_mode == "swim":
+				sprite.pause()
+				sprite.frame = 0
+			else:
+				sprite.pause()
 
 	_update_lantern_light()
+
+
+func _draw() -> void:
+	# Subtle contextual micro-stamina arc near character feet only while spending/recovering
+	if _stamina_show_timer <= 0.0 and SaveManager.player_stamina >= 99.0:
+		return
+	var frac: float = clampf(SaveManager.player_stamina / 100.0, 0.0, 1.0)
+	var center := Vector2(14.0, -18.0)
+	draw_arc(center, 5.5, -PI * 0.5, PI * 1.5, 16, Color(0.08, 0.1, 0.14, 0.6), 2.2)
+	var col: Color = Color("#6CE5B8") if frac > 0.35 else Color("#F2A84B")
+	draw_arc(center, 5.5, -PI * 0.5, -PI * 0.5 + TAU * frac, 16, col, 1.4)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -144,6 +242,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func trigger_action(action_name: String) -> void:
+	if action_name == "attack":
+		_skill_anim_timer = 0.28
+		_play_if_needed(&"attack")
+		SaveManager.player_stamina = maxf(0.0, SaveManager.player_stamina - 4.0)
+		_stamina_show_timer = 1.2
+		queue_redraw()
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
 	_hop_tween = create_tween()
@@ -157,6 +261,10 @@ func get_facing() -> StringName:
 	return _facing
 
 
+func get_aim_dir() -> Vector2:
+	return _aim_dir
+
+
 func _play_if_needed(anim: StringName) -> void:
 	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(anim):
 		if sprite.animation != anim or not sprite.is_playing():
@@ -167,8 +275,13 @@ func _on_outfit_changed(_idx: int) -> void:
 	_apply_active_visual_mode()
 
 
+func _on_hero_changed(_idx: int) -> void:
+	_active_hero_id = GameConfig.get_active_hero_id()
+	_apply_active_visual_mode()
+
+
 func _apply_active_visual_mode() -> void:
-	if _water_mode != "none" and _maritime_frames != null:
+	if _water_mode != "none" and _maritime_frames != null and _active_hero_id == "survivor":
 		sprite.sprite_frames = _maritime_frames
 		sprite.material = null
 		sprite.offset = Vector2(0, -18)
@@ -183,7 +296,16 @@ func _apply_active_visual_mode() -> void:
 				_play_if_needed(&"fish")
 		return
 
+	if _active_hero_id != "survivor" and _hero_frames.has(_active_hero_id):
+		sprite.sprite_frames = _hero_frames[_active_hero_id] as SpriteFrames
+		sprite.material = null
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.offset = Vector2(0, -20)
+		_play_if_needed(&"idle")
+		return
+
 	sprite.offset = Vector2(0, -16)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var oi: int = GameConfig.active_outfit_index
 	if oi >= 0 and _outfit_frames.has(oi):
 		sprite.sprite_frames = _outfit_frames[oi] as SpriteFrames
@@ -201,46 +323,49 @@ func _apply_active_visual_mode() -> void:
 
 
 func _build_all_frames() -> void:
-	# 1. Default customizable M0-06 (palette-swapped)
+	# 1. Default customizable Coastal Survivor (M0-06 + M0-20/M0-21 attack/sprint)
 	_default_frames = SpriteFrames.new()
 	for entry in [[&"walk_down", 0], [&"walk_up", 1], [&"walk_right", 2]]:
 		var aname: StringName = entry[0] as StringName
 		var ri: int = int(entry[1])
 		_default_frames.add_animation(aname)
-		_default_frames.set_animation_speed(aname, 7.5)
+		_default_frames.set_animation_speed(aname, 8.0)
 		_default_frames.set_animation_loop(aname, true)
 		for ci in range(4):
 			var tex: Texture2D = load("res://assets/art_sliced/characters/m0_06/r%d_c%d.png" % [ri, ci]) as Texture2D
 			if tex != null:
 				_default_frames.add_frame(aname, tex)
+	_add_grid_seq(_default_frames, &"attack", "m0_21", 0, 6, 12.0, false)
+	_add_grid_seq(_default_frames, &"skill", "m0_24", 0, 6, 12.0, false)
 
 	# 2. Unlockable M0-18 + M0-19 Outfits (0..3)
 	for oi in range(4):
 		var f := SpriteFrames.new()
 		f.add_animation(&"walk_down")
-		f.set_animation_speed(&"walk_down", 6.5)
+		f.set_animation_speed(&"walk_down", 7.0)
 		f.set_animation_loop(&"walk_down", true)
-		f.add_frame(&"walk_down", load("res://assets/art_sliced/characters/m0_18/r%d_c0.png" % oi) as Texture2D)
-		f.add_frame(&"walk_down", load("res://assets/art_sliced/characters/m0_19/r%d_c0.png" % oi) as Texture2D)
-		f.add_frame(&"walk_down", load("res://assets/art_sliced/characters/m0_18/r%d_c0.png" % oi) as Texture2D)
-		f.add_frame(&"walk_down", load("res://assets/art_sliced/characters/m0_19/r%d_c1.png" % oi) as Texture2D)
-
+		for p in ["res://assets/art_sliced/characters/m0_18/r%d_c0.png" % oi, "res://assets/art_sliced/characters/m0_19/r%d_c0.png" % oi, "res://assets/art_sliced/characters/m0_18/r%d_c0.png" % oi, "res://assets/art_sliced/characters/m0_19/r%d_c1.png" % oi]:
+			var t: Texture2D = load(p) as Texture2D
+			if t != null:
+				f.add_frame(&"walk_down", t)
 		f.add_animation(&"walk_up")
-		f.set_animation_speed(&"walk_up", 5.5)
+		f.set_animation_speed(&"walk_up", 6.0)
 		f.set_animation_loop(&"walk_up", true)
-		f.add_frame(&"walk_up", load("res://assets/art_sliced/characters/m0_18/r%d_c1.png" % oi) as Texture2D)
-
+		var tu: Texture2D = load("res://assets/art_sliced/characters/m0_18/r%d_c1.png" % oi) as Texture2D
+		if tu != null:
+			f.add_frame(&"walk_up", tu)
 		f.add_animation(&"walk_right")
-		f.set_animation_speed(&"walk_right", 6.5)
+		f.set_animation_speed(&"walk_right", 7.0)
 		f.set_animation_loop(&"walk_right", true)
-		f.add_frame(&"walk_right", load("res://assets/art_sliced/characters/m0_19/r%d_c2.png" % oi) as Texture2D)
-		f.add_frame(&"walk_right", load("res://assets/art_sliced/characters/m0_18/r%d_c3.png" % oi) as Texture2D)
-		f.add_frame(&"walk_right", load("res://assets/art_sliced/characters/m0_19/r%d_c3.png" % oi) as Texture2D)
+		for p in ["res://assets/art_sliced/characters/m0_19/r%d_c2.png" % oi, "res://assets/art_sliced/characters/m0_18/r%d_c3.png" % oi, "res://assets/art_sliced/characters/m0_19/r%d_c3.png" % oi]:
+			var tr: Texture2D = load(p) as Texture2D
+			if tr != null:
+				f.add_frame(&"walk_right", tr)
 		_outfit_frames[oi] = f
 
 	# 3. Maritime & Fishing (redone v2 M1-08)
 	_maritime_frames = SpriteFrames.new()
-	for entry in [[&"swim", 0, [0, 1, 2, 3], 6.0], [&"raft", 1, [0, 1, 2, 3], 5.5], [&"rowboat_side", 2, [0, 1, 3], 5.5], [&"rowboat_north", 2, [2], 3.0], [&"fish", 3, [0, 1, 2, 3], 4.0]]:
+	for entry in [[&"swim", 0, [0, 1, 2, 3], 6.5], [&"raft", 1, [0, 1, 2, 3], 6.0], [&"rowboat_side", 2, [0, 1, 3], 6.0], [&"rowboat_north", 2, [2], 3.0], [&"fish", 3, [0, 1, 2, 3], 4.5]]:
 		var aname: StringName = entry[0] as StringName
 		var ri: int = int(entry[1])
 		var cols: Array = entry[2] as Array
@@ -251,6 +376,66 @@ func _build_all_frames() -> void:
 			var t: Texture2D = load("res://assets/art_sliced/characters/m1_08/r%d_c%d.png" % [ri, int(ci)]) as Texture2D
 			if t != null:
 				_maritime_frames.add_frame(aname, t)
+
+	# 4. Starlight Witch (H0-01 5x8 + H0-08 survival/4-dir flight)
+	var wf := SpriteFrames.new()
+	_add_grid_seq(wf, &"idle", "h0_01", 0, 8, 10.0, true)
+	_add_grid_seq(wf, &"walk_right", "h0_01", 1, 8, 12.0, true)
+	_add_grid_seq(wf, &"walk_down", "h0_08", 3, 2, 6.0, true)
+	_add_grid_seq(wf, &"walk_up", "h0_08", 3, 2, 6.0, true, 2)
+	_add_grid_seq(wf, &"attack", "h0_01", 2, 8, 12.0, false)
+	_add_grid_seq(wf, &"skill", "h0_01", 4, 8, 12.0, false)
+	_add_grid_seq(wf, &"fish", "h0_08", 0, 1, 3.0, false, 3)
+	_hero_frames["witch"] = wf
+
+	# 5. White Fox Mercenary Spy (H0-02 5x8 + H0-06 N/S walks + H0-05 fish)
+	var ff := SpriteFrames.new()
+	_add_grid_seq(ff, &"idle", "h0_02", 0, 8, 10.0, true)
+	_add_grid_seq(ff, &"walk_right", "h0_02", 1, 8, 12.0, true)
+	_add_grid_seq(ff, &"walk_down", "h0_06", 0, 4, 10.0, true)
+	_add_grid_seq(ff, &"walk_up", "h0_06", 1, 4, 10.0, true)
+	_add_grid_seq(ff, &"attack", "h0_02", 2, 8, 12.0, false)
+	_add_grid_seq(ff, &"skill", "h0_02", 4, 8, 12.0, false)
+	_add_grid_seq(ff, &"fish", "h0_05", 0, 1, 3.0, false, 3)
+	_hero_frames["fox_spy"] = ff
+
+	# 6. Red Panda Shinobi Assassin (H0-03 5x8 + H0-06 N/S walks + H0-05 fish)
+	var rf := SpriteFrames.new()
+	_add_grid_seq(rf, &"idle", "h0_03", 0, 8, 10.0, true)
+	_add_grid_seq(rf, &"walk_right", "h0_03", 1, 8, 12.0, true)
+	_add_grid_seq(rf, &"walk_down", "h0_06", 2, 4, 10.0, true)
+	_add_grid_seq(rf, &"walk_up", "h0_06", 3, 4, 10.0, true)
+	_add_grid_seq(rf, &"attack", "h0_03", 2, 8, 12.0, false)
+	_add_grid_seq(rf, &"skill", "h0_03", 4, 8, 12.0, false)
+	_add_grid_seq(rf, &"fish", "h0_05", 2, 1, 3.0, false, 3)
+	_hero_frames["red_panda"] = rf
+
+
+func _add_grid_seq(f: SpriteFrames, anim: StringName, sheet_dir: String, row: int, count: int, fps: float, loop_flag: bool, start_col: int = 0) -> void:
+	f.add_animation(anim)
+	f.set_animation_speed(anim, fps)
+	f.set_animation_loop(anim, loop_flag)
+	for i in range(count):
+		var p: String = "res://assets/art_sliced/characters/%s/r%d_c%d.png" % [sheet_dir, row, start_col + i]
+		if ResourceLoader.exists(p):
+			var t: Texture2D = load(p) as Texture2D
+			if t != null:
+				f.add_frame(anim, t)
+
+
+func _setup_witch_familiar() -> void:
+	_witch_familiar = Sprite2D.new()
+	_witch_familiar.name = "WitchFamiliar"
+	var p: String = "res://assets/art_sliced/vfx/h0_07/r1_c2.png"
+	if ResourceLoader.exists(p):
+		_witch_familiar.texture = load(p) as Texture2D
+	_witch_familiar.scale = Vector2(0.55, 0.55)
+	_witch_familiar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_witch_familiar.visible = false
+	var mat := CanvasItemMaterial.new()
+	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_witch_familiar.material = mat
+	add_child(_witch_familiar)
 
 
 func _setup_shader() -> void:
@@ -265,19 +450,13 @@ func _apply_palette() -> void:
 
 
 func _setup_lantern_texture() -> void:
-	var offsets := PackedFloat32Array()
-	var colors := PackedColorArray()
-	var steps: int = 8
-	for i in range(steps + 1):
-		var t: float = float(i) / float(steps)
-		var inv: float = 1.0 - t
-		var falloff: float = inv * inv * inv
-		offsets.append(t)
-		var col: Color = Color(1.0, 0.92, 0.78).lerp(Color(0.88, 0.64, 0.42), t)
-		colors.append(Color(col.r, col.g, col.b, falloff))
+	if ResourceLoader.exists(LANTERN_TEX_PATH):
+		lantern_light.texture = load(LANTERN_TEX_PATH) as Texture2D
+		lantern_light.color = Color("#FFE0B5")
+		return
 	var grad := Gradient.new()
-	grad.offsets = offsets
-	grad.colors = colors
+	grad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	grad.colors = PackedColorArray([Color(1, 0.92, 0.78, 1.0), Color(0.95, 0.78, 0.58, 0.25), Color(0.88, 0.64, 0.42, 0.0)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -291,5 +470,7 @@ func _setup_lantern_texture() -> void:
 
 func _update_lantern_light() -> void:
 	var want_energy: float = TimeManager.get_player_lantern_energy()
+	if SaveManager.get_item_count("storm_lantern") > 0 and want_energy > 0.01:
+		want_energy = minf(0.55, want_energy * 1.25)
 	lantern_light.energy = want_energy
 	lantern_light.visible = want_energy > 0.01

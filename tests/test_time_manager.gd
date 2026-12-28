@@ -25,17 +25,17 @@ func test_cycle_gradient_wraps_seamlessly() -> void:
 
 func test_soft_cinematic_lighting_caps_and_vignette() -> void:
 	_tm.jump_to(1, 11.0, false)
-	assert_almost_eq(_tm.get_vignette_alpha(), 0.18, 0.01)
+	assert_almost_eq(_tm.get_vignette_alpha(), 0.10, 0.01)
 	assert_almost_eq(_tm.get_player_lantern_energy(), 0.0, 0.01)
 	assert_true(_tm.get_hearth_light_energy() <= 0.20)
 
 	_tm.jump_to(1, 22.0, false)
-	assert_almost_eq(_tm.get_vignette_alpha(), 0.32, 0.01)
+	assert_almost_eq(_tm.get_vignette_alpha(), 0.26, 0.01)
 	assert_almost_eq(_tm.get_hearth_light_energy(), 0.65, 0.01)
 	assert_almost_eq(_tm.get_player_lantern_energy(), 0.35, 0.01)
 
 	_tm.jump_to(5, 22.0, true)
-	assert_almost_eq(_tm.get_vignette_alpha(), 0.32, 0.01)
+	assert_almost_eq(_tm.get_vignette_alpha(), 0.28, 0.01)
 	assert_true(_tm.is_wet_weather())
 	assert_almost_eq(_tm.get_hearth_light_energy() + _tm.get_player_lantern_energy(), 1.0, 0.01)
 

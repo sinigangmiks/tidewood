@@ -12,6 +12,7 @@
 [ext_resource type="Texture2D" path="res://assets/art_sliced/vfx/add_01/r1_c1.png" id="10_mist"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/vfx/add_01/r1_c2.png" id="11_needle"]
 [ext_resource type="PackedScene" path="res://scenes/ui/coastal_hud.tscn" id="12_hud"]
+[ext_resource type="Texture2D" path="res://assets/runtime/textures/cinematic_vignette_480x270.png" id="13_vig"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add_unshaded"]
 blend_mode = 1
@@ -78,19 +79,19 @@ position_smoothing_speed = 6.0
 z_index = 2
 
 [node name="Beam0" type="Sprite2D" parent="Sunbeams"]
-modulate = Color(1, 0.95, 0.78, 0.22)
+modulate = Color(1, 0.95, 0.78, 0.12)
 material = SubResource("CanvasItemMaterial_add_unshaded")
 position = Vector2(180, 128)
 texture = ExtResource("5_sb0")
 
 [node name="Beam1" type="Sprite2D" parent="Sunbeams"]
-modulate = Color(1, 0.95, 0.78, 0.2)
+modulate = Color(1, 0.95, 0.78, 0.11)
 material = SubResource("CanvasItemMaterial_add_unshaded")
 position = Vector2(356, 118)
 texture = ExtResource("6_sb1")
 
 [node name="Beam2" type="Sprite2D" parent="Sunbeams"]
-modulate = Color(1, 0.95, 0.78, 0.18)
+modulate = Color(1, 0.95, 0.78, 0.10)
 material = SubResource("CanvasItemMaterial_add_unshaded")
 position = Vector2(468, 126)
 texture = ExtResource("5_sb0")
@@ -192,14 +193,14 @@ color = Color(0.95, 0.95, 0.9, 0.7)
 layer = 5
 
 [node name="Vignette" type="TextureRect" parent="VignetteLayer"]
-modulate = Color(1, 1, 1, 0.18)
+modulate = Color(1, 1, 1, 0.10)
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = SubResource("GradientTexture2D_vignette")
+texture = ExtResource("13_vig")
 expand_mode = 1
 
 [node name="CoastalHUD" parent="." instance=ExtResource("12_hud")]

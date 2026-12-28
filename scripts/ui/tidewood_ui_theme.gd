@@ -30,6 +30,34 @@ const TEX_PARCHMENT: Texture2D = preload("res://assets/art_sliced/ui/kit/parchme
 const TEX_SLOT_NORMAL: Texture2D = preload("res://assets/art_sliced/ui/kit/slot_normal.png")
 const TEX_SLOT_SELECTED: Texture2D = preload("res://assets/art_sliced/ui/kit/slot_selected.png")
 const TEX_SWATCH_FRAME: Texture2D = preload("res://assets/art_sliced/ui/kit/swatch_frame_wood.png")
+const TEX_BTN_X_BRASS: Texture2D = preload("res://assets/art_sliced/ui/ui_13/btn_x_brass.png")
+const TEX_BTN_CHECK_BRASS: Texture2D = preload("res://assets/art_sliced/ui/ui_13/btn_check_brass.png")
+const TEX_TOAST_BANNER: Texture2D = preload("res://assets/art_sliced/ui/ui_13/toast_banner.png")
+const TEX_TOGGLE_OFF: Texture2D = preload("res://assets/art_sliced/ui/ui_13/toggle_off.png")
+const TEX_TOGGLE_ON: Texture2D = preload("res://assets/art_sliced/ui/ui_13/toggle_on.png")
+const TEX_SLIDER_FRAME: Texture2D = preload("res://assets/art_sliced/ui/ui_13/slider_frame.png")
+const TEX_ARROW_LEFT: Texture2D = preload("res://assets/art_sliced/ui/ui_13/arrow_left.png")
+const TEX_ARROW_RIGHT: Texture2D = preload("res://assets/art_sliced/ui/ui_13/arrow_right.png")
+
+
+static func make_toast_style(pad_x: float = 28.0, pad_y: float = 4.0) -> StyleBoxTexture:
+	return _make_tex_box(TEX_TOAST_BANNER, 44.0, 8.0, 14.0, 8.0, pad_x, pad_y, Color.WHITE)
+
+
+static func style_brass_close_btn(btn: TextureButton) -> void:
+	btn.texture_normal = TEX_BTN_X_BRASS
+	btn.ignore_texture_size = true
+	btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.custom_minimum_size = Vector2(20, 20)
+
+
+static func style_brass_toggle(btn: CheckButton) -> void:
+	btn.add_theme_icon_override("checked", TEX_TOGGLE_ON)
+	btn.add_theme_icon_override("unchecked", TEX_TOGGLE_OFF)
+	btn.add_theme_icon_override("checked_disabled", TEX_TOGGLE_ON)
+	btn.add_theme_icon_override("unchecked_disabled", TEX_TOGGLE_OFF)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 static func _make_tex_box(tex: Texture2D, tex_l: float, tex_t: float, tex_r: float, tex_b: float, pad_x: float = 6.0, pad_y: float = 3.0, tint: Color = Color.WHITE) -> StyleBoxTexture:
@@ -64,7 +92,7 @@ static func make_slot_style(selected: bool = false, pad: float = 2.0, tint: Colo
 	return _make_tex_box(tex, 7.0, 7.0, 7.0, 7.0, pad, pad, tint)
 
 
-static func make_button_style(state: String = "normal", pad_x: float = 7.0, pad_y: float = 3.0, tint: Color = Color.WHITE) -> StyleBoxTexture:
+static func make_button_style(state: String = "normal", pad_x: float = 12.0, pad_y: float = 4.0, tint: Color = Color.WHITE) -> StyleBoxTexture:
 	var tex: Texture2D = TEX_BTN_NORMAL
 	match state:
 		"hover":
@@ -73,26 +101,27 @@ static func make_button_style(state: String = "normal", pad_x: float = 7.0, pad_
 			tex = TEX_BTN_PRESSED
 		"disabled":
 			tex = TEX_BTN_DISABLED
-	return _make_tex_box(tex, 10.0, 7.0, 10.0, 7.0, pad_x, pad_y, tint)
+	return _make_tex_box(tex, 18.0, 9.0, 18.0, 9.0, pad_x, pad_y, tint)
 
 
-static func style_small_button(btn: Button, accent: Color = COL_BRASS, active: bool = false, pad_x: float = 6.0, pad_y: float = 2.0) -> void:
+static func style_small_button(btn: Button, accent: Color = COL_BRASS, active: bool = false, pad_x: float = 10.0, pad_y: float = 3.0) -> void:
 	var norm_tex: Texture2D = TEX_BTN_HOVER if active else TEX_BTN_NORMAL
-	var norm_tint: Color = Color(1.04, 1.0, 0.92, 1.0) if active else Color.WHITE
-	btn.add_theme_stylebox_override("normal", _make_tex_box(norm_tex, 10.0, 7.0, 10.0, 7.0, pad_x, pad_y, norm_tint))
-	btn.add_theme_stylebox_override("hover", make_button_style("hover", pad_x, pad_y))
-	btn.add_theme_stylebox_override("pressed", make_button_style("pressed", pad_x, pad_y))
-	btn.add_theme_stylebox_override("focus", make_button_style("hover", pad_x, pad_y))
-	btn.add_theme_stylebox_override("disabled", make_button_style("disabled", pad_x, pad_y))
-	btn.add_theme_color_override("font_color", COL_INK if active else COL_CREAM)
-	btn.add_theme_color_override("font_hover_color", COL_INK)
-	btn.add_theme_color_override("font_pressed_color", COL_GOLD)
+	var norm_tint: Color = Color(1.06, 1.0, 0.90, 1.0) if active else Color.WHITE
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.add_theme_stylebox_override("normal", _make_tex_box(norm_tex, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y, norm_tint))
+	btn.add_theme_stylebox_override("hover", _make_tex_box(TEX_BTN_HOVER, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y))
+	btn.add_theme_stylebox_override("pressed", _make_tex_box(TEX_BTN_PRESSED, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y))
+	btn.add_theme_stylebox_override("focus", _make_tex_box(TEX_BTN_HOVER, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y))
+	btn.add_theme_stylebox_override("disabled", _make_tex_box(TEX_BTN_DISABLED, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y))
+	btn.add_theme_color_override("font_color", COL_GOLD if active else COL_CREAM)
+	btn.add_theme_color_override("font_hover_color", COL_GOLD)
+	btn.add_theme_color_override("font_pressed_color", COL_EMBER)
 	btn.add_theme_color_override("font_disabled_color", Color("#9E948C"))
-	btn.add_theme_color_override("font_outline_color", Color(1.0, 0.95, 0.80, 0.25) if active else COL_INK)
-	btn.add_theme_constant_override("outline_size", 0 if active else 2)
+	btn.add_theme_color_override("font_outline_color", COL_INK)
+	btn.add_theme_constant_override("outline_size", 2)
 	btn.add_theme_color_override("icon_normal_color", Color.WHITE)
 	if accent == COL_CRIMSON or accent == Color("#F58A7E"):
-		btn.add_theme_stylebox_override("normal", _make_tex_box(norm_tex, 10.0, 7.0, 10.0, 7.0, pad_x, pad_y, Color(1.12, 0.72, 0.68, 1.0)))
+		btn.add_theme_stylebox_override("normal", _make_tex_box(norm_tex, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y, Color(1.12, 0.72, 0.68, 1.0)))
 
 
 static func style_mini_tab(btn: Button, active: bool = false, danger: bool = false) -> void:

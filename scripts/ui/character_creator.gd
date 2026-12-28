@@ -1,256 +1,198 @@
 extends Control
 
-## Character Creator modal (v0.4.0) using carved UI-00 wood panel + plaque title,
-## parchment preview spotlight, M0-11 wood-framed swatches, and UI-02 buttons.
+## 4 Playable Starter Heroes Select Screen (UI-17 + UI-18) for Tidewood v1.0.0.
+## Offers Coastal Survivor (palette-swap), Starlight Witch (H0-01), White Fox Spy (H0-02),
+## and Red Panda Shinobi (H0-03) with animated live previews and quick cloak swatches.
 
 signal cancelled
 signal confirmed
 
+const CARD_NEUTRAL: Texture2D = preload("res://assets/art_sliced/ui/ui_18/card_neutral.png")
+const CARD_ACTIVE: Texture2D = preload("res://assets/art_sliced/ui/ui_18/card_active.png")
+
 @onready var header_label: Label = $CenterContainer/Panel/HeaderLabel
-@onready var preview_frame: PanelContainer = $CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/PreviewFrame
-@onready var preview_sprite: AnimatedSprite2D = $CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/PreviewFrame/CenterAnchor/SurvivorPreview
-@onready var turn_btn: Button = $CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/TurnButton
-@onready var charm_name_label: Label = $CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/CharmNameLabel
-@onready var charm_desc_label: Label = $CenterContainer/Panel/Pad/VBox/Body/PreviewColumn/CharmDescLabel
-
-@onready var skin_row: HBoxContainer = $CenterContainer/Panel/Pad/VBox/Body/OptionsColumn/SkinRow
-@onready var hair_row: HBoxContainer = $CenterContainer/Panel/Pad/VBox/Body/OptionsColumn/HairRow
-@onready var cloak_row: HBoxContainer = $CenterContainer/Panel/Pad/VBox/Body/OptionsColumn/CloakRow
-@onready var charm_row: HBoxContainer = $CenterContainer/Panel/Pad/VBox/Body/OptionsColumn/CharmRow
-
+@onready var cards_row: HBoxContainer = $CenterContainer/Panel/Pad/VBox/CardsRow
+@onready var detail_card: PanelContainer = $CenterContainer/Panel/Pad/VBox/DetailCard
+@onready var hero_title: Label = $CenterContainer/Panel/Pad/VBox/DetailCard/HBox/InfoVBox/HeroTitle
+@onready var hero_desc: Label = $CenterContainer/Panel/Pad/VBox/DetailCard/HBox/InfoVBox/HeroDesc
+@onready var preview_spr: AnimatedSprite2D = $CenterContainer/Panel/Pad/VBox/DetailCard/HBox/PreviewWrap/PreviewSpr
+@onready var swatch_row: HBoxContainer = $CenterContainer/Panel/Pad/VBox/DetailCard/HBox/InfoVBox/SwatchRow
 @onready var back_btn: Button = $CenterContainer/Panel/Pad/VBox/Footer/BackButton
 @onready var start_btn: Button = $CenterContainer/Panel/Pad/VBox/Footer/StartButton
 
-var _skin_idx: int = 0
-var _hair_idx: int = 0
-var _cloak_idx: int = 0
-var _charm_idx: int = 0
-var _facing_idx: int = 0
-
-var _skin_buttons: Array[Button] = []
-var _hair_buttons: Array[Button] = []
-var _cloak_buttons: Array[Button] = []
-var _charm_buttons: Array[Button] = []
+var _selected_hero: int = 0
+var _card_wraps: Array[TextureButton] = []
+var _hero_frames: Array[SpriteFrames] = []
 var _shader_mat: ShaderMaterial = null
-
-const FACING_ANIMS: Array[StringName] = [&"walk_down", &"walk_right", &"walk_up", &"walk_left"]
-const FACING_LABELS: Array[String] = ["Front", "Side", "Back", "Left"]
 
 
 func _ready() -> void:
-	preview_frame.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(6.0, 4.0, Color(0.95, 0.92, 0.88, 1.0)))
-
-	_setup_preview_sprite()
-	_build_swatches()
-	_style_labels()
-
-	_skin_idx = GameConfig.skin_index
-	_hair_idx = GameConfig.hair_index
-	_cloak_idx = GameConfig.cloak_index
-	_charm_idx = GameConfig.starter_charm_index
-
-	turn_btn.pressed.connect(_on_turn_pressed)
-	back_btn.pressed.connect(_on_back_pressed)
-	start_btn.pressed.connect(_on_start_pressed)
-	_refresh_selection()
-
-
-func open_creator() -> void:
-	_skin_idx = GameConfig.skin_index
-	_hair_idx = GameConfig.hair_index
-	_cloak_idx = GameConfig.cloak_index
-	_charm_idx = GameConfig.starter_charm_index
-	_refresh_selection()
-	visible = true
-
-
-func _setup_preview_sprite() -> void:
-	var frames := SpriteFrames.new()
-	var dirs: Array[Array] = [
-		[&"walk_down", 0],
-		[&"walk_up", 1],
-		[&"walk_right", 2],
-	]
-	for entry in dirs:
-		var anim_name: StringName = entry[0] as StringName
-		var row_i: int = int(entry[1])
-		frames.add_animation(anim_name)
-		frames.set_animation_speed(anim_name, 5.5)
-		frames.set_animation_loop(anim_name, true)
-		for col_i in range(4):
-			var tex_path: String = "res://assets/art_sliced/characters/m0_06/r%d_c%d.png" % [row_i, col_i]
-			var tex: Texture2D = load(tex_path) as Texture2D
-			if tex != null:
-				frames.add_frame(anim_name, tex)
-
-	preview_sprite.sprite_frames = frames
-	preview_sprite.play(&"walk_down")
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	detail_card.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(8.0, 4.0))
+	TidewoodUITheme.style_label(header_label, 9, TidewoodUITheme.COL_GOLD, 2)
+	TidewoodUITheme.style_parchment_label(hero_title, 7, Color("#4A2610"))
+	TidewoodUITheme.style_parchment_label(hero_desc, 5)
+	TidewoodUITheme.style_small_button(back_btn, TidewoodUITheme.COL_BRASS, false, 12.0, 2.0)
+	TidewoodUITheme.style_small_button(start_btn, TidewoodUITheme.COL_GOLD, true, 12.0, 2.0)
+	back_btn.add_theme_font_size_override("font_size", 6)
+	start_btn.add_theme_font_size_override("font_size", 6)
 
 	var shader: Shader = load("res://shaders/survivor_palette_swap.gdshader") as Shader
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = shader
-	preview_sprite.material = _shader_mat
+
+	_build_preview_frames()
+	_build_hero_cards()
+	_build_cloak_swatches()
+
+	back_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_back()
+		visible = false
+		cancelled.emit()
+	)
+	start_btn.pressed.connect(_on_start_pressed)
+
+	_selected_hero = GameConfig.active_hero_index
+	_refresh_selection()
 
 
-func _add_wood_swatch_frame(btn: Button) -> void:
-	var fr := TextureRect.new()
-	fr.name = "WoodFrame"
-	fr.texture = TidewoodUITheme.TEX_SWATCH_FRAME
-	fr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fr.stretch_mode = TextureRect.STRETCH_SCALE
-	fr.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fr.offset_left = -2
-	fr.offset_top = -2
-	fr.offset_right = 2
-	fr.offset_bottom = 2
-	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(fr)
+func open_creator() -> void:
+	_selected_hero = GameConfig.active_hero_index
+	_refresh_selection()
+	visible = true
 
 
-func _build_swatches() -> void:
-	for i in range(GameConfig.SKIN_PRESETS.size()):
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(24, 20)
-		btn.tooltip_text = str(GameConfig.SKIN_PRESETS[i]["name"])
-		_add_wood_swatch_frame(btn)
+func _build_preview_frames() -> void:
+	_hero_frames.clear()
+	# 0: Coastal Survivor (M0-06)
+	var f0 := SpriteFrames.new()
+	f0.add_animation(&"idle")
+	f0.set_animation_speed(&"idle", 8.0)
+	for c in range(4):
+		f0.add_frame(&"idle", load("res://assets/art_sliced/characters/m0_06/r0_c%d.png" % c) as Texture2D)
+	_hero_frames.append(f0)
+	# 1: Starlight Witch (H0-01 row 0 hover, 10 FPS)
+	var f1 := SpriteFrames.new()
+	f1.add_animation(&"idle")
+	f1.set_animation_speed(&"idle", 10.0)
+	for c in range(6):
+		f1.add_frame(&"idle", load("res://assets/art_sliced/characters/h0_01/r0_c%d.png" % c) as Texture2D)
+	_hero_frames.append(f1)
+	# 2: White Fox Spy (H0-02 row 0 idle/gun spin, 10 FPS)
+	var f2 := SpriteFrames.new()
+	f2.add_animation(&"idle")
+	f2.set_animation_speed(&"idle", 10.0)
+	for c in range(6):
+		f2.add_frame(&"idle", load("res://assets/art_sliced/characters/h0_02/r0_c%d.png" % c) as Texture2D)
+	_hero_frames.append(f2)
+	# 3: Red Panda Shinobi (H0-03 row 0 dagger twirl, 11 FPS)
+	var f3 := SpriteFrames.new()
+	f3.add_animation(&"idle")
+	f3.set_animation_speed(&"idle", 11.0)
+	for c in range(6):
+		f3.add_frame(&"idle", load("res://assets/art_sliced/characters/h0_03/r0_c%d.png" % c) as Texture2D)
+	_hero_frames.append(f3)
+
+
+func _build_hero_cards() -> void:
+	_card_wraps.clear()
+	for ch in cards_row.get_children():
+		ch.queue_free()
+
+	for i in range(GameConfig.HERO_DEFS.size()):
+		var hd: Dictionary = GameConfig.HERO_DEFS[i]
+		var btn := TextureButton.new()
+		btn.custom_minimum_size = Vector2(78, 92)
+		btn.ignore_texture_size = true
+		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		btn.texture_normal = CARD_NEUTRAL
+
+		var vb := VBoxContainer.new()
+		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vb.offset_left = 6
+		vb.offset_top = 8
+		vb.offset_right = -6
+		vb.offset_bottom = -8
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 2)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(vb)
+
+		var port := TextureRect.new()
+		port.custom_minimum_size = Vector2(44, 44)
+		port.texture = load(str(hd["portrait"])) as Texture2D
+		port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		port.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(port)
+
+		var nm := Label.new()
+		nm.text = str(hd["name"]).replace("Coastal ", "").replace("Starlight ", "").replace("White ", "").replace("Red Panda ", "Panda ")
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		TidewoodUITheme.style_parchment_label(nm, 6, TidewoodUITheme.COL_PARCHMENT_INK)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(nm)
+
+		var emb := TextureRect.new()
+		emb.custom_minimum_size = Vector2(18, 18)
+		emb.texture = load(str(hd["emblem"])) as Texture2D
+		emb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(emb)
+
+		var cap_i: int = i
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_ui_tap()
-			_skin_idx = i
+			_selected_hero = cap_i
 			_refresh_selection()
 		)
-		skin_row.add_child(btn)
-		_skin_buttons.append(btn)
+		cards_row.add_child(btn)
+		_card_wraps.append(btn)
 
-	for i in range(GameConfig.HAIR_PRESETS.size()):
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(24, 20)
-		btn.tooltip_text = str(GameConfig.HAIR_PRESETS[i]["name"])
-		_add_wood_swatch_frame(btn)
-		btn.pressed.connect(func() -> void:
-			AudioManager.play_ui_tap()
-			_hair_idx = i
-			_refresh_selection()
-		)
-		hair_row.add_child(btn)
-		_hair_buttons.append(btn)
 
+func _build_cloak_swatches() -> void:
+	for ch in swatch_row.get_children():
+		ch.queue_free()
+	var lbl := Label.new()
+	lbl.text = "Cloak:"
+	TidewoodUITheme.style_parchment_label(lbl, 5)
+	swatch_row.add_child(lbl)
 	for i in range(GameConfig.CLOAK_PRESETS.size()):
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(24, 20)
-		btn.tooltip_text = str(GameConfig.CLOAK_PRESETS[i]["name"])
-		_add_wood_swatch_frame(btn)
-		btn.pressed.connect(func() -> void:
+		var sb := TidewoodUITheme.make_swatch_style(GameConfig.CLOAK_PRESETS[i]["color"] as Color, false)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(16, 12)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		var ci: int = i
+		b.pressed.connect(func() -> void:
 			AudioManager.play_ui_tap()
-			_cloak_idx = i
-			_refresh_selection()
+			GameConfig.set_appearance(GameConfig.skin_index, GameConfig.hair_index, ci, GameConfig.starter_charm_index)
+			GameConfig.apply_survivor_shader(_shader_mat)
 		)
-		cloak_row.add_child(btn)
-		_cloak_buttons.append(btn)
-
-	for i in range(GameConfig.STARTER_CHARMS.size()):
-		var charm: Dictionary = GameConfig.STARTER_CHARMS[i]
-		var slot := Button.new()
-		slot.custom_minimum_size = Vector2(30, 30)
-		slot.tooltip_text = str(charm["name"])
-		var ic := TextureRect.new()
-		ic.texture = load(str(charm["icon"])) as Texture2D
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ic.offset_left = 4
-		ic.offset_top = 4
-		ic.offset_right = -4
-		ic.offset_bottom = -4
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(ic)
-		slot.pressed.connect(func() -> void:
-			AudioManager.play_ui_tap()
-			_charm_idx = i
-			_refresh_selection()
-		)
-		charm_row.add_child(slot)
-		_charm_buttons.append(slot)
-
-
-func _style_labels() -> void:
-	for lbl_node in find_children("*", "Label", true, false):
-		var lbl: Label = lbl_node as Label
-		if lbl != null:
-			TidewoodUITheme.style_label(lbl, 7, TidewoodUITheme.COL_CREAM, 1)
-	TidewoodUITheme.style_label(header_label, 9, TidewoodUITheme.COL_GOLD, 2)
-	TidewoodUITheme.style_label(charm_name_label, 7, TidewoodUITheme.COL_GOLD, 1)
-	TidewoodUITheme.style_label(charm_desc_label, 6, TidewoodUITheme.COL_SURF, 1)
-	TidewoodUITheme.style_small_button(turn_btn, TidewoodUITheme.COL_BRASS, false, 6.0, 2.0)
-	TidewoodUITheme.style_small_button(back_btn, TidewoodUITheme.COL_BRASS, false, 8.0, 2.0)
-	TidewoodUITheme.style_small_button(start_btn, TidewoodUITheme.COL_GOLD, true, 8.0, 2.0)
+		swatch_row.add_child(b)
 
 
 func _refresh_selection() -> void:
-	for i in range(_skin_buttons.size()):
-		var c: Color = GameConfig.SKIN_PRESETS[i]["color"] as Color
-		var sb: StyleBoxFlat = TidewoodUITheme.make_swatch_style(c, i == _skin_idx)
-		_skin_buttons[i].add_theme_stylebox_override("normal", sb)
-		_skin_buttons[i].add_theme_stylebox_override("hover", sb)
-		_skin_buttons[i].add_theme_stylebox_override("pressed", sb)
-		_skin_buttons[i].add_theme_stylebox_override("focus", sb)
-		var fr: TextureRect = _skin_buttons[i].get_node("WoodFrame") as TextureRect
-		fr.modulate = Color(1.25, 1.15, 0.85, 1.0) if i == _skin_idx else Color.WHITE
+	for i in range(_card_wraps.size()):
+		_card_wraps[i].texture_normal = CARD_ACTIVE if i == _selected_hero else CARD_NEUTRAL
+		_card_wraps[i].modulate = Color.WHITE if i == _selected_hero else Color(0.88, 0.85, 0.82, 0.92)
 
-	for i in range(_hair_buttons.size()):
-		var c: Color = GameConfig.HAIR_PRESETS[i]["color"] as Color
-		var sb: StyleBoxFlat = TidewoodUITheme.make_swatch_style(c, i == _hair_idx)
-		_hair_buttons[i].add_theme_stylebox_override("normal", sb)
-		_hair_buttons[i].add_theme_stylebox_override("hover", sb)
-		_hair_buttons[i].add_theme_stylebox_override("pressed", sb)
-		_hair_buttons[i].add_theme_stylebox_override("focus", sb)
-		var fr: TextureRect = _hair_buttons[i].get_node("WoodFrame") as TextureRect
-		fr.modulate = Color(1.25, 1.15, 0.85, 1.0) if i == _hair_idx else Color.WHITE
+	var hd: Dictionary = GameConfig.HERO_DEFS[_selected_hero]
+	hero_title.text = "%s  ·  %s" % [str(hd["name"]), str(hd["role"])]
+	hero_desc.text = str(hd["desc"])
+	swatch_row.visible = (_selected_hero == 0)
 
-	for i in range(_cloak_buttons.size()):
-		var c: Color = GameConfig.CLOAK_PRESETS[i]["color"] as Color
-		var sb: StyleBoxFlat = TidewoodUITheme.make_swatch_style(c, i == _cloak_idx)
-		_cloak_buttons[i].add_theme_stylebox_override("normal", sb)
-		_cloak_buttons[i].add_theme_stylebox_override("hover", sb)
-		_cloak_buttons[i].add_theme_stylebox_override("pressed", sb)
-		_cloak_buttons[i].add_theme_stylebox_override("focus", sb)
-		var fr: TextureRect = _cloak_buttons[i].get_node("WoodFrame") as TextureRect
-		fr.modulate = Color(1.25, 1.15, 0.85, 1.0) if i == _cloak_idx else Color.WHITE
-
-	for i in range(_charm_buttons.size()):
-		TidewoodUITheme.style_slot_button(_charm_buttons[i], i == _charm_idx, i != _charm_idx)
-
-	var active_charm: Dictionary = GameConfig.STARTER_CHARMS[_charm_idx]
-	charm_name_label.text = str(active_charm["name"])
-	charm_desc_label.text = str(active_charm["desc"])
-
-	if _shader_mat != null:
-		_shader_mat.set_shader_parameter("skin_target_color", GameConfig.SKIN_PRESETS[_skin_idx]["color"])
-		_shader_mat.set_shader_parameter("hair_target_color", GameConfig.HAIR_PRESETS[_hair_idx]["color"])
-		_shader_mat.set_shader_parameter("cloak_target_color", GameConfig.CLOAK_PRESETS[_cloak_idx]["color"])
-
-
-func _on_turn_pressed() -> void:
-	AudioManager.play_ui_tap()
-	_facing_idx = (_facing_idx + 1) % FACING_ANIMS.size()
-	var anim: StringName = FACING_ANIMS[_facing_idx]
-	if anim == &"walk_left":
-		preview_sprite.flip_h = true
-		preview_sprite.play(&"walk_right")
-	else:
-		preview_sprite.flip_h = false
-		preview_sprite.play(anim)
-	turn_btn.text = "Turn (%s)" % FACING_LABELS[_facing_idx]
-
-
-func _on_back_pressed() -> void:
-	AudioManager.play_ui_tap()
-	visible = false
-	cancelled.emit()
+	preview_spr.sprite_frames = _hero_frames[_selected_hero]
+	preview_spr.material = _shader_mat if _selected_hero == 0 else null
+	if _selected_hero == 0:
+		GameConfig.apply_survivor_shader(_shader_mat)
+	preview_spr.play(&"idle")
 
 
 func _on_start_pressed() -> void:
-	AudioManager.play_ui_tap()
-	GameConfig.set_appearance(_skin_idx, _hair_idx, _cloak_idx, _charm_idx)
+	AudioManager.play_sfx("ui_toast", -9.0, false)
+	GameConfig.set_hero(_selected_hero)
 	GameConfig.set_outfit(-1)
 	GameConfig.next_scene_path = "res://scenes/world/m0_coastal_slice.tscn"
 	visible = false

@@ -64,17 +64,16 @@ text = "OLD SALT MERCHANT"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="CloseBtn" type="Button" parent="CenterContainer/Panel"]
+[node name="CloseBtn" type="TextureButton" parent="CenterContainer/Panel"]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -38.0
+offset_left = -40.0
 offset_top = 4.0
-offset_right = -21.0
-offset_bottom = 20.0
+offset_right = -20.0
+offset_bottom = 24.0
 grow_horizontal = 0
-text = "X"
 
 [node name="Pad" type="MarginContainer" parent="CenterContainer/Panel"]
 layout_mode = 1

@@ -9,7 +9,7 @@ signal action_feedback(msg: String)
 const TEX_COIN: Texture2D = preload("res://assets/art_sliced/ui/ui_09/r0_c3.png")
 
 @onready var header_label: Label = $CenterContainer/Panel/HeaderLabel
-@onready var close_btn: Button = $CenterContainer/Panel/CloseBtn
+@onready var close_btn: TextureButton = $CenterContainer/Panel/CloseBtn
 @onready var portrait_tex: TextureRect = $CenterContainer/Panel/Pad/VBox/TopRow/PortraitFrame/Portrait
 @onready var greeting_lbl: Label = $CenterContainer/Panel/Pad/VBox/TopRow/GreetingLbl
 @onready var coin_lbl: Label = $CenterContainer/Panel/Pad/VBox/TopRow/CoinWrap/HBox/CoinLbl
@@ -31,9 +31,9 @@ func _ready() -> void:
 	TidewoodUITheme.style_label(header_label, 9, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_label(greeting_lbl, 6, TidewoodUITheme.COL_CREAM, 1)
 	TidewoodUITheme.style_label(coin_lbl, 7, TidewoodUITheme.COL_GOLD, 2)
-	TidewoodUITheme.style_mini_tab(close_btn, false, true)
-	close_btn.add_theme_font_size_override("font_size", 6)
-	TidewoodUITheme.style_small_button(trader_switch_btn, TidewoodUITheme.COL_BRASS, false, 5.0, 1.0)
+	TidewoodUITheme.style_brass_close_btn(close_btn)
+	TidewoodUITheme.style_small_button(trader_switch_btn, TidewoodUITheme.COL_BRASS, false, 12.0, 2.0)
+	trader_switch_btn.custom_minimum_size = Vector2(72, 22)
 	trader_switch_btn.add_theme_font_size_override("font_size", 5)
 
 	close_btn.pressed.connect(func() -> void:
@@ -135,16 +135,16 @@ func _build_row(ed: Dictionary) -> Control:
 	hb.add_child(p_lbl)
 
 	var act := Button.new()
-	act.custom_minimum_size = Vector2(52, 20)
+	act.custom_minimum_size = Vector2(64, 22)
 	act.add_theme_font_size_override("font_size", 5)
 	if sold_out:
 		act.text = "Owned"
 		act.disabled = true
-		TidewoodUITheme.style_small_button(act, TidewoodUITheme.COL_BRASS, false, 4.0, 1.0)
+		TidewoodUITheme.style_small_button(act, TidewoodUITheme.COL_BRASS, false, 12.0, 2.0)
 	elif _active_tab == "sell":
 		act.text = "Sell"
 		act.disabled = owned < qty
-		TidewoodUITheme.style_small_button(act, TidewoodUITheme.COL_GOLD, owned >= qty, 4.0, 1.0)
+		TidewoodUITheme.style_small_button(act, TidewoodUITheme.COL_GOLD, owned >= qty, 12.0, 2.0)
 		act.pressed.connect(func() -> void:
 			AudioManager.play_craft_done()
 			var res: Dictionary = TraderCatalog.sell_item(item_id, qty, price)
@@ -154,7 +154,7 @@ func _build_row(ed: Dictionary) -> Control:
 	else:
 		act.text = "Buy"
 		act.disabled = SaveManager.coins < price
-		TidewoodUITheme.style_small_button(act, TidewoodUITheme.COL_GOLD, SaveManager.coins >= price, 4.0, 1.0)
+		TidewoodUITheme.style_small_button(act, TidewoodUITheme.COL_GOLD, SaveManager.coins >= price, 12.0, 2.0)
 		act.pressed.connect(func() -> void:
 			AudioManager.play_craft_done()
 			var res: Dictionary = TraderCatalog.buy_item(item_id, qty, price, rare_id)

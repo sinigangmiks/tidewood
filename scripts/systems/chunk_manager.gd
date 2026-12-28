@@ -271,6 +271,17 @@ static func hash_chunk_seed(base_seed: int, cx: int, cy: int = 0) -> int:
 	return h if h > 0 else 1
 
 
+static func get_difficulty_tier(world_pos: Vector2) -> float:
+	# Starter Cove (1.0x) -> Deep Forest/Marsh (2.5x) -> Sea Cave/Outer Landmarks (5.0x)
+	var hearth_pos := Vector2(float(CAMP_HEARTH_TILE.x * TILE_PX), float(CAMP_HEARTH_TILE.y * TILE_PX))
+	var dist_tiles: float = world_pos.distance_to(hearth_pos) / float(TILE_PX)
+	if dist_tiles <= 18.0:
+		return 1.0
+	if dist_tiles <= 44.0:
+		return lerpf(1.0, 2.5, (dist_tiles - 18.0) / 26.0)
+	return lerpf(2.5, 5.0, clampf((dist_tiles - 44.0) / 40.0, 0.0, 1.0))
+
+
 static func _can_place(tile: Vector2i, occupied: Dictionary, min_spacing: int, is_camp_chunk: bool) -> bool:
 	if is_camp_chunk and tile.x >= 16 and tile.x <= 24 and tile.y >= 4 and tile.y <= 12:
 		return false

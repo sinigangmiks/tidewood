@@ -3,13 +3,15 @@ extends Node2D
 
 ## Adult coastal companion AI for Ollie (cat), Fenn (heterochromia cat),
 ## Chubby (floppy-eared dog), and Forest Wisp (unshaded spirit, zero extra PointLight2D).
-## Uses M4-02, redone v2 M4-05, redone v2 M4-06, and ADD-05 overhead emote bubbles.
+## Upgraded v1.0.0: smooth 10-12 FPS 6-frame loops (M4-11/M4-12/M4-13/M4-15),
+## M4-10 combat/water poses, M4-14 multi-pet social cuddle scenes, Pet Whistle summon,
+## and ~35% smaller ADD-05 overhead emote bubbles so camp stays crisp and cozy.
 
 signal chore_deposited(companion_id: String, item_id: String, qty: int)
 signal threat_alerted(companion_id: String, enemy_pos: Vector2)
 signal healed_player(amount: float)
 
-enum State { IDLE, FOLLOW, CHORE_FETCH, CHORE_DEPOSIT, ALERT, PLAY, NAP, HEAL }
+enum State { IDLE, FOLLOW, CHORE_FETCH, CHORE_DEPOSIT, ALERT, PLAY, NAP, HEAL, CUDDLE }
 
 const EMOTE_HEART: String = "res://assets/art_sliced/ui/add_05/r1_c0.png"
 const EMOTE_ALERT: String = "res://assets/art_sliced/ui/add_05/r1_c1.png"
@@ -53,13 +55,14 @@ func setup(cid: String, start_pos: Vector2, camp_home: Vector2, seed_offset: int
 
 	_shadow = Sprite2D.new()
 	_shadow.texture = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
-	_shadow.modulate = Color(1, 1, 1, 0.45 if companion_id != "wisp" else 0.22)
-	_shadow.scale = Vector2(0.85, 0.72)
+	_shadow.modulate = Color(1, 1, 1, 0.42 if companion_id != "wisp" else 0.18)
+	_shadow.scale = Vector2(0.82, 0.68)
 	_shadow.z_index = -1
 	add_child(_shadow)
 
 	_spr = AnimatedSprite2D.new()
 	_spr.sprite_frames = _build_frames(companion_id)
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.offset = Vector2(0, -14 if companion_id != "wisp" else -16)
 	_spr.scale = Vector2(0.86, 0.86) if companion_id == "chubby" else Vector2(0.82, 0.82)
 	if companion_id == "wisp":
@@ -70,8 +73,9 @@ func setup(cid: String, start_pos: Vector2, camp_home: Vector2, seed_offset: int
 	_spr.play(&"idle")
 
 	_emote = Sprite2D.new()
-	_emote.position = Vector2(0, -30)
-	_emote.scale = Vector2(0.32, 0.32)
+	_emote.position = Vector2(0, -26)
+	_emote.scale = Vector2(0.21, 0.21) # ~35% smaller than v0.5.0 (0.32 -> 0.21)
+	_emote.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_emote.z_index = 6
 	var e_mat := CanvasItemMaterial.new()
 	e_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -94,6 +98,8 @@ func get_state_label() -> String:
 			return "Playing"
 		State.NAP:
 			return "Napping"
+		State.CUDDLE:
+			return "Cuddling"
 		State.HEAL:
 			return "Healing"
 		State.FOLLOW:
@@ -106,6 +112,22 @@ func set_play_partner(partner: Node2D) -> void:
 	_play_partner = partner
 
 
+func summon_to(target_world_pos: Vector2) -> void:
+	state = State.FOLLOW
+	_target_pos = target_world_pos
+	_state_timer = 3.2
+	show_emote(EMOTE_HEART, 2.0)
+	_play_if_needed(&"run")
+	AudioManager.play_pet_sound(companion_id)
+
+
+func enter_cuddle_pose(duration: float = 4.5) -> void:
+	state = State.CUDDLE
+	_state_timer = duration
+	_play_if_needed(&"cuddle")
+	show_emote(EMOTE_HEART, 2.8)
+
+
 func force_chore_demo(target_world_pos: Vector2, emote_path: String = "") -> void:
 	state = State.CHORE_FETCH
 	_target_pos = target_world_pos
@@ -115,7 +137,7 @@ func force_chore_demo(target_world_pos: Vector2, emote_path: String = "") -> voi
 		show_emote(emote_path, 4.0)
 
 
-func show_emote(tex_path: String, duration: float = 2.6) -> void:
+func show_emote(tex_path: String, duration: float = 2.4) -> void:
 	if _emote == null:
 		return
 	_emote.texture = load(tex_path) as Texture2D
@@ -128,7 +150,6 @@ func execute_deposit_into_camp(camp_tile: Vector2i = ChunkManager.CAMP_HEARTH_TI
 		_pick_chore_cargo()
 	var item_id: String = _carrying_item
 	var qty: int = _carrying_qty
-	# Deposit directly into nearest camp Storage Chest if one exists; otherwise player backpack
 	var deposited_to_chest: bool = false
 	for k_var in SaveManager.placed_structures.keys():
 		var st: Dictionary = SaveManager.placed_structures[k_var] as Dictionary
@@ -149,7 +170,7 @@ func execute_deposit_into_camp(camp_tile: Vector2i = ChunkManager.CAMP_HEARTH_TI
 func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_night: bool) -> void:
 	_bob_t += delta * 3.8
 	_heal_cd = maxf(0.0, _heal_cd - delta)
-	if companion_id == "wisp":
+	if companion_id == "wisp" and _spr != null:
 		_spr.position.y = sin(_bob_t) * 2.5
 
 	if _emote_timer > 0.0:
@@ -166,7 +187,7 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 				state = State.ALERT
 				_state_timer = 1.8
 				show_emote(EMOTE_ALERT, 1.8)
-				_spr.play(&"alert")
+				_play_if_needed(&"alert")
 				threat_alerted.emit(companion_id, e_pos)
 			_spr.flip_h = e_pos.x < position.x
 			return
@@ -177,12 +198,12 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 		state = State.HEAL
 		_state_timer = 1.4
 		SaveManager.player_hp = clampf(SaveManager.player_hp + 6.0, 0.0, 100.0)
-		_spr.play(&"heal")
+		_play_if_needed(&"heal")
 		show_emote(EMOTE_HEART, 1.6)
 		healed_player.emit(6.0)
 		return
 
-	# 3. Follow player if they wander far from camp (>110px)
+	# 3. Follow player if they wander far from camp (>120px)
 	var dist_player: float = position.distance_to(player_pos)
 	if dist_player > 120.0 and state != State.FOLLOW:
 		state = State.FOLLOW
@@ -193,14 +214,14 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 		State.FOLLOW:
 			var offset := Vector2(-22 if companion_id == "ollie" else (22 if companion_id == "fenn" else -12), 14 if companion_id == "chubby" else -8)
 			var dest: Vector2 = player_pos + offset
-			_move_toward(dest, 78.0 if companion_id != "wisp" else 92.0, delta)
-			_play_if_needed(&"walk")
+			_move_toward(dest, 84.0 if companion_id != "wisp" else 96.0, delta)
+			_play_if_needed(&"run")
 			if position.distance_to(dest) < 16.0:
 				state = State.IDLE
 				_state_timer = 2.4
-				_spr.play(&"idle")
+				_play_if_needed(&"idle")
 		State.CHORE_FETCH:
-			_move_toward(_target_pos, 46.0 if companion_id != "wisp" else 56.0, delta)
+			_move_toward(_target_pos, 48.0 if companion_id != "wisp" else 58.0, delta)
 			_play_chore_anim()
 			if position.distance_to(_target_pos) < 10.0 or _state_timer <= 0.0:
 				_pick_chore_cargo()
@@ -208,22 +229,27 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 				_target_pos = _find_chest_or_home()
 				_state_timer = 4.5
 		State.CHORE_DEPOSIT:
-			_move_toward(_target_pos, 48.0 if companion_id != "wisp" else 58.0, delta)
+			_move_toward(_target_pos, 50.0 if companion_id != "wisp" else 60.0, delta)
 			_play_if_needed(&"deposit")
 			if position.distance_to(_target_pos) < 16.0 or _state_timer <= 0.0:
 				execute_deposit_into_camp()
 				state = State.IDLE
 				_state_timer = _rng.randf_range(2.8, 4.5)
-				_spr.play(&"idle")
+				_play_if_needed(&"idle")
 				show_emote(EMOTE_HEART, 1.5)
 		State.NAP:
 			_play_if_needed(&"nap")
 			if _state_timer <= 0.0:
 				state = State.IDLE
 				_state_timer = 2.5
+		State.CUDDLE:
+			_play_if_needed(&"cuddle")
+			if _state_timer <= 0.0:
+				state = State.IDLE
+				_state_timer = 2.8
 		State.PLAY:
 			if _play_partner != null and is_instance_valid(_play_partner):
-				_move_toward(_play_partner.position + Vector2(14, 0), 40.0, delta)
+				_move_toward(_play_partner.position + Vector2(14, 0), 44.0, delta)
 			_play_if_needed(&"play")
 			if _state_timer <= 0.0:
 				state = State.IDLE
@@ -232,7 +258,7 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 			if _state_timer <= 0.0:
 				state = State.IDLE
 				_state_timer = 2.2
-				_spr.play(&"idle")
+				_play_if_needed(&"idle")
 		_:
 			_play_if_needed(&"idle")
 			if _state_timer <= 0.0:
@@ -240,13 +266,13 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 
 
 func _choose_next_camp_activity(is_night: bool) -> void:
-	if is_night and _rng.randf() < 0.35:
-		state = State.NAP
+	if is_night and _rng.randf() < 0.40:
+		state = State.CUDDLE if (_rng.randf() < 0.5 and companion_id != "wisp") else State.NAP
 		_state_timer = _rng.randf_range(3.5, 5.5)
-		show_emote(EMOTE_ZZZ, 2.8)
+		show_emote(EMOTE_ZZZ, 2.5)
 		return
 	var roll: float = _rng.randf()
-	if roll < 0.58:
+	if roll < 0.54:
 		state = State.CHORE_FETCH
 		var angle: float = _rng.randf_range(0.0, TAU)
 		var rad: float = _rng.randf_range(26.0, 56.0)
@@ -255,22 +281,18 @@ func _choose_next_camp_activity(is_night: bool) -> void:
 	elif roll < 0.78 and companion_id != "wisp":
 		state = State.PLAY
 		_state_timer = 2.8
-		show_emote(EMOTE_PLAY, 2.2)
+		show_emote(EMOTE_PLAY, 2.0)
 	else:
 		state = State.NAP
 		_state_timer = 3.0
-		show_emote(EMOTE_ZZZ, 2.2)
+		show_emote(EMOTE_ZZZ, 2.0)
 
 
 func _pick_chore_cargo() -> void:
 	match companion_id:
 		"ollie":
-			if _rng.randf() < 0.45:
-				_carrying_item = "raw_fish"
-				_carrying_qty = 1
-			else:
-				_carrying_item = "driftwood"
-				_carrying_qty = 1
+			_carrying_item = "raw_fish" if _rng.randf() < 0.45 else "driftwood"
+			_carrying_qty = 1
 		"fenn":
 			_carrying_item = "berries"
 			_carrying_qty = 1
@@ -310,50 +332,69 @@ func _play_if_needed(anim: StringName) -> void:
 			_spr.play(anim)
 
 
-func _add_seq(f: SpriteFrames, anim: StringName, paths: Array[String], fps: float = 4.0) -> void:
+func _add_seq(f: SpriteFrames, anim: StringName, paths: Array[String], fps: float = 10.0) -> void:
 	f.add_animation(anim)
 	f.set_animation_loop(anim, true)
 	f.set_animation_speed(anim, fps)
 	for p in paths:
-		var tx: Texture2D = load(p) as Texture2D
-		if tx != null:
-			f.add_frame(anim, tx)
+		if ResourceLoader.exists(p):
+			var tx: Texture2D = load(p) as Texture2D
+			if tx != null:
+				f.add_frame(anim, tx)
+
+
+func _add_row6(f: SpriteFrames, anim: StringName, sheet_dir: String, row: int, fps: float = 11.0) -> void:
+	var paths: Array[String] = []
+	for c in range(6):
+		paths.append("res://assets/art_sliced/characters/%s/r%d_c%d.png" % [sheet_dir, row, c])
+	_add_seq(f, anim, paths, fps)
 
 
 func _build_frames(cid: String) -> SpriteFrames:
 	var f := SpriteFrames.new()
 	match cid:
 		"ollie":
-			_add_seq(f, &"idle", ["res://assets/art_sliced/characters/m4_02/r0_c0.png", "res://assets/art_sliced/characters/m4_02/r0_c9.png"], 1.5)
-			_add_seq(f, &"walk", ["res://assets/art_sliced/characters/m4_02/r0_c1.png", "res://assets/art_sliced/characters/m4_02/r0_c2.png", "res://assets/art_sliced/characters/m4_02/r0_c3.png", "res://assets/art_sliced/characters/m4_02/r0_c4.png"], 6.0)
-			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r0_c0.png", "res://assets/art_sliced/characters/m4_06/r0_c1.png"], 3.0)
-			_add_seq(f, &"fish", ["res://assets/art_sliced/characters/m4_05/r0_c0.png", "res://assets/art_sliced/characters/m4_05/r0_c1.png", "res://assets/art_sliced/characters/m4_05/r0_c2.png", "res://assets/art_sliced/characters/m4_05/r0_c3.png"], 2.8)
-			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r0_c1.png", "res://assets/art_sliced/characters/m4_06/r0_c2.png"], 2.5)
-			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_06/r0_c3.png"], 1.0)
-			_add_seq(f, &"play", ["res://assets/art_sliced/characters/m4_02/r0_c6.png", "res://assets/art_sliced/characters/m4_02/r0_c7.png"], 3.5)
-			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_02/r0_c5.png"], 2.0)
+			# Smooth 10-12 FPS 6-frame M4-11 + M4-10 combat + M4-14 cuddle
+			_add_row6(f, &"walk", "m4_11", 0, 11.0)
+			_add_row6(f, &"run", "m4_11", 1, 12.0)
+			_add_row6(f, &"idle", "m4_11", 2, 10.0)
+			_add_row6(f, &"play", "m4_11", 3, 11.0)
+			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r0_c0.png", "res://assets/art_sliced/characters/m4_06/r0_c1.png"], 4.0)
+			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r0_c1.png", "res://assets/art_sliced/characters/m4_06/r0_c2.png"], 4.0)
+			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_10/r0_c0.png", "res://assets/art_sliced/characters/m4_10/r0_c1.png"], 6.0)
+			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_10/r0_c3.png"], 1.5)
+			_add_seq(f, &"cuddle", ["res://assets/art_sliced/characters/m4_14/r0_c0.png", "res://assets/art_sliced/characters/m4_14/r0_c2.png"], 2.5)
 		"fenn":
-			_add_seq(f, &"idle", ["res://assets/art_sliced/characters/m4_02/r1_c0.png", "res://assets/art_sliced/characters/m4_06/r1_c3.png"], 1.5)
-			_add_seq(f, &"walk", ["res://assets/art_sliced/characters/m4_02/r1_c1.png", "res://assets/art_sliced/characters/m4_02/r1_c2.png", "res://assets/art_sliced/characters/m4_02/r1_c3.png", "res://assets/art_sliced/characters/m4_02/r1_c4.png"], 6.0)
-			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r1_c0.png", "res://assets/art_sliced/characters/m4_06/r1_c1.png"], 3.0)
-			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r1_c1.png", "res://assets/art_sliced/characters/m4_06/r1_c2.png"], 2.5)
-			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_05/r1_c2.png"], 2.0)
-			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_02/r1_c9.png"], 1.0)
-			_add_seq(f, &"play", ["res://assets/art_sliced/characters/m4_02/r1_c6.png", "res://assets/art_sliced/characters/m4_02/r1_c7.png"], 3.5)
+			# Smooth 10-12 FPS 6-frame M4-12 + M4-10 + M4-14
+			_add_row6(f, &"walk", "m4_12", 0, 11.0)
+			_add_row6(f, &"run", "m4_12", 1, 12.0)
+			_add_row6(f, &"idle", "m4_12", 2, 10.0)
+			_add_row6(f, &"play", "m4_12", 3, 11.0)
+			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r1_c0.png", "res://assets/art_sliced/characters/m4_06/r1_c1.png"], 4.0)
+			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r1_c1.png", "res://assets/art_sliced/characters/m4_06/r1_c2.png"], 4.0)
+			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_10/r1_c0.png", "res://assets/art_sliced/characters/m4_10/r1_c1.png"], 6.0)
+			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_10/r1_c3.png"], 1.5)
+			_add_seq(f, &"cuddle", ["res://assets/art_sliced/characters/m4_14/r0_c1.png", "res://assets/art_sliced/characters/m4_14/r0_c3.png"], 2.5)
 		"chubby":
-			_add_seq(f, &"idle", ["res://assets/art_sliced/characters/m4_02/r2_c0.png", "res://assets/art_sliced/characters/m4_06/r2_c3.png"], 1.5)
-			_add_seq(f, &"walk", ["res://assets/art_sliced/characters/m4_02/r2_c1.png", "res://assets/art_sliced/characters/m4_02/r2_c2.png", "res://assets/art_sliced/characters/m4_02/r2_c3.png", "res://assets/art_sliced/characters/m4_02/r2_c4.png"], 6.0)
-			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r2_c0.png", "res://assets/art_sliced/characters/m4_06/r2_c1.png"], 3.0)
-			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r2_c1.png", "res://assets/art_sliced/characters/m4_06/r2_c2.png"], 2.5)
-			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_05/r2_c1.png"], 2.0)
-			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_02/r2_c8.png"], 1.0)
-			_add_seq(f, &"play", ["res://assets/art_sliced/characters/m4_02/r2_c6.png", "res://assets/art_sliced/characters/m4_02/r2_c7.png"], 3.5)
+			# Smooth 10-12 FPS 6-frame M4-13 + M4-10 + M4-14
+			_add_row6(f, &"walk", "m4_13", 0, 10.5)
+			_add_row6(f, &"run", "m4_13", 1, 12.0)
+			_add_row6(f, &"idle", "m4_13", 2, 10.0)
+			_add_row6(f, &"play", "m4_13", 3, 11.0)
+			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r2_c0.png", "res://assets/art_sliced/characters/m4_06/r2_c1.png"], 4.0)
+			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r2_c1.png", "res://assets/art_sliced/characters/m4_06/r2_c2.png"], 4.0)
+			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_10/r2_c0.png", "res://assets/art_sliced/characters/m4_10/r2_c1.png"], 6.0)
+			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_10/r2_c3.png"], 1.5)
+			_add_seq(f, &"cuddle", ["res://assets/art_sliced/characters/m4_14/r1_c0.png", "res://assets/art_sliced/characters/m4_14/r1_c1.png"], 2.5)
 		"wisp":
-			_add_seq(f, &"idle", ["res://assets/art_sliced/characters/m4_05/r3_c0.png"], 2.0)
-			_add_seq(f, &"walk", ["res://assets/art_sliced/characters/m4_05/r3_c2.png"], 4.0)
-			_add_seq(f, &"chore", ["res://assets/art_sliced/characters/m4_06/r3_c0.png", "res://assets/art_sliced/characters/m4_06/r3_c1.png"], 2.8)
-			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r3_c2.png"], 2.0)
-			_add_seq(f, &"heal", ["res://assets/art_sliced/characters/m4_05/r3_c1.png", "res://assets/art_sliced/characters/m4_05/r3_c3.png"], 3.0)
-			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_06/r3_c3.png"], 1.0)
-			_add_seq(f, &"play", ["res://assets/art_sliced/characters/m4_05/r3_c2.png", "res://assets/art_sliced/characters/m4_05/r3_c3.png"], 3.5)
+			# Smooth 10-12 FPS 6-frame M4-15
+			_add_row6(f, &"idle", "m4_15", 0, 10.0)
+			_add_row6(f, &"walk", "m4_15", 0, 10.0)
+			_add_row6(f, &"run", "m4_15", 1, 12.0)
+			_add_row6(f, &"chore", "m4_15", 1, 10.0)
+			_add_row6(f, &"deposit", "m4_15", 1, 10.0)
+			_add_row6(f, &"heal", "m4_15", 2, 10.0)
+			_add_row6(f, &"play", "m4_15", 2, 10.0)
+			_add_row6(f, &"nap", "m4_15", 0, 6.0)
+			_add_row6(f, &"cuddle", "m4_15", 2, 8.0)
 	return f

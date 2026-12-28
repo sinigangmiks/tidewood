@@ -43,12 +43,24 @@ func _ready() -> void:
 	)
 	close_btn.pressed.connect(_on_close_pressed)
 
-	slider_master.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"Master", v))
-	slider_music.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"Music", v))
-	slider_ambience.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"Ambience", v))
-	slider_sfx.value_changed.connect(func(v: float) -> void: GameConfig.set_bus_volume_linear(&"SFX", v))
+	slider_master.value_changed.connect(func(v: float) -> void:
+		GameConfig.set_bus_volume_linear(&"Master", v)
+		AudioManager.play_slider_tick()
+	)
+	slider_music.value_changed.connect(func(v: float) -> void:
+		GameConfig.set_bus_volume_linear(&"Music", v)
+		AudioManager.play_slider_tick()
+	)
+	slider_ambience.value_changed.connect(func(v: float) -> void:
+		GameConfig.set_bus_volume_linear(&"Ambience", v)
+		AudioManager.play_slider_tick()
+	)
+	slider_sfx.value_changed.connect(func(v: float) -> void:
+		GameConfig.set_bus_volume_linear(&"SFX", v)
+		AudioManager.play_slider_tick()
+	)
 	debug_bar_toggle.toggled.connect(func(on: bool) -> void:
-		AudioManager.play_ui_tap()
+		AudioManager.play_toggle(on)
 		GameConfig.set_debug_bar_enabled(on)
 	)
 
@@ -85,6 +97,26 @@ func _show_tab(show_updates: bool) -> void:
 
 func _style_controls() -> void:
 	TidewoodUITheme.style_label(title_label, 9, TidewoodUITheme.COL_GOLD, 2)
+	TidewoodUITheme.style_brass_close_btn(close_btn)
+	TidewoodUITheme.style_brass_toggle(debug_bar_toggle)
+	var slider_bg := StyleBoxTexture.new()
+	slider_bg.texture = TidewoodUITheme.TEX_SLIDER_FRAME
+	slider_bg.texture_margin_left = 8.0
+	slider_bg.texture_margin_right = 8.0
+	slider_bg.texture_margin_top = 4.0
+	slider_bg.texture_margin_bottom = 4.0
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color("#D99B43")
+	fill_sb.set_corner_radius_all(2)
+	fill_sb.content_margin_top = 3.0
+	fill_sb.content_margin_bottom = 3.0
+	for sl in [slider_master, slider_music, slider_ambience, slider_sfx]:
+		sl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sl.add_theme_stylebox_override("slider", slider_bg)
+		sl.add_theme_stylebox_override("grabber_area", fill_sb)
+		sl.add_theme_stylebox_override("grabber_area_highlight", fill_sb)
+		sl.add_theme_icon_override("grabber", TidewoodUITheme.TEX_BTN_CHECK_BRASS)
+		sl.add_theme_icon_override("grabber_highlight", TidewoodUITheme.TEX_BTN_CHECK_BRASS)
 	for lbl_node in body_card.find_children("*", "Label", true, false):
 		var lbl: Label = lbl_node as Label
 		if lbl != null:
@@ -92,8 +124,8 @@ func _style_controls() -> void:
 	TidewoodUITheme.style_parchment_label(current_ver_label, 7, Color("#7A3E18"))
 	TidewoodUITheme.style_parchment_label(latest_ver_label, 7, Color("#1F5D6B"))
 	TidewoodUITheme.style_parchment_label(notes_label, 6, Color("#4A3222"))
-	TidewoodUITheme.style_small_button(check_btn, TidewoodUITheme.COL_SURF, false, 6.0, 2.0)
-	TidewoodUITheme.style_small_button(download_btn, TidewoodUITheme.COL_GOLD, true, 6.0, 2.0)
+	TidewoodUITheme.style_small_button(check_btn, TidewoodUITheme.COL_SURF, false, 10.0, 2.0)
+	TidewoodUITheme.style_small_button(download_btn, TidewoodUITheme.COL_GOLD, true, 10.0, 2.0)
 
 
 func _sync_audio_sliders() -> void:
@@ -140,6 +172,6 @@ func _on_download_pressed() -> void:
 
 
 func _on_close_pressed() -> void:
-	AudioManager.play_ui_tap()
+	AudioManager.play_ui_back()
 	visible = false
 	closed.emit()

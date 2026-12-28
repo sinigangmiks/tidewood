@@ -1,0 +1,444 @@
+{
+  "pack": "tidewood_pack_v4",
+  "total_entries": 20,
+  "includes_shaders": [
+    "shaders/world_ground_variation.gdshader",
+    "shaders/additive_night_glow.gdshader",
+    "shaders/directional_shadow_skew.gdshader"
+  ],
+  "assets": [
+    {
+      "id": "M5-07",
+      "milestone": "M5",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "center",
+      "notes": "4x4 Boss Arena Hazards & Telegraphs: Row 0 Crimson Tide (fissure, coral pillar, Reef Crabling, coral mine), Row 1 Elder Treant (root ring, thorn snare, leaf vortex, spore pod), Row 2 Abyssal Monarch (shatter ring, crystal wall, shard sentry, frost puddle), Row 3 universal red slam ring, charge arrow, emerald heal spring, speed buff ring.",
+      "path": "assets/art/vfx/m5_07_boss_hazards_telegraphs_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M5-08",
+      "milestone": "M5",
+      "category": "landmarks",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        64,
+        64
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "3x4 Landmark Restoration Events: Row 0 Ancient Mossy Shrine awakening, Row 1 Shipwreck Captain's Salvage & Astrolabe reveal, Row 2 Ruined Redwood Watchtower restoration into beacon tower.",
+      "path": "assets/art/landmarks/m5_08_landmark_events_restoration_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-10",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_row",
+      "notes": "4x4 Companion Combat & Water-Travel: Row 0 Ollie (pounce slash, dodge, raft ride, ember nap), Row 1 Fenn (sparkle swipe, sprint, boat ride, mat loaf; consistent yellow-L/blue-R eyes), Row 2 Chubby (knockback tackle, guard, dog-paddle swim, raft ride; floppy ears locked), Row 3 Forest Wisp (stun flash, bolt, cave lantern halo, celebration).",
+      "path": "assets/art/characters/m4_10_companions_combat_travel_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M1-11",
+      "milestone": "M5",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "bottom_center",
+      "notes": "3x4 Extreme Weather & Ocean Hazards: Row 0 4-frame vertical coastal lightning strike, Row 1 4-frame spinning ocean whirlpool hazard, Row 2 4-frame rising hearth/chimney smoke curls.",
+      "path": "assets/art/vfx/m1_11_storm_lightning_whirlpool_smoke_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "UI-11",
+      "milestone": "M5",
+      "category": "ui",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "notes": "3x4 Carved Wood-Brass UI: Rows 0-1 eight Achievement Medallion Badges (Hearthstone, Fortifier, Crimson Slayer, Treant Conqueror, Abyssal Victor, Pack Leader, Sea Voyager, Master Artisan), Row 2 four square Almanac menu buttons (Bestiary, Blueprints, Pet Whistle, Trophies).",
+      "path": "assets/art/ui/ui_11_achievements_almanac_buttons_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "UI-12",
+      "milestone": "M5",
+      "category": "loading",
+      "slice_mode": "scale_full",
+      "target_cell_px": [
+        480,
+        270
+      ],
+      "notes": "16:9 Endgame Victory sunrise sanctuary illustration with rune-walled camp, restored Lighthouse, windmill, survivor, Ollie, Fenn, Chubby, and open sky at top-center for Victory banner.",
+      "path": "assets/art/loading/ui_12_endgame_victory_sunrise.jpg",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M4-11",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "4x6 Smooth 6-frame loops for Ollie (run at 10-12 FPS): Row 0 walk, Row 1 gallop run, Row 2 idle/groom/stretch, Row 3 butt-wiggle zoomies & pounce.",
+      "path": "assets/art/characters/m4_11_ollie_smooth_anim_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M4-12",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "4x6 Smooth 6-frame loops for Fenn (consistent yellow-L/blue-R eyes, run at 10-12 FPS): Row 0 prancing walk, Row 1 airy gallop, Row 2 stretch & belly-up kick roll, Row 3 low stalk, pounce & sparkle swat.",
+      "path": "assets/art/characters/m4_12_fenn_smooth_anim_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M4-13",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "4x6 Smooth 6-frame loops for Chubby (floppy ears locked, run at 10-12 FPS): Row 0 bouncy trot, Row 1 joyful gallop, Row 2 sit/wag/play-bow/fur-shake, Row 3 sniff/dig/belly-roll/paw-wave.",
+      "path": "assets/art/characters/m4_13_chubby_smooth_anim_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M4-14",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        64,
+        48
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "notes": "3x4 Multi-Pet Camp Social Scenes (grid-sliced so paired pets stay together): Row 0 Ollie & Fenn sparring/wrestling/nose-boop, Row 1 Chubby playing with Ollie & Fenn, Row 2 group trot, white cuddle pile nap, and stretching awake.",
+      "path": "assets/art/characters/m4_14_pets_social_play_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-15",
+      "milestone": "M4",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        6
+      ],
+      "target_cell_px": [
+        32,
+        32
+      ],
+      "pivot": "center",
+      "scale_mode": "shared_sheet",
+      "notes": "3x6 Smooth 6-frame loops for Forest Wisp: Row 0 hover & flame-flicker, Row 1 comet dash & midair sparkle spin, Row 2 blink, heart smile, 2-stage emerald heal pulse, celebration, sleep.",
+      "path": "assets/art/characters/m4_15_wisp_smooth_anim_3x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-20",
+      "milestone": "M5",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "4x6 Survivor Movement (palette-swap compatible): Row 0 6-frame sprint, Row 1 6-frame raised-lantern walk, Row 2 6-frame back-view ladder climb, Row 3 3-frame heavy crate carry + 3-frame stealth crouch walk.",
+      "path": "assets/art/characters/m0_20_survivor_movement_smooth_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-21",
+      "milestone": "M5",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        40,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "4x6 Survivor Combat Mastery: Row 0 6-frame 3-hit sword combo & whirlwind cleave, Row 1 6-frame dodge-roll & skid stop, Row 2 3-frame bow shot + 3-frame shield guard/parry, Row 3 6-frame hit stagger, knockdown & recovery.",
+      "path": "assets/art/characters/m0_21_survivor_combat_mastery_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-22",
+      "milestone": "M5",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        40,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "4x6 Survivor Work & Crafting: Row 0 6-frame axe chop, Row 1 6-frame pickaxe mine, Row 2 3-frame mallet build/repair + 3-frame shovel dig, Row 3 seeds, watering, berry harvest, pot stirring, anvil forging, satchel pack.",
+      "path": "assets/art/characters/m0_22_survivor_work_craft_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-23",
+      "milestone": "M5",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        36,
+        36
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "4x6 Survivor Life & Reactions: Row 0 camp warm/eat/stretch/bedroll/sleep/wake, Row 1 rain shiver/storm brace/shake wet/exhausted/dizzy/drink tonic, Row 2 map/compass/scan/waystone/cheer/wave, Row 3 kneel/pet/fish treat/hug/pet whistle/point command.",
+      "path": "assets/art/characters/m0_23_survivor_camp_weather_pets_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M0-24",
+      "milestone": "M5",
+      "category": "characters",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        6
+      ],
+      "target_cell_px": [
+        48,
+        40
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "shared_sheet",
+      "shader_palette_swap": true,
+      "notes": "4x6 Survivor Relic & Endgame Weapons: Row 0 Relic Synergy cast, Row 1 Crimson Coral Greatsword cleave, Row 2 Elder Treant Emerald Staff cast, Row 3 Abyssal Crystal Harpoon thrust.",
+      "path": "assets/art/characters/m0_24_survivor_relic_legendary_4x6.png",
+      "raw_resolution": [
+        1344,
+        756
+      ]
+    },
+    {
+      "id": "M3-16",
+      "milestone": "M5",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        4,
+        4
+      ],
+      "target_cell_px": [
+        28,
+        28
+      ],
+      "pivot": "center",
+      "notes": "4x4 Survivor Projectiles & Impacts: Row 0 wood/fire/rune arrows & throwing hatchet, Row 1 Crimson wave, Treant leaf orb, Crystal lance wave, Relic surge bolt, Row 2 Wisp bolt, tossed fish treat, healing vial, signal flare, Row 3 flame, vine, crystal-ice, and relic shockwave impacts.",
+      "path": "assets/art/vfx/m3_16_survivor_projectiles_impacts_4x4.png",
+      "raw_resolution": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "id": "M1-12",
+      "milestone": "M5",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        64,
+        64
+      ],
+      "pivot": "center",
+      "notes": "3x4 Cinematic World Atmosphere: Row 0 4-frame animated coastal cliff waterfall, Row 1 warm morning god-rays, cool moonlight shafts, sea-mist cloud bank, golden water glints, Row 2 drifting pollen, firefly trail, windblown needles/leaves, underwater caustics.",
+      "path": "assets/art/vfx/m1_12_cinematic_waterfalls_lighting_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M4-16",
+      "milestone": "M5",
+      "category": "props",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "bottom_center",
+      "scale_mode": "per_sprite",
+      "notes": "3x4 Scenic World Beauty & Cozy Camp Props: Row 0 redwood arch-root, wildflower cluster, glowing night-fern, vine curtain, Row 1 lotus lily pads, lantern dock post with net, stone footbridge, whalebone arch, Row 2 sea-glass wind chime, camp string lights, lotus spring basin, stone sundial.",
+      "path": "assets/art/props/m4_16_scenic_flora_camp_beauty_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    },
+    {
+      "id": "M1-13",
+      "milestone": "M5",
+      "category": "vfx",
+      "slice_mode": "grid",
+      "grid": [
+        3,
+        4
+      ],
+      "target_cell_px": [
+        48,
+        48
+      ],
+      "pivot": "center",
+      "notes": "3x4 Water Shimmer, Ground Decals & Additive Light Pools: Row 0 wave crest shimmer, ripple ring, sunset glints, lacy tide foam, Row 1 wildflower petals, stepping stones, dappled canopy light, wet pebbles & sea-glass, Row 2 additive circular ground light pools (warm amber, cyan rune, emerald shrine, crimson storm).",
+      "path": "assets/art/vfx/m1_13_water_decals_light_pools_3x4.png",
+      "raw_resolution": [
+        1152,
+        864
+      ]
+    }
+  ]
+}

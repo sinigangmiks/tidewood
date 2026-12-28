@@ -50,6 +50,7 @@ func _ready() -> void:
 	update_badge.pressed.connect(_on_update_badge_pressed)
 
 	UpdateManager.status_changed.connect(_on_update_status_changed)
+	AudioManager.play_bgm("menu")
 	_sync_sound_icon()
 	_sync_update_badge()
 
@@ -97,23 +98,28 @@ func _on_update_status_changed(_status: int, _msg: String) -> void:
 
 
 func _on_new_game_pressed() -> void:
+	AudioManager.play_ui_tap()
 	character_creator.call("open_creator")
 
 
 func _on_continue_pressed() -> void:
 	if SaveManager.has_save():
+		AudioManager.play_ui_tap()
 		GameConfig.next_scene_path = "res://scenes/world/m0_coastal_slice.tscn"
 		get_tree().change_scene_to_file("res://scenes/ui/loading_screen.tscn")
 
 
 func _on_settings_pressed() -> void:
+	AudioManager.play_ui_tap()
 	settings_modal.call("open_audio_tab")
 
 
 func _on_update_badge_pressed() -> void:
+	AudioManager.play_ui_tap()
 	settings_modal.call("open_updates_tab")
 
 
 func _on_sound_pressed() -> void:
 	GameConfig.toggle_master_mute()
+	AudioManager.play_toggle(not GameConfig.muted_all)
 	_sync_sound_icon()

@@ -106,6 +106,7 @@ func take_damage(amount: float) -> bool:
 	if hp <= 0.0:
 		active = false
 		visible = false
+		SaveManager.record_boss_defeat("crimson_leviathan")
 		defeated.emit(global_position)
 		return true
 	return false
@@ -165,4 +166,3 @@ func step_boss(delta: float, target_pos: Vector2) -> void:
 
 	if dist > 44.0:
 		position += to_p.normalized() * spd * delta
-		position.y = clampf(position.y, 102.0, 224.0)

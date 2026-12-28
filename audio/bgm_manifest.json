@@ -1,0 +1,42 @@
+{
+  "pack": "tidewood_bgm_pack_v1",
+  "bus": "Music",
+  "recommended_godot_import": {
+    "edit/loop_mode": 1,
+    "compress/mode": "QOA (or OGG/IMA ADPCM for minimal Android APK footprint)"
+  },
+  "tracks": [
+    {
+      "id": "bgm_main_menu_loop",
+      "path": "audio/bgm/bgm_main_menu_loop.wav",
+      "description": "Main Menu \u2014 Tidewood Horizon (88 BPM, D Dorian)",
+      "duration_sec": 43.64,
+      "loop": true,
+      "seam_delta": 0.0
+    },
+    {
+      "id": "bgm_day_coast_loop",
+      "path": "audio/bgm/bgm_day_coast_loop.wav",
+      "description": "Day Coast \u2014 Sunlit Tides (100 BPM, G Major)",
+      "duration_sec": 38.4,
+      "loop": true,
+      "seam_delta": 0.0
+    },
+    {
+      "id": "bgm_night_camp_loop",
+      "path": "audio/bgm/bgm_night_camp_loop.wav",
+      "description": "Quiet Night Camp \u2014 Hearthside Embers (68 BPM, E Minor)",
+      "duration_sec": 42.35,
+      "loop": true,
+      "seam_delta": 0.0
+    },
+    {
+      "id": "bgm_crimson_boss_loop",
+      "path": "audio/bgm/bgm_crimson_boss_loop.wav",
+      "description": "Crimson Tide Boss \u2014 Storm of the Reef (132 BPM, D Harmonic Minor)",
+      "duration_sec": 29.09,
+      "loop": true,
+      "seam_delta": 0.0
+    }
+  ]
+}

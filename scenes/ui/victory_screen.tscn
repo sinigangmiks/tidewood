@@ -1,0 +1,99 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/victory_screen.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/loading/ui_12/ui_12.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_victory.png" id="3_ribbon"]
+
+[node name="VictoryScreen" type="Control"]
+visible = false
+texture_filter = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TopRibbon" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -124.0
+offset_top = 8.0
+offset_right = 124.0
+offset_bottom = 78.0
+grow_horizontal = 2
+
+[node name="RibbonTex" type="TextureRect" parent="TopRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("3_ribbon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BannerLabel" type="Label" parent="TopRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 6.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "SANCTUARY SECURED!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BottomWrap" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -88.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="VBox" type="VBoxContainer" parent="BottomWrap"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StatsCard" type="PanelContainer" parent="BottomWrap/VBox"]
+layout_mode = 2
+
+[node name="StatsLabel" type="Label" parent="BottomWrap/VBox/StatsCard"]
+layout_mode = 2
+text = "Hero: Coastal Survivor · Days Survived: 10"
+horizontal_alignment = 1
+
+[node name="BtnRow" type="HBoxContainer" parent="BottomWrap/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ContinueBtn" type="Button" parent="BottomWrap/VBox/BtnRow"]
+custom_minimum_size = Vector2(116, 26)
+layout_mode = 2
+text = "Continue Exploring"
+
+[node name="MenuBtn" type="Button" parent="BottomWrap/VBox/BtnRow"]
+custom_minimum_size = Vector2(96, 26)
+layout_mode = 2
+text = "Main Menu"
