@@ -48,8 +48,7 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var quick_dock: Control = $SafeArea/Root/QuickDock
 @onready var slot_skill: TextureButton = $SafeArea/Root/QuickDock/SlotSkill
 @onready var slot_potion: TextureButton = $SafeArea/Root/QuickDock/SlotPotion
-@onready var btn_attack: TextureButton = $SafeArea/Root/QuickDock/BtnAttack
-@onready var btn_interact: TextureButton = $SafeArea/Root/QuickDock/BtnInteract
+@onready var btn_craft: TextureButton = $SafeArea/Root/QuickDock/BtnCraft
 @onready var btn_build: TextureButton = $SafeArea/Root/QuickDock/BtnBuild
 @onready var btn_radial: TextureButton = $SafeArea/Root/QuickDock/BtnRadial
 @onready var slot_bag: TextureButton = $SafeArea/Root/QuickDock/SlotBag
@@ -133,8 +132,10 @@ func _ready() -> void:
 		open_pause_settings()
 	)
 
-	btn_attack.pressed.connect(func() -> void: _forward_action("attack"))
-	btn_interact.pressed.connect(func() -> void: _forward_action("interact"))
+	btn_craft.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		open_crafting("Tools")
+	)
 	btn_build.pressed.connect(func() -> void: _forward_action("build"))
 	right_attack_btn.pressed.connect(func() -> void: _forward_action("attack"))
 	right_interact_btn.pressed.connect(func() -> void: _forward_action("interact"))
@@ -150,7 +151,7 @@ func _ready() -> void:
 	)
 	slot_skill.pressed.connect(func() -> void:
 		AudioManager.play_ui_tap()
-		hero_skill_requested.emit()
+		_forward_action("map")
 	)
 	slot_potion.pressed.connect(func() -> void:
 		var res: Dictionary = RecipeCatalog.use_consumable("healing_tonic")
@@ -233,8 +234,6 @@ func _ready() -> void:
 func _sync_hero_icons() -> void:
 	hero_portrait.texture = load(GameConfig.get_hero_portrait_path()) as Texture2D
 	var emb_tex: Texture2D = load(GameConfig.get_hero_emblem_path()) as Texture2D
-	slot_skill.texture_normal = emb_tex
-	slot_skill.tooltip_text = str(GameConfig.get_active_hero()["skill_name"])
 	if right_skill_btn != null:
 		right_skill_btn.texture_normal = emb_tex
 		right_skill_btn.tooltip_text = str(GameConfig.get_active_hero()["skill_name"])

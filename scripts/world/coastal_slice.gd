@@ -23,6 +23,11 @@ const ATLAS_GROUND_PATH: String = "res://assets/art_sliced/terrain/m0_02_clean_a
 const ATLAS_M407_PATH: String = "res://assets/art_sliced/terrain/m4_07_atlas.png"
 const ATLAS_M502_PATH: String = "res://assets/art_sliced/terrain/m5_02_atlas.png"
 const ATLAS_M509_PATH: String = "res://assets/art_sliced/terrain/m5_09_clean_atlas.png"
+const ATLAS_DUAL_GRID_PATH: String = "res://assets/art_sliced/terrain/v120_dual_grid.png"
+const OCEAN_FIELD_MIN_X: int = -64
+const OCEAN_FIELD_MIN_Y: int = -48
+const OCEAN_FIELD_W: int = 192
+const OCEAN_FIELD_H: int = 96
 
 const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
 const HEARTH_TILE: Vector2i = Vector2i(20, 9)
@@ -91,6 +96,14 @@ var _wave_spawned_for_day: int = -1
 # 6-Layer Cinematic Shader Materials & Nodes
 var _ground_var_mat: ShaderMaterial = null
 var _caustics_mat: ShaderMaterial = null
+var _ocean_25d_mat: ShaderMaterial = null
+var _ocean_field_sprite: Sprite2D = null
+var _ocean_depth_tex: ImageTexture = null
+var _dg_grass_layer: TileMapLayer = null
+var _dg_riverbank_layer: TileMapLayer = null
+var _dg_dirt_layer: TileMapLayer = null
+var _dg_tileset: TileSet = null
+var _cam_lookahead: Vector2 = Vector2.ZERO
 var _shadow_skew_mat: ShaderMaterial = null
 var _foliage_sway_mat: ShaderMaterial = null
 var _canopy_fade_mat: ShaderMaterial = null
@@ -289,12 +302,19 @@ func _init_cinematic_shaders() -> void:
 	water_layer.modulate = Color(0.94, 0.96, 0.98, 1.0)
 	cliff_layer.modulate = Color(0.92, 0.92, 0.90, 1.0)
 
-	# 2. Water caustics scroll
+	# 2. Water caustics scroll (kept for shader ref compatibility) & 2.5D Coastal Ocean Shader
 	_caustics_mat = ShaderMaterial.new()
 	_caustics_mat.shader = load("res://shaders/water_caustics_scroll.gdshader") as Shader
 	_caustics_mat.set_shader_parameter("caustic_color", Color(0.68, 0.92, 0.96, 1.0))
 	_caustics_mat.set_shader_parameter("intensity", 0.28)
 	_caustics_mat.set_shader_parameter("world_scale", 0.015)
+
+	_ocean_25d_mat = ShaderMaterial.new()
+	_ocean_25d_mat.shader = load("res://shaders/coastal_ocean_25d.gdshader") as Shader
+	_ocean_25d_mat.set_shader_parameter("caustics_tex", load("res://assets/runtime/textures/water_caustics_seamless.png") as Texture2D)
+	_ocean_25d_mat.set_shader_parameter("field_origin_world", Vector2(float(OCEAN_FIELD_MIN_X * TILE_PX), float(OCEAN_FIELD_MIN_Y * TILE_PX)))
+	_ocean_25d_mat.set_shader_parameter("field_size_world", Vector2(float(OCEAN_FIELD_W * TILE_PX), float(OCEAN_FIELD_H * TILE_PX)))
+	_rebuild_ocean_depth_texture(TimeManager.current_tide)
 
 	# 3. Directional shadow skew
 	_shadow_skew_mat = ShaderMaterial.new()
@@ -338,17 +358,77 @@ func _init_cinematic_shaders() -> void:
 	_glow_cyan_mat.set_shader_parameter("night_ramp", 0.45)
 
 
+func _rebuild_ocean_depth_texture(tide: int) -> void:
+	var img := Image.create(OCEAN_FIELD_W, OCEAN_FIELD_H, false, Image.FORMAT_RGBA8)
+	var bseed: int = SaveManager.world_seed
+	for py in range(OCEAN_FIELD_H):
+		var ty: int = OCEAN_FIELD_MIN_Y + py
+		for px in range(OCEAN_FIELD_W):
+			var tx: int = OCEAN_FIELD_MIN_X + px
+			var d: float = ChunkManager.get_water_depth_field(bseed, float(tx) + 0.5, float(ty) + 0.5, tide)
+			var is_riv: bool = ChunkManager.is_river_tile(tx, ty, bseed) or (ty == 5 and (tx == 9 or tx == 10))
+			img.set_pixel(px, py, Color(clampf(d, 0.0, 1.0), 1.0 if is_riv else 0.0, 0.0, 1.0))
+	_ocean_depth_tex = ImageTexture.create_from_image(img)
+	if _ocean_25d_mat != null:
+		_ocean_25d_mat.set_shader_parameter("depth_tex", _ocean_depth_tex)
+		_ocean_25d_mat.set_shader_parameter("tide_offset", 0.0)
+
+
 func _setup_layer_overlays() -> void:
-	# Layer 0: Scrolling water caustics sheet covering beach/shallows
-	_caustics_overlay = Sprite2D.new()
-	_caustics_overlay.name = "WaterCaustics"
-	_caustics_overlay.texture = load("res://assets/runtime/textures/water_caustics_seamless.png") as Texture2D
-	_caustics_overlay.material = _caustics_mat
-	_caustics_overlay.z_index = -3
-	_caustics_overlay.centered = true
-	_caustics_overlay.scale = Vector2(5.5, 2.2)
-	_caustics_overlay.position = Vector2(320.0, 345.0)
-	add_child(_caustics_overlay)
+	# Layer 0: Smooth Mobile-Safe 2.5D Coastal Ocean, Wet Sand, Surf Foam & Flowing River!
+	var white_img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	white_img.fill(Color.WHITE)
+	var white_tex := ImageTexture.create_from_image(white_img)
+	_ocean_field_sprite = Sprite2D.new()
+	_ocean_field_sprite.name = "CoastalOcean25D"
+	_ocean_field_sprite.texture = white_tex
+	_ocean_field_sprite.material = _ocean_25d_mat
+	_ocean_field_sprite.z_index = -6
+	_ocean_field_sprite.centered = false
+	_ocean_field_sprite.position = Vector2(float(OCEAN_FIELD_MIN_X * TILE_PX), float(OCEAN_FIELD_MIN_Y * TILE_PX))
+	_ocean_field_sprite.scale = Vector2(float(OCEAN_FIELD_W * TILE_PX) / 4.0, float(OCEAN_FIELD_H * TILE_PX) / 4.0)
+	add_child(_ocean_field_sprite)
+
+	# Hide boxy legacy water_layer since CoastalOcean25D renders crisp curved water + rivers!
+	water_layer.visible = false
+
+	# Dual-Grid Half-Tile-Offset Layers (-8, -8) using seam-free v120_dual_grid.png
+	_dg_tileset = TileSet.new()
+	_dg_tileset.tile_size = Vector2i(TILE_PX, TILE_PX)
+	var dg_src := TileSetAtlasSource.new()
+	dg_src.texture = load(ATLAS_DUAL_GRID_PATH) as Texture2D
+	dg_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
+	for r in range(5):
+		for c in range(16):
+			dg_src.create_tile(Vector2i(c, r))
+	_dg_tileset.add_source(dg_src, 0)
+
+	_dg_grass_layer = TileMapLayer.new()
+	_dg_grass_layer.name = "DualGridGrass"
+	_dg_grass_layer.tile_set = _dg_tileset
+	_dg_grass_layer.material = _ground_var_mat
+	_dg_grass_layer.position = Vector2(-8, -8)
+	_dg_grass_layer.z_index = -5
+	add_child(_dg_grass_layer)
+
+	_dg_riverbank_layer = TileMapLayer.new()
+	_dg_riverbank_layer.name = "DualGridRiverbank"
+	_dg_riverbank_layer.tile_set = _dg_tileset
+	_dg_riverbank_layer.material = _ground_var_mat
+	_dg_riverbank_layer.position = Vector2(-8, -8)
+	_dg_riverbank_layer.z_index = -4
+	add_child(_dg_riverbank_layer)
+
+	_dg_dirt_layer = TileMapLayer.new()
+	_dg_dirt_layer.name = "DualGridDirt"
+	_dg_dirt_layer.tile_set = _dg_tileset
+	_dg_dirt_layer.material = _ground_var_mat
+	_dg_dirt_layer.position = Vector2(-8, -8)
+	_dg_dirt_layer.z_index = -3
+	add_child(_dg_dirt_layer)
+
+	# Keep clutter_layer strictly BELOW Entities so characters walk visibly OVER raised bridges!
+	clutter_layer.z_index = -1
 
 	# Layer 3: Split Redwood Overhead Canopies
 	_overhead_canopies = Node2D.new()
@@ -356,19 +436,26 @@ func _setup_layer_overlays() -> void:
 	_overhead_canopies.z_index = 4
 	add_child(_overhead_canopies)
 
-	# Layer 3: 3-Band Misty Coastal Horizon Parallax (M1-14)
+	# Layer 3: 3-Band Misty Coastal Horizon Parallax (M1-14) north & distant south horizon
 	_horizon_parallax = Node2D.new()
 	_horizon_parallax.name = "HorizonParallax"
 	_horizon_parallax.z_index = -4
 	for i in range(3):
 		var p: String = "res://assets/art_sliced/terrain/m1_14/r%d_c0.png" % i
 		if ResourceLoader.exists(p):
+			var tex_h: Texture2D = load(p) as Texture2D
 			var sp := Sprite2D.new()
-			sp.texture = load(p) as Texture2D
+			sp.texture = tex_h
 			sp.position = Vector2(320.0, -480.0 + float(i * 18))
-			sp.scale = Vector2(2.4, 0.9)
+			sp.scale = Vector2(3.2, 0.9)
 			sp.modulate = Color(1, 1, 1, 0.42 + float(i) * 0.14)
 			_horizon_parallax.add_child(sp)
+			var sp_s := Sprite2D.new()
+			sp_s.texture = tex_h
+			sp_s.position = Vector2(320.0, 560.0 + float(i * 16))
+			sp_s.scale = Vector2(3.4, 0.72)
+			sp_s.modulate = Color(0.84, 0.94, 0.98, 0.24 + float(i) * 0.08)
+			_horizon_parallax.add_child(sp_s)
 	add_child(_horizon_parallax)
 
 	# Layer 4: Drifting soft cloud shadows (hidden at night!)
@@ -487,11 +574,17 @@ func _setup_homestead_and_camp_life() -> void:
 	arch.add_child(arch_em)
 	entities.add_child(arch)
 
-	# Steady M1-12 Cliff Waterfall (zero flickering rock-teleport!) recessed into cliff face with real mist & plunge pool
-	var wf_root := Node2D.new()
+	# Steady M1-12 Cliff Waterfall (zero flickering rock-teleport!) recessed into cliff face with solid rock collider!
+	var wf_root := StaticBody2D.new()
 	wf_root.name = "CliffWaterfall"
 	wf_root.position = Vector2(152.0, 66.0)
 	wf_root.z_index = -1
+	var wf_col := CollisionShape2D.new()
+	var wf_box := RectangleShape2D.new()
+	wf_box.size = Vector2(46.0, 26.0)
+	wf_col.shape = wf_box
+	wf_col.position = Vector2(0, 2)
+	wf_root.add_child(wf_col)
 	var wf_base := Sprite2D.new()
 	wf_base.texture = load("res://assets/art_sliced/vfx/m1_12/r0_c0.png") as Texture2D
 	wf_base.scale = Vector2(1.08, 1.02)
@@ -531,15 +624,8 @@ func _setup_homestead_and_camp_life() -> void:
 	wf_root.add_child(wf_fall)
 	entities.add_child(wf_root)
 
-	# 2.5D depth: subtle overhanging cliff drop-shadow band on the meadow strip directly below y=4 cliffs
-	for seg in [[Vector2(-120, 79), 400.0], [Vector2(336, 79), 460.0]]:
-		var csh_strip := ColorRect.new()
-		csh_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		csh_strip.color = Color(0.05, 0.08, 0.14, 0.22)
-		csh_strip.position = seg[0] as Vector2
-		csh_strip.size = Vector2(float(seg[1]), 6.0)
-		csh_strip.z_index = -1
-		add_child(csh_strip)
+	# 2.5D depth: curved cliff-base drop shadows are now painted dynamically inside _paint_chunk_terrain_2d()
+	# using v120_dual_grid.png Row 4 col 7 so they follow the curved bluff cleanly!
 
 	# Subtle perimeter edge flora + M1-13 ground decals OUTSIDE walking lanes & clearing
 	for fp in [
@@ -573,6 +659,25 @@ func _setup_homestead_and_camp_life() -> void:
 	lh_circ.radius = 12.0
 	lh_col.shape = lh_circ
 	lh_node.add_child(lh_col)
+	# Grounded mossy stone base skirt + oval shadow so Lighthouse blends organically into grass!
+	var lh_skirt := Sprite2D.new()
+	var dg_tex_lh: Texture2D = load(ATLAS_DUAL_GRID_PATH) as Texture2D
+	if dg_tex_lh != null:
+		var skirt_atlas := AtlasTexture.new()
+		skirt_atlas.atlas = dg_tex_lh
+		skirt_atlas.region = Rect2(8 * TILE_PX, 4 * TILE_PX, TILE_PX, TILE_PX)
+		lh_skirt.texture = skirt_atlas
+		lh_skirt.scale = Vector2(2.6, 1.55)
+		lh_skirt.position = Vector2(0, 2)
+		lh_skirt.z_index = -1
+		lh_node.add_child(lh_skirt)
+	var lh_sh := Sprite2D.new()
+	lh_sh.texture = sh_lg
+	lh_sh.scale = Vector2(1.45, 0.85)
+	lh_sh.position = Vector2(2, 2)
+	lh_sh.material = _shadow_skew_mat
+	lh_sh.z_index = -1
+	lh_node.add_child(lh_sh)
 	_lighthouse_sprite = Sprite2D.new()
 	_lighthouse_sprite.offset = Vector2(0, -34)
 	_lighthouse_sprite.scale = Vector2(0.92, 0.92)
@@ -640,19 +745,38 @@ func _process(delta: float) -> void:
 	_check_landmark_discovery()
 	_refresh_homestead_visuals()
 	atmosphere.position = survivor.global_position - Vector2(320.0, 135.0)
-	if _caustics_overlay != null:
-		_caustics_overlay.position.x = survivor.global_position.x
+	# Subtle 2.5D Camera look-ahead (~14px toward movement direction) for crisp cinematic exploration
+	var move_dir: Vector2 = survivor.velocity.normalized() if survivor.velocity.length_squared() > 16.0 else Vector2.ZERO
+	_cam_lookahead = _cam_lookahead.lerp(move_dir * 14.0, clampf(delta * 4.5, 0.0, 1.0))
+	camera.offset = _cam_lookahead
+	# Subtle parallax drift on distant coastal horizon ridges/sea mist
+	if _horizon_parallax != null:
+		_horizon_parallax.position.x = (camera.get_screen_center_position().x - 320.0) * 0.25
+	# Smooth Cabin roof fade when hero walks behind the Homestead Cabin!
+	if _homestead_sprite != null:
+		var behind_cabin: bool = (survivor.global_position.y < HOMESTEAD_POS.y - 2.0 and survivor.global_position.y > HOMESTEAD_POS.y - 54.0 and absf(survivor.global_position.x - HOMESTEAD_POS.x) < 34.0)
+		var target_a: float = 0.44 if behind_cabin else 1.0
+		_homestead_sprite.modulate.a = lerpf(_homestead_sprite.modulate.a, target_a, clampf(delta * 9.0, 0.0, 1.0))
+		if _homestead_emit != null:
+			_homestead_emit.modulate.a = _homestead_sprite.modulate.a
+	if _ocean_25d_mat != null:
+		var night_f: bool = (TimeManager.current_phase == TimeManager.Phase.NIGHT or TimeManager.crimson_tide_active)
+		_ocean_25d_mat.set_shader_parameter("glint_col", Color(0.84, 0.90, 1.0) if night_f else (Color(1.0, 0.80, 0.56) if TimeManager.current_phase == TimeManager.Phase.DUSK else Color(1.0, 0.96, 0.82)))
+		_ocean_25d_mat.set_shader_parameter("glint_strength", 0.26 if night_f else 0.44)
 	if _cloud_overlay != null:
 		_cloud_overlay.position = survivor.global_position - Vector2(900.0, 600.0)
 		_cloud_overlay.visible = (TimeManager.current_phase == TimeManager.Phase.DAY and not TimeManager.crimson_tide_active)
 	if _canopy_fade_mat != null:
 		_canopy_fade_mat.set_shader_parameter("player_world_pos", survivor.global_position)
 
-	# Update survivor ground surface for multi-variation footsteps
+	# Update survivor ground surface for multi-variation footsteps (matching ocean depth field!)
 	var t_cur: Vector2i = _world_to_tile(survivor.global_position)
+	var wd_cur: float = ChunkManager.get_water_depth_field(SaveManager.world_seed, survivor.global_position.x / float(TILE_PX), survivor.global_position.y / float(TILE_PX), TimeManager.current_tide)
 	if not SaveManager.get_floor(t_cur).is_empty() or ChunkManager.is_bridge_tile(t_cur.x, t_cur.y, SaveManager.world_seed):
 		survivor.set("current_surface", "wood")
-	elif ChunkManager.get_biome(SaveManager.world_seed, t_cur.x, t_cur.y, TimeManager.current_tide) == ChunkManager.Biome.BEACH:
+	elif wd_cur >= 0.41 or (ChunkManager.is_river_tile(t_cur.x, t_cur.y, SaveManager.world_seed) and not ChunkManager.is_ford_tile(t_cur.x, t_cur.y, SaveManager.world_seed)):
+		survivor.set("current_surface", "water")
+	elif ChunkManager.get_biome(SaveManager.world_seed, t_cur.x, t_cur.y, TimeManager.current_tide) == ChunkManager.Biome.BEACH or wd_cur >= 0.26:
 		survivor.set("current_surface", "sand")
 	else:
 		survivor.set("current_surface", "grass")
@@ -894,21 +1018,43 @@ func _on_manual_input_override() -> void:
 
 
 func _update_water_travel_mode() -> void:
-	var t: Vector2i = _world_to_tile(survivor.global_position)
-	if ChunkManager.is_bridge_tile(t.x, t.y, SaveManager.world_seed) or ChunkManager.is_ford_tile(t.x, t.y, SaveManager.world_seed):
+	var tx_f: float = survivor.global_position.x / float(TILE_PX)
+	var ty_f: float = survivor.global_position.y / float(TILE_PX)
+	var t := Vector2i(int(floor(tx_f)), int(floor(ty_f)))
+	var bseed: int = SaveManager.world_seed
+	var hero_id: String = GameConfig.get_active_hero_id()
+
+	# Bridges & stepping-stone fords keep dry walking over water!
+	if ChunkManager.is_bridge_tile(t.x, t.y, bseed) or ChunkManager.is_ford_tile(t.x, t.y, bseed):
 		survivor.call("set_water_mode", "none")
 		return
-	var in_river: bool = ChunkManager.is_river_tile(t.x, t.y, SaveManager.world_seed)
-	var b: int = ChunkManager.get_biome(SaveManager.world_seed, t.x, t.y, TimeManager.current_tide)
-	if in_river or ChunkManager.is_water_biome(b):
-		if SaveManager.get_item_count("rowboat") > 0:
-			survivor.call("set_water_mode", "rowboat")
-		elif SaveManager.get_item_count("log_raft") > 0:
-			survivor.call("set_water_mode", "raft")
-		else:
-			survivor.call("set_water_mode", "swim")
-	else:
+
+	var in_river: bool = ChunkManager.is_river_tile(t.x, t.y, bseed)
+	var depth: float = ChunkManager.get_water_depth_field(bseed, tx_f, ty_f, TimeManager.current_tide)
+
+	# Strictly dry land: NEVER trigger rafting or swimming on dry sand or shoreline edges!
+	if not in_river and depth < 0.41:
 		survivor.call("set_water_mode", "none")
+		return
+
+	# Shallow water (coastal shallows 0.41..0.56 or river channel):
+	# Witch smoothly hovers low on broomstick with sparkle ripples; ground heroes wade!
+	if in_river or depth < 0.56:
+		if hero_id == "witch":
+			survivor.call("set_water_mode", "hover")
+		else:
+			survivor.call("set_water_mode", "wade")
+		return
+
+	# Deep ocean (depth >= 0.56): rowboat / raft / swim (or Witch hover!)
+	if hero_id == "witch" and SaveManager.get_item_count("rowboat") <= 0:
+		survivor.call("set_water_mode", "hover")
+	elif SaveManager.get_item_count("rowboat") > 0:
+		survivor.call("set_water_mode", "rowboat")
+	elif SaveManager.get_item_count("log_raft") > 0:
+		survivor.call("set_water_mode", "raft")
+	else:
+		survivor.call("set_water_mode", "swim")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1508,10 +1654,17 @@ func _unload_chunk(ck: Vector2i) -> void:
 			ground_layer.erase_cell(cell)
 			cliff_layer.erase_cell(cell)
 			clutter_layer.erase_cell(cell)
+			if _dg_grass_layer != null:
+				_dg_grass_layer.erase_cell(cell)
+			if _dg_riverbank_layer != null:
+				_dg_riverbank_layer.erase_cell(cell)
+			if _dg_dirt_layer != null:
+				_dg_dirt_layer.erase_cell(cell)
 	_chunk_water_cells.erase(ck)
 
 
 func _refresh_all_chunk_tides() -> void:
+	_rebuild_ocean_depth_texture(TimeManager.current_tide)
 	var exposed: bool = ChunkManager.is_low_tide_loot_exposed(TimeManager.current_tide)
 	for ck_var in _loaded_chunk_containers.keys():
 		var ck: Vector2i = ck_var as Vector2i
@@ -1521,11 +1674,42 @@ func _refresh_all_chunk_tides() -> void:
 			hn.set_tide_exposed(exposed)
 
 
+func _is_grass_corner(tx: int, ty: int, tide: int) -> bool:
+	# Exclude the 2-tile-wide northern river & waterfall plunge pool so animated flowing water shines through!
+	if ChunkManager.is_river_tile(tx, ty, SaveManager.world_seed):
+		return false
+	if ty == 5 and (tx == 9 or tx == 10):
+		return false
+	var b: int = ChunkManager.get_biome(SaveManager.world_seed, tx, ty, tide)
+	if b == ChunkManager.Biome.BEACH or b == ChunkManager.Biome.OCEAN_SHALLOW or b == ChunkManager.Biome.OCEAN_DEEP:
+		return false
+	return true
+
+
+func _is_dirt_corner(tx: int, ty: int) -> bool:
+	if ChunkManager.is_camp_dirt_tile(tx, ty):
+		return true
+	if ChunkManager.is_main_trail_tile(tx, ty) and ty <= 11:
+		if ChunkManager.is_river_tile(tx, ty, SaveManager.world_seed):
+			return false
+		return true
+	return false
+
+
+func _is_river_land_corner(tx: int, ty: int, tide: int) -> bool:
+	if ChunkManager.is_river_tile(tx, ty, SaveManager.world_seed):
+		return false
+	if ty == 5 and (tx == 9 or tx == 10):
+		return false
+	return _is_grass_corner(tx, ty, tide)
+
+
 func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ChunkManager.hash_chunk_seed(SaveManager.world_seed, ck.x, ck.y)
 	var is_camp_chunk: bool = (ck.x == ChunkManager.CAMP_CHUNK_X and ck.y == ChunkManager.CAMP_CHUNK_Y)
 	var tide: int = TimeManager.current_tide
+	var bseed: int = SaveManager.world_seed
 
 	var deep_cells: Array[Vector2i] = []
 	var shallow_cells: Array[Vector2i] = []
@@ -1535,146 +1719,115 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 		for x in range(start_x, start_x + ChunkManager.CHUNK_TILES):
 			var cell := Vector2i(x, y)
 			water_layer.erase_cell(cell)
+			ground_layer.erase_cell(cell)
 			cliff_layer.erase_cell(cell)
 			clutter_layer.erase_cell(cell)
 
-			var b: int = ChunkManager.get_biome(SaveManager.world_seed, x, y, tide)
-			var shore_y: int = ChunkManager.get_curved_shore_row(x, tide, SaveManager.world_seed)
+			# --- TRUE DUAL-GRID TRANSITIONS (half-tile offset -8,-8 -> ZERO stair-steps, ZERO dark green glitches!) ---
+			if _dg_grass_layer != null:
+				var g_tl: int = 1 if _is_grass_corner(x, y, tide) else 0
+				var g_tr: int = 2 if _is_grass_corner(x + 1, y, tide) else 0
+				var g_br: int = 4 if _is_grass_corner(x + 1, y + 1, tide) else 0
+				var g_bl: int = 8 if _is_grass_corner(x, y + 1, tide) else 0
+				var gmask: int = g_tl | g_tr | g_br | g_bl
+				if gmask > 0:
+					_dg_grass_layer.set_cell(cell, 0, Vector2i(gmask, 0))
+				else:
+					_dg_grass_layer.erase_cell(cell)
 
-			if b == ChunkManager.Biome.OCEAN_DEEP:
-				water_layer.set_cell(cell, 0, Vector2i(0, 0))
-				deep_cells.append(cell)
-				ground_layer.erase_cell(cell)
-				continue
-			elif b == ChunkManager.Biome.OCEAN_SHALLOW:
-				var sl: int = ChunkManager.get_curved_shore_row(x - 1, tide, SaveManager.world_seed)
-				var sr: int = ChunkManager.get_curved_shore_row(x + 1, tide, SaveManager.world_seed)
-				water_layer.set_cell(cell, 0, Vector2i(0, 1 if y > shore_y else 2))
-				if y > shore_y:
-					shallow_cells.append(cell)
+			if _dg_riverbank_layer != null:
+				var in_riv_zone: bool = (y >= -8 and y <= 6)
+				if in_riv_zone:
+					var r_tl: int = 1 if _is_river_land_corner(x, y, tide) else 0
+					var r_tr: int = 2 if _is_river_land_corner(x + 1, y, tide) else 0
+					var r_br: int = 4 if _is_river_land_corner(x + 1, y + 1, tide) else 0
+					var r_bl: int = 8 if _is_river_land_corner(x, y + 1, tide) else 0
+					var rmask: int = r_tl | r_tr | r_br | r_bl
+					if rmask > 0 and rmask < 15:
+						_dg_riverbank_layer.set_cell(cell, 0, Vector2i(rmask, 3))
+					else:
+						_dg_riverbank_layer.erase_cell(cell)
 				else:
-					surf_cells.append(cell)
-				# Smooth M5-09 curved surf corners wherever the shoreline steps up/down!
-				if y == shore_y and sl > shore_y:
-					ground_layer.set_cell(cell, 3, Vector2i(1, 3))
-				elif y == shore_y and sr > shore_y:
-					ground_layer.set_cell(cell, 3, Vector2i(0, 3))
-				else:
-					ground_layer.erase_cell(cell)
-				continue
+					_dg_riverbank_layer.erase_cell(cell)
 
-			var alt_flip: int = (posmod(x * 7 + y * 13, 4))
-			if b == ChunkManager.Biome.BEACH:
-				var sand_col: int = 4 + (posmod(x * 3 + y * 5, 4))
-				var s_left: int = ChunkManager.get_curved_shore_row(x - 1, tide, SaveManager.world_seed)
-				var s_right: int = ChunkManager.get_curved_shore_row(x + 1, tide, SaveManager.world_seed)
-				if y == shore_y - 1 and s_left < shore_y:
-					ground_layer.set_cell(cell, 3, Vector2i(2, 3))
-				elif y == shore_y - 1 and s_right < shore_y:
-					ground_layer.set_cell(cell, 3, Vector2i(3, 3))
+			if _dg_dirt_layer != null:
+				var d_tl: int = 1 if _is_dirt_corner(x, y) else 0
+				var d_tr: int = 2 if _is_dirt_corner(x + 1, y) else 0
+				var d_br: int = 4 if _is_dirt_corner(x + 1, y + 1) else 0
+				var d_bl: int = 8 if _is_dirt_corner(x, y + 1) else 0
+				var dmask: int = d_tl | d_tr | d_br | d_bl
+				if dmask > 0:
+					_dg_dirt_layer.set_cell(cell, 0, Vector2i(dmask, 1))
 				else:
-					ground_layer.set_cell(cell, 0, Vector2i(sand_col, 0), alt_flip)
-			elif b == ChunkManager.Biome.DEEP_REDWOOD:
-				var bn_s: int = ChunkManager.get_biome(SaveManager.world_seed, x, y + 1, tide)
-				var bn_n: int = ChunkManager.get_biome(SaveManager.world_seed, x, y - 1, tide)
-				var bn_w: int = ChunkManager.get_biome(SaveManager.world_seed, x - 1, y, tide)
-				var bn_e: int = ChunkManager.get_biome(SaveManager.world_seed, x + 1, y, tide)
-				if bn_s == ChunkManager.Biome.COASTAL_MEADOW or bn_s == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
-					ground_layer.set_cell(cell, 1, Vector2i(0, 2))
-				elif bn_n == ChunkManager.Biome.COASTAL_MEADOW or bn_n == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
-					ground_layer.set_cell(cell, 1, Vector2i(1, 2))
-				elif bn_w == ChunkManager.Biome.COASTAL_MEADOW or bn_w == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
-					ground_layer.set_cell(cell, 1, Vector2i(3, 2))
-				elif bn_e == ChunkManager.Biome.COASTAL_MEADOW or bn_e == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
-					ground_layer.set_cell(cell, 1, Vector2i(2, 2))
-				else:
-					ground_layer.set_cell(cell, 0, Vector2i(9 + (posmod(x + y, 3)), 1), alt_flip)
-			elif b == ChunkManager.Biome.MISTY_MARSH:
-				ground_layer.set_cell(cell, 0, Vector2i(9 + (posmod(x + y, 3)), 1), alt_flip)
+					_dg_dirt_layer.erase_cell(cell)
+
+			# --- Subtle ground biome accents (ZERO square m4_07 (0,3) patches, ZERO ladder rungs!) ---
+			var b: int = ChunkManager.get_biome(bseed, x, y, tide)
+			if b == ChunkManager.Biome.DEEP_REDWOOD:
+				var alt_f: int = posmod(x * 7 + y * 13, 4)
+				if rng.randf() < 0.22:
+					ground_layer.set_cell(cell, 0, Vector2i(9 + posmod(x + y, 3), 1), alt_f)
 			elif b == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
-				ground_layer.set_cell(cell, 1, Vector2i(0, 3) if rng.randf() < 0.45 else Vector2i(0, 2))
+				if rng.randf() < 0.36:
+					ground_layer.set_cell(cell, 4, Vector2i(0, 4))
+			elif b == ChunkManager.Biome.COASTAL_MEADOW:
+				if not ChunkManager.is_camp_dirt_tile(x, y) and not ChunkManager.is_main_trail_tile(x, y) and not (is_camp_chunk and x >= 12 and x <= 34 and y >= 6 and y <= 13):
+					var roll: float = rng.randf()
+					if roll < 0.04:
+						ground_layer.set_cell(cell, 4, Vector2i(0, 4)) # Calm transparent-edge flowers!
+					elif roll < 0.08:
+						ground_layer.set_cell(cell, 4, Vector2i(1, 4)) # Subtle clover tuft!
 			elif b == ChunkManager.Biome.SLATE_HIGHLAND:
 				ground_layer.set_cell(cell, 1, Vector2i(1, 3))
 			elif b == ChunkManager.Biome.RUIN_GROVE:
 				ground_layer.set_cell(cell, 2, Vector2i(3, 0) if rng.randf() < 0.5 else Vector2i(0, 0))
-			else:
-				# Seamless M0-02/M5-09 grass-to-sand beach edge along y=12 with calm clean meadow fill!
-				if y == 12:
-					var beach_w: bool = ChunkManager.get_biome(SaveManager.world_seed, x - 1, y, tide) == ChunkManager.Biome.BEACH
-					var beach_e: bool = ChunkManager.get_biome(SaveManager.world_seed, x + 1, y, tide) == ChunkManager.Biome.BEACH
-					if beach_w:
-						ground_layer.set_cell(cell, 3, Vector2i(1, 0))
-					elif beach_e:
-						ground_layer.set_cell(cell, 3, Vector2i(0, 0))
-					else:
-						ground_layer.set_cell(cell, 0, Vector2i(8 + (x & 1), 0))
-				else:
-					if rng.randf() < 0.05:
-						ground_layer.set_cell(cell, 1, Vector2i(0, 3))
-					else:
-						ground_layer.set_cell(cell, 0, Vector2i(9 + (posmod(x * 5 + y * 3, 3)), 1), alt_flip)
 
-			if y < 2 and ChunkManager.is_river_tile(x, y, SaveManager.world_seed):
-				# Paint shallow water under river tiles so zero dark border gaps ever peek through m4_07
-				water_layer.set_cell(cell, 0, Vector2i(0, 1))
-				if ChunkManager.is_ford_tile(x, y, SaveManager.world_seed):
-					ground_layer.set_cell(cell, 1, Vector2i(3, 1))
-				else:
-					ground_layer.set_cell(cell, 1, Vector2i(0, 1))
-					if ChunkManager.is_bridge_tile(x, y, SaveManager.world_seed):
-						clutter_layer.set_cell(cell, 9, Vector2i.ZERO)
-			elif ChunkManager.is_main_trail_tile(x, y):
-				if x == ChunkManager.TRAIL_CENTER_X or x == ChunkManager.TRAIL_CENTER_X + 1:
-					ground_layer.set_cell(cell, 1, Vector2i(1, 0))
-				else:
-					ground_layer.set_cell(cell, 1, Vector2i(0, 0))
+			# --- Recessed 2-Tile River Bridges (with side rails & drop shadow!) & Stepping-Stone Fords ---
+			if y < 2 and ChunkManager.is_river_tile(x, y, bseed):
+				if ChunkManager.is_ford_tile(x, y, bseed):
+					ground_layer.set_cell(cell, 4, Vector2i(6, 4))
+				elif ChunkManager.is_bridge_tile(x, y, bseed):
+					var left_br: bool = ChunkManager.is_bridge_tile(x - 1, y, bseed)
+					var right_br: bool = ChunkManager.is_bridge_tile(x + 1, y, bseed)
+					var br_col: int = 2 if not left_br else (3 if not right_br else 4)
+					clutter_layer.set_cell(cell, 10, Vector2i(br_col, 4))
+					# Dark drop shadow on water directly below south edge of bridge!
+					if not ChunkManager.is_bridge_tile(x, y + 1, bseed) and ChunkManager.is_river_tile(x, y + 1, bseed):
+						ground_layer.set_cell(Vector2i(x, y + 1), 4, Vector2i(5, 4))
 
-			if y == 3:
+			# --- Curved 2-Tile-Tall Northern Cliffline: grassy lip on cr, pure slate rock strata on cr+1! ---
+			var cr: int = ChunkManager.get_cliff_row(x, bseed)
+			if y == cr:
 				if x >= 18 and x <= 20:
-					ground_layer.set_cell(cell, 2, Vector2i(3, 3))
+					ground_layer.set_cell(cell, 2, Vector2i(3, 3)) # Stone stair pass!
 				elif x < 8 or x > 10:
 					cliff_layer.set_cell(cell, 0, Vector2i(4 + (abs(x) % 5), 3))
-			elif y == 4:
+			elif y == cr + 1:
 				if x >= 18 and x <= 20:
-					ground_layer.set_cell(cell, 1, Vector2i(1, 0))
+					pass # Seamless Dual-Grid dirt pass straight through!
 				elif x < 8 or x > 10:
-					cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 3))
-			elif y == 5 and (x == 9 or x == 10):
-				# Shallow plunge pool right below the recessed CliffWaterfall!
-				water_layer.set_cell(cell, 0, Vector2i(0, 1))
-				ground_layer.erase_cell(cell)
+					cliff_layer.set_cell(cell, 4, Vector2i(9, 4)) # Pure lower rock face — zero middle grass stripe!
+			elif y == cr + 2 and not (x >= 18 and x <= 20) and not (x >= 8 and x <= 10):
+				# Soft curved 2.5D cliff-base drop shadow hugging the meadow directly below cliff wall!
+				ground_layer.set_cell(cell, 4, Vector2i(7, 4))
 
-	if is_camp_chunk:
-		# Clean Hearth-to-Cabin, North Pass, and East Dock leading dirt paths (zero stub into beach sand!)
-		ground_layer.set_cell(Vector2i(17, 7), 0, Vector2i(4, 6))
-		for gx in range(18, 23):
-			ground_layer.set_cell(Vector2i(gx, 7), 0, Vector2i(9, 2) if (gx == 19 or gx == 20) else Vector2i(0, 6))
-		ground_layer.set_cell(Vector2i(23, 7), 0, Vector2i(5, 6))
-		for gy in range(8, 11):
-			ground_layer.set_cell(Vector2i(17, gy), 0, Vector2i(2, 6))
-			for gx in range(18, 23):
-				ground_layer.set_cell(Vector2i(gx, gy), 0, Vector2i(9, 2))
-			ground_layer.set_cell(Vector2i(23, gy), 0, Vector2i(3, 6))
-		ground_layer.set_cell(Vector2i(17, 11), 0, Vector2i(6, 6))
-		for gx in range(18, 23):
-			ground_layer.set_cell(Vector2i(gx, 11), 0, Vector2i(1, 6))
-		ground_layer.set_cell(Vector2i(23, 11), 0, Vector2i(7, 6))
-		# Clean west path straight to Cabin Door (tiles 14..17, y=9)
-		for wx in range(14, 18):
-			ground_layer.set_cell(Vector2i(wx, 9), 0, Vector2i(9, 2))
-		# Clean east walkway toward Dock Alcove / Traders (tiles 24..31, y=11)
-		for ex in range(24, 32):
-			ground_layer.set_cell(Vector2i(ex, 11), 0, Vector2i(9, 2))
-
+	# Scatter subtle dry-land beach/forest clutter strictly OFF walking lanes, water, wet sand, islets & cliff faces
 	for _i in range(4 if is_camp_chunk else 6):
 		var sx: int = rng.randi_range(start_x + 1, start_x + ChunkManager.CHUNK_TILES - 2)
 		var sy: int = rng.randi_range(start_y + 1, start_y + ChunkManager.CHUNK_TILES - 2)
-		if ChunkManager.is_main_trail_tile(sx, sy) or (sy < 2 and ChunkManager.is_river_tile(sx, sy, SaveManager.world_seed)):
+		if ChunkManager.is_main_trail_tile(sx, sy) or ChunkManager.is_camp_dirt_tile(sx, sy) or (sy < 2 and ChunkManager.is_river_tile(sx, sy, bseed)):
 			continue
-		var sb: int = ChunkManager.get_biome(SaveManager.world_seed, sx, sy, tide)
-		# Keep Starter Clearing + walking lanes + East Trader Dock completely free of stray pebble noise
+		var scr: int = ChunkManager.get_cliff_row(sx, bseed)
+		if sy == scr or sy == scr + 1:
+			continue
+		var wd_c: float = ChunkManager.get_water_depth_field(bseed, float(sx) + 0.5, float(sy) + 0.5, tide)
+		if wd_c >= 0.30:
+			continue
+		if ChunkManager.is_offshore_islet(sx, sy, ChunkManager.get_curved_shore_row(sx, tide, bseed), bseed):
+			continue
 		if is_camp_chunk and sx >= 12 and sx <= 35 and sy >= 6 and sy <= 13:
 			continue
+		var sb: int = ChunkManager.get_biome(bseed, sx, sy, tide)
 		if sb == ChunkManager.Biome.BEACH:
 			clutter_layer.set_cell(Vector2i(sx, sy), [0, 1, 2, 6][rng.randi_range(0, 3)], Vector2i.ZERO)
 		elif sb == ChunkManager.Biome.COASTAL_MEADOW or sb == ChunkManager.Biome.DEEP_REDWOOD:
@@ -1853,7 +2006,7 @@ func _setup_tilesets() -> void:
 			m502_src.create_tile(Vector2i(x, y))
 	ground_ts.add_source(m502_src, 2)
 
-	# Source 3: M5-09 Seamless 2D Curved Corners (4x4 full-bleed atlas)
+	# Source 3: M5-09 Seamless 2D Curved Corners (kept registered for compatibility)
 	var m509_src := TileSetAtlasSource.new()
 	m509_src.texture = load(ATLAS_M509_PATH) as Texture2D
 	m509_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
@@ -1861,6 +2014,19 @@ func _setup_tilesets() -> void:
 		for x in range(4):
 			m509_src.create_tile(Vector2i(x, y))
 	ground_ts.add_source(m509_src, 3)
+
+	# Source 4: v1.2.0 Seam-Free Dual-Grid Utility Row (calm flowers, clover, ford, bridge shadow, cliff shadow, pure lower cliff strata!)
+	var dg_util_src := TileSetAtlasSource.new()
+	dg_util_src.texture = load(ATLAS_DUAL_GRID_PATH) as Texture2D
+	dg_util_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
+	ground_ts.add_source(dg_util_src, 4)
+	for x in range(16):
+		dg_util_src.create_tile(Vector2i(x, 4))
+		if x == 9:
+			var ctd: TileData = dg_util_src.get_tile_data(Vector2i(x, 4), 0)
+			if ctd != null:
+				ctd.add_collision_polygon(0)
+				ctd.set_collision_polygon_points(0, 0, cliff_poly)
 
 	ground_layer.tile_set = ground_ts
 	cliff_layer.tile_set = ground_ts
@@ -1897,6 +2063,13 @@ func _setup_tilesets() -> void:
 	br_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
 	br_src.create_tile(Vector2i(0, 0))
 	clutter_ts.add_source(br_src, 9)
+	# Source 10: v1.2.0 Raised Wooden Bridge with Side Rails (Row 4 cols 2, 3, 4)
+	var br_v120_src := TileSetAtlasSource.new()
+	br_v120_src.texture = load(ATLAS_DUAL_GRID_PATH) as Texture2D
+	br_v120_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
+	for bx in range(2, 6):
+		br_v120_src.create_tile(Vector2i(bx, 4))
+	clutter_ts.add_source(br_v120_src, 10)
 	clutter_layer.tile_set = clutter_ts
 
 
@@ -2038,22 +2211,24 @@ func _update_world_prompt() -> void:
 			best_ring = wp + Vector2(0, 2)
 			best_key = "travel"
 			best_label = "Waystone"
-	for hn in _harvest_nodes:
-		if is_instance_valid(hn) and not hn.already_harvested and hn.visible:
-			var d: float = ppos.distance_to(hn.global_position)
-			if d < best_d:
-				best_d = d
-				best_pos = hn.global_position + Vector2(0, -28)
-				best_ring = hn.global_position + Vector2(0, 2)
-				best_key = "gather"
-				best_label = "Gather"
+	var in_water_now: bool = (str(survivor.call("get_water_mode")) != "none")
+	if not in_water_now:
+		for hn in _harvest_nodes:
+			if is_instance_valid(hn) and not hn.already_harvested and hn.visible:
+				var d: float = ppos.distance_to(hn.global_position)
+				if d < best_d:
+					best_d = d
+					best_pos = hn.global_position + Vector2(0, -28)
+					best_ring = hn.global_position + Vector2(0, 2)
+					best_key = "gather"
+					best_label = "Gather"
 	var d_hearth: float = ppos.distance_to(HEARTH_POS)
-	if best_key.is_empty() and d_hearth <= 52.0:
+	if best_key.is_empty() and not in_water_now and d_hearth <= 52.0:
 		best_pos = HEARTH_POS + Vector2(0, -28)
 		best_ring = HEARTH_POS + Vector2(0, 4)
 		best_key = "travel"
 		best_label = "Hearth"
-	if best_key.is_empty():
+	if best_key.is_empty() and not in_water_now:
 		var t: Vector2i = _world_to_tile(ppos)
 		var sy: int = ChunkManager.get_curved_shore_row(t.x, TimeManager.current_tide, SaveManager.world_seed)
 		if t.y == sy - 1 or ChunkManager.is_bridge_tile(t.x, t.y, SaveManager.world_seed):

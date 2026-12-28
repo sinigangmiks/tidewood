@@ -21,9 +21,10 @@ const LANTERN_TEX_PATH: String = "res://assets/runtime/textures/pointlight_lante
 
 var _facing: StringName = &"down"
 var _aim_dir: Vector2 = Vector2(1.0, 0.0)
+var _facing_lock_timer: float = 0.0
 var _shader_mat: ShaderMaterial = null
 var _hop_tween: Tween = null
-var _water_mode: String = "none" # "none" | "swim" | "raft" | "rowboat" | "fish"
+var _water_mode: String = "none" # "none" | "wade" | "hover" | "swim" | "raft" | "rowboat" | "fish"
 var _fishing_timer: float = 0.0
 var _skill_anim_timer: float = 0.0
 var _skill_cd: float = 0.0
@@ -50,6 +51,7 @@ var current_surface: String = "grass"
 
 
 func _ready() -> void:
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	_build_all_frames()
 	_setup_shader()
 	_setup_lantern_texture()
@@ -215,16 +217,26 @@ func _physics_process(delta: float) -> void:
 	_stamina_show_timer = maxf(0.0, _stamina_show_timer - delta)
 	_water_bob_t += delta * 5.0
 
-	var in_w: bool = (_water_mode == "swim" or _water_mode == "raft" or _water_mode == "rowboat")
+	var in_w: bool = (_water_mode == "wade" or _water_mode == "hover" or _water_mode == "swim" or _water_mode == "raft" or _water_mode == "rowboat")
+	_facing_lock_timer = maxf(0.0, _facing_lock_timer - delta)
 	if _water_ripple != null:
 		_water_ripple.visible = in_w
 		if in_w:
-			var rsc: float = 0.72 + sin(_water_bob_t) * 0.14
-			_water_ripple.scale = Vector2(rsc, rsc * 0.72)
-			_water_ripple.modulate.a = 0.62 + sin(_water_bob_t) * 0.18
+			var is_hov: bool = (_water_mode == "hover")
+			var rsc: float = (0.66 if is_hov else (0.58 if _water_mode == "wade" else 0.78)) + sin(_water_bob_t) * 0.14
+			_water_ripple.scale = Vector2(rsc, rsc * 0.70)
+			_water_ripple.modulate = Color(0.68, 0.94, 1.0, 0.56 + sin(_water_bob_t) * 0.18) if is_hov else Color(0.86, 0.96, 1.0, 0.64 + sin(_water_bob_t) * 0.18)
+	# Subtle 2.5D vertical sink when wading / smooth broom bob when hovering over water
+	if _water_mode == "hover":
+		sprite.position.y = -3.0 + sin(_water_bob_t * 0.9) * 2.0
+	elif _water_mode == "wade":
+		sprite.position.y = 2.0
+	else:
+		sprite.position.y = 0.0
 	var sh_node: Sprite2D = get_node_or_null("Shadow") as Sprite2D
 	if sh_node != null:
-		sh_node.visible = not in_w
+		sh_node.visible = (not in_w) or (_water_mode == "hover")
+		sh_node.modulate.a = 0.34 if _water_mode == "hover" else 0.76
 
 	if SaveManager.player_stamina < 100.0 and _skill_anim_timer <= 0.0 and _dodge_timer <= 0.0:
 		SaveManager.player_stamina = minf(100.0, SaveManager.player_stamina + 16.0 * delta)
@@ -261,7 +273,7 @@ func _physics_process(delta: float) -> void:
 		move_vec = _autopilot_vec
 
 	var hero_mult: float = float(GameConfig.get_active_hero().get("speed_mult", 1.0))
-	var terrain_mult: float = 0.72 if _water_mode == "swim" else (1.14 if _water_mode == "rowboat" else (0.98 if _water_mode == "raft" else 1.0))
+	var terrain_mult: float = 0.78 if _water_mode == "wade" else (0.72 if _water_mode == "swim" else (1.14 if _water_mode == "rowboat" else (0.98 if _water_mode == "raft" else (1.04 if _water_mode == "hover" else 1.0))))
 	if _active_hero_id == "witch" and _water_mode == "none":
 		terrain_mult = 1.04
 	velocity = move_vec * (MOVE_SPEED * speed_multiplier * hero_mult * terrain_mult)
@@ -273,43 +285,54 @@ func _physics_process(delta: float) -> void:
 		var step_interval: float = 0.30 if hero_mult > 1.05 else 0.35
 		if _active_hero_id != "witch" and _step_timer >= step_interval:
 			_step_timer = 0.0
-			var surf: String = "water" if _water_mode == "swim" else current_surface
-			if _water_mode != "raft" and _water_mode != "rowboat":
+			var surf: String = "water" if (_water_mode == "swim" or _water_mode == "wade") else current_surface
+			if _water_mode != "raft" and _water_mode != "rowboat" and _water_mode != "hover":
 				AudioManager.play_footstep(surf)
-			else:
+			elif _water_mode == "raft" or _water_mode == "rowboat":
 				AudioManager.play_sfx("oar_dip", -16.0, true)
 
 		if _skill_anim_timer <= 0.0 and _gather_timer <= 0.0:
 			if _water_mode == "swim":
-				sprite.flip_h = move_vec.x < -0.05
+				if absf(move_vec.x) > 0.22 and _facing_lock_timer <= 0.0:
+					sprite.flip_h = move_vec.x < 0.0
+					_facing_lock_timer = 0.08
 				_play_if_needed(&"swim")
 			elif _water_mode == "raft":
-				sprite.flip_h = move_vec.x < -0.05
+				if absf(move_vec.x) > 0.22 and _facing_lock_timer <= 0.0:
+					sprite.flip_h = move_vec.x < 0.0
+					_facing_lock_timer = 0.08
 				_play_if_needed(&"raft")
 			elif _water_mode == "rowboat":
-				if move_vec.y < -0.35 and absf(move_vec.y) > absf(move_vec.x):
+				if move_vec.y < -0.42 and absf(move_vec.y) > absf(move_vec.x):
 					sprite.flip_h = false
 					_play_if_needed(&"rowboat_north")
 				else:
-					sprite.flip_h = move_vec.x < -0.05
+					if absf(move_vec.x) > 0.22 and _facing_lock_timer <= 0.0:
+						sprite.flip_h = move_vec.x < 0.0
+						_facing_lock_timer = 0.08
 					_play_if_needed(&"rowboat_side")
 			else:
-				if absf(move_vec.x) > 0.15:
-					_facing = &"left" if move_vec.x < 0.0 else &"right"
-					sprite.flip_h = (move_vec.x < 0.0)
+				# Land, wading & Witch broom hover: clean 4-way hysteresis so sprites NEVER flicker on diagonals!
+				if absf(move_vec.x) > 0.24:
+					var want_left: bool = (move_vec.x < 0.0)
+					var want_face: StringName = &"left" if want_left else &"right"
+					if want_face != _facing and _facing_lock_timer <= 0.0:
+						_facing = want_face
+						sprite.flip_h = want_left
+						_facing_lock_timer = 0.09
 					_play_if_needed(&"walk_right")
-				elif move_vec.y < 0.0:
+				elif move_vec.y < -0.18:
 					_facing = &"up"
 					sprite.flip_h = false
 					_play_if_needed(&"walk_up")
-				else:
+				elif move_vec.y > 0.18:
 					_facing = &"down"
 					sprite.flip_h = false
 					_play_if_needed(&"walk_down")
 	else:
 		_step_timer = 0.0
 		if _skill_anim_timer <= 0.0 and _gather_timer <= 0.0:
-			if _water_mode == "none":
+			if _water_mode == "none" or _water_mode == "wade" or _water_mode == "hover":
 				if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(&"idle"):
 					_play_if_needed(&"idle")
 				else:
@@ -397,7 +420,8 @@ func _on_hero_changed(_idx: int) -> void:
 
 
 func _apply_active_visual_mode() -> void:
-	if _water_mode != "none" and _maritime_frames != null and _active_hero_id == "survivor":
+	# Only swap Survivor into M1-08 maritime frames for DEEP water (swim/raft/rowboat) or fishing — NOT dry land or shallow wading!
+	if (_water_mode == "swim" or _water_mode == "raft" or _water_mode == "rowboat" or _water_mode == "fish") and _maritime_frames != null and _active_hero_id == "survivor":
 		sprite.sprite_frames = _maritime_frames
 		sprite.material = null
 		sprite.offset = Vector2(0, -18)
@@ -425,6 +449,7 @@ func _apply_active_visual_mode() -> void:
 		elif _water_mode == "fish":
 			_play_if_needed(&"fish")
 		else:
+			# "none", "wade", "hover" keep natural hero sprites (Witch hovers cleanly on broom!)
 			_play_if_needed(&"idle")
 		_sync_foot_offset()
 		return

@@ -128,30 +128,112 @@ static func get_shoreline_row(tide: int) -> int:
 
 
 static func get_curved_shore_row(tx: int, tide: int, base_seed: int = 4082026) -> int:
-	var base_y: int = get_shoreline_row(tide)
-	var dx: float = float(tx - CAMP_HEARTH_TILE.x)
+	return int(round(get_curved_shore_y_f(float(tx), tide, base_seed)))
+
+
+static func get_curved_shore_y_f(tx_f: float, tide: int, base_seed: int = 4082026) -> float:
+	var base_y: float = float(get_shoreline_row(tide))
+	var dx: float = tx_f - float(CAMP_HEARTH_TILE.x)
 	# Keep starter cove sandy beach wide & seam-free across both 16:9 and 20:9 cameras
 	if absf(dx) <= 22.0:
 		return base_y
 	var blend: float = clampf((absf(dx) - 22.0) / 18.0, 0.0, 1.0)
 	var phase: float = float((base_seed % 997)) * 0.017
 	var curve: float = sin(dx * 0.072 + phase) * 2.4 + cos(dx * 0.032 - phase * 0.6) * 1.4
-	return base_y + int(round(curve * blend))
+	return base_y + curve * blend
+
+
+static func get_cliff_row(tx: int, base_seed: int = 4082026) -> int:
+	# Keep camp cliff pass, waterfall alcove & cabin backdrop crisp at y=3 (2-tile-tall face: y=3 & y=4),
+	# then curve gently northward/southward outside camp so the cliff never reads like a ruler-straight wall!
+	var dx: float = float(tx - CAMP_HEARTH_TILE.x)
+	if absf(dx) <= 10.0 or (tx >= 7 and tx <= 12):
+		return 3
+	var blend: float = clampf((absf(dx) - 10.0) / 14.0, 0.0, 1.0)
+	var phase: float = float(base_seed % 421) * 0.023
+	var wave: float = sin(dx * 0.095 + phase) * 1.1 + cos(dx * 0.045) * 0.6
+	return clampi(3 + int(round(wave * blend)), 1, 4)
+
+
+static func _islet_sdf(tx_f: float, ty_f: float, tide: int, base_seed: int = 4082026) -> float:
+	# Returns negative inside rounded organic islet, 0.0 at shoreline, positive in water.
+	var shore_base: float = float(get_shoreline_row(tide))
+	var phase: float = float(base_seed % 313) * 0.03
+	var c1 := Vector2(4.0, shore_base + 7.2)
+	var c2 := Vector2(42.0, shore_base + 6.4 + sin(phase) * 0.5)
+	var p1 := Vector2(tx_f, ty_f) - c1
+	var p2 := Vector2(tx_f, ty_f) - c2
+	var a1: float = atan2(p1.y, p1.x)
+	var a2: float = atan2(p2.y, p2.x)
+	# Organic slightly oblong cove islets with gentle scalloped lobes (NEVER a 3x3 square!)
+	var r1: float = 3.2 + sin(a1 * 3.0 + phase) * 0.28 + cos(a1 * 2.0) * 0.22
+	var r2: float = 3.5 + sin(a2 * 3.0 - phase) * 0.30 + cos(a2 * 2.0 + 1.0) * 0.24
+	var d1: float = Vector2(p1.x, p1.y * 1.16).length() - r1
+	var d2: float = Vector2(p2.x, p2.y * 1.14).length() - r2
+	return minf(d1, d2)
 
 
 static func is_offshore_islet(tx: int, ty: int, shore_y: int, base_seed: int = 4082026) -> bool:
-	if ty < shore_y + 4 or ty > shore_y + 11:
+	if ty < shore_y + 3 or ty > shore_y + 12:
 		return false
-	# Deterministic small sandy/pine islets in bays west & east of camp
-	var phase: float = float(base_seed % 313) * 0.03
-	var islet_w := Vector2(float(tx - 4), float(ty - (shore_y + 7)))
-	var islet_e := Vector2(float(tx - 42), float(ty - (shore_y + 6 + int(round(sin(phase))))))
-	return islet_w.length() <= 3.1 or islet_e.length() <= 3.4
+	var tide_guess: int = TimeManager.TideState.LOW if shore_y >= 17 else (TimeManager.TideState.HIGH if shore_y <= 15 else TimeManager.TideState.RISING)
+	return _islet_sdf(float(tx) + 0.5, float(ty) + 0.5, tide_guess, base_seed) <= 0.15
+
+
+static func is_offshore_islet_grass(tx: int, ty: int, tide: int, base_seed: int = 4082026) -> bool:
+	return _islet_sdf(float(tx) + 0.5, float(ty) + 0.5, tide, base_seed) <= -1.05
+
+
+static func get_water_depth_field(base_seed: int, tx_f: float, ty_f: float, tide: int = TimeManager.TideState.LOW) -> float:
+	# Single Source of Truth for shader ocean depth, animations, and spawn safety!
+	#   0.00..0.33 = dry land / dry beach sand
+	#   0.33..0.41 = damp wet sand edge
+	#   0.41..0.60 = shallow turquoise water (wading / Witch hover)
+	#   0.60..1.00 = deep coastal sapphire (rafting / rowboat)
+	var shore_f: float = get_curved_shore_y_f(tx_f, tide, base_seed)
+	var dist_from_shore: float = ty_f - shore_f
+	# Main coastline depth
+	var main_d: float = clampf(0.41 + dist_from_shore * 0.088, 0.0, 1.0)
+	# Blend smoothly around organic rounded offshore islets
+	var isl_d: float = _islet_sdf(tx_f, ty_f, tide, base_seed)
+	if isl_d < 2.8:
+		var islet_water_d: float = clampf(0.41 + isl_d * 0.095, 0.0, 1.0)
+		main_d = minf(main_d, islet_water_d)
+	return main_d
+
+
+static func is_dry_land_pos(base_seed: int, world_pos: Vector2, tide: int = TimeManager.TideState.LOW) -> bool:
+	var tx_f: float = world_pos.x / float(TILE_PX)
+	var ty_f: float = world_pos.y / float(TILE_PX)
+	var tx: int = int(floor(tx_f))
+	var ty: int = int(floor(ty_f))
+	if is_bridge_tile(tx, ty, base_seed) or is_ford_tile(tx, ty, base_seed):
+		return true
+	if is_river_tile(tx, ty, base_seed):
+		return false
+	return get_water_depth_field(base_seed, tx_f, ty_f, tide) < 0.41
+
+
+static func is_camp_dirt_tile(tx: int, ty: int) -> bool:
+	# Organic rounded Hearth clearing around (20.5, 9.5) — zero hard rectangular box!
+	var dx: float = (float(tx) + 0.5) - 20.5
+	var dy: float = (float(ty) + 0.5) - 9.5
+	if (dx * dx) / 10.5 + (dy * dy) / 5.0 <= 1.0:
+		return true
+	# Slender graceful west path to Cabin door (x=14..17, y=9)
+	if ty == 9 and tx >= 14 and tx <= 17:
+		return true
+	# Slender curved east path toward Dock Alcove (tapers cleanly, never a thick rectangle!)
+	if ty == 10 and tx >= 23 and tx <= 25:
+		return true
+	if ty == 11 and tx >= 25 and tx <= 29:
+		return true
+	return false
 
 
 static func get_river_center_y(tx: int, base_seed: int = 4082026) -> int:
 	var phase: float = float((base_seed % 509)) * 0.013
-	# Smooth single-tile meandering creek directly north of camp bridge pass
+	# Keep main wooden bridge straight & readable directly north of camp clearing
 	if abs(tx - TRAIL_CENTER_X) <= 8:
 		return -3
 	return -3 + int(round(sin(float(tx - TRAIL_CENTER_X) * 0.14 + phase) * 1.4))
@@ -159,18 +241,20 @@ static func get_river_center_y(tx: int, base_seed: int = 4082026) -> int:
 
 static func is_river_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
 	var ry: int = get_river_center_y(tx, base_seed)
-	if ty == ry:
+	# Recessed 2-tile-wide meandering northern river!
+	if ty == ry or ty == ry + 1:
 		return true
-	# Bridge diagonal bends so the creek stays continuous without dark corner gaps
 	var prev_ry: int = get_river_center_y(tx - 1, base_seed)
-	return prev_ry != ry and ty == prev_ry
+	if prev_ry != ry and (ty == prev_ry or ty == prev_ry + 1):
+		return true
+	return false
 
 
 static func is_bridge_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
 	if not is_river_tile(tx, ty, base_seed):
 		return false
-	# Main wooden bridge directly north of the starter camp!
-	if tx == TRAIL_CENTER_X or tx == TRAIL_CENTER_X + 1:
+	# Main wooden bridge centered cleanly on the 3-tile-wide North Trail pass (18, 19, 20)!
+	if tx >= TRAIL_CENTER_X - 1 and tx <= TRAIL_CENTER_X + 1:
 		return true
 	# Additional wooden bridge west & east along secondary trails
 	if tx == -2 or tx == 40:
@@ -226,9 +310,9 @@ static func get_biome(base_seed: int, tx: int, ty: int, tide: int = TimeManager.
 	var shore_y: int = get_curved_shore_row(tx, tide, base_seed)
 	if ty >= shore_y:
 		if is_offshore_islet(tx, ty, shore_y, base_seed):
-			var dist_edge: bool = not is_offshore_islet(tx - 1, ty, shore_y, base_seed) or not is_offshore_islet(tx + 1, ty, shore_y, base_seed) or not is_offshore_islet(tx, ty - 1, shore_y, base_seed) or not is_offshore_islet(tx, ty + 1, shore_y, base_seed)
-			return Biome.BEACH if dist_edge else Biome.COASTAL_MEADOW
-		if ty >= shore_y + 3:
+			return Biome.COASTAL_MEADOW if is_offshore_islet_grass(tx, ty, tide, base_seed) else Biome.BEACH
+		var wd: float = get_water_depth_field(base_seed, float(tx) + 0.5, float(ty) + 0.5, tide)
+		if wd >= 0.60 or ty >= shore_y + 3:
 			return Biome.OCEAN_DEEP
 		return Biome.OCEAN_SHALLOW
 
@@ -388,8 +472,11 @@ static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Diction
 			for _attempt in range(10):
 				var lx: int = tile_start_x + (2 + i * 7 + rng.randi_range(0, 3))
 				lx = clampi(lx, tile_start_x + 1, tile_start_x + CHUNK_TILES - 2)
-				var lt := Vector2i(lx, 15)
-				if _can_place(lt, occupied, 3, false):
+				var sy_l: int = get_curved_shore_row(lx, TimeManager.TideState.LOW, base_seed)
+				var ly: int = sy_l - 2
+				var lt := Vector2i(lx, ly)
+				var lwd: float = get_water_depth_field(base_seed, float(lx) + 0.5, float(ly) + 0.5, TimeManager.TideState.LOW)
+				if lwd < 0.34 and _can_place(lt, occupied, 3, false):
 					occupied[lt] = "loot"
 					loot_nodes.append({
 						"id": "loot_%d_%d" % [cx, i],
@@ -398,19 +485,23 @@ static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Diction
 					})
 					break
 
-	# Nature loops (swaying pine & rustling bush) on non-ocean land chunks
+	# Nature loops (swaying pine & rustling bush) on non-ocean dry land chunks
 	if cy <= 0:
 		var py_min: int = tile_start_y + 2
 		var py_max: int = (9 if cy == 0 else tile_start_y + CHUNK_TILES - 3)
-		for _attempt in range(10):
+		for _attempt in range(12):
 			var pt := Vector2i(tile_start_x + rng.randi_range(1, CHUNK_TILES - 2), rng.randi_range(py_min, py_max))
-			if not is_river_tile(pt.x, pt.y, base_seed) and _can_place(pt, occupied, 3, is_camp_chunk):
+			var cr: int = get_cliff_row(pt.x, base_seed)
+			var pwd: float = get_water_depth_field(base_seed, float(pt.x) + 0.5, float(pt.y) + 0.5, TimeManager.TideState.LOW)
+			if pwd < 0.16 and not (pt.y == cr or pt.y == cr + 1) and not is_river_tile(pt.x, pt.y, base_seed) and _can_place(pt, occupied, 3, is_camp_chunk):
 				occupied[pt] = "sway_pine"
 				nature_loops.append({"type": "sway_pine", "tile": pt})
 				break
 
 		var bt := Vector2i(tile_start_x + (1 if is_camp_chunk else rng.randi_range(2, CHUNK_TILES - 3)), 10 if cy == 0 else rng.randi_range(tile_start_y + 2, tile_start_y + CHUNK_TILES - 3))
-		if not is_river_tile(bt.x, bt.y, base_seed) and _can_place(bt, occupied, 2, is_camp_chunk):
+		var bcr: int = get_cliff_row(bt.x, base_seed)
+		var bwd: float = get_water_depth_field(base_seed, float(bt.x) + 0.5, float(bt.y) + 0.5, TimeManager.TideState.LOW)
+		if bwd < 0.16 and not (bt.y == bcr or bt.y == bcr + 1) and not is_river_tile(bt.x, bt.y, base_seed) and _can_place(bt, occupied, 2, is_camp_chunk):
 			occupied[bt] = "rustle_bush"
 			nature_loops.append({"type": "rustle_bush", "tile": bt})
 
@@ -436,7 +527,7 @@ static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Diction
 					scenic_props.append({"id": str(pick["id"]), "tex": str(pick["tex"]), "solid": bool(pick["solid"]), "tile": pt})
 					break
 
-	# Resource nodes (M1-01) enforcing min spacing >= 3
+	# Resource nodes (M1-01) enforcing min spacing >= 3 & strict dry-land exclusion
 	var res_keys: Array[String] = ["driftwood", "berry_bush", "pine", "iron_ore", "copper_ore", "boulder", "salvage"]
 	if cy < 0:
 		res_keys = ["pine", "pine", "berry_bush", "iron_ore", "copper_ore", "boulder", "berry_bush"]
@@ -452,7 +543,17 @@ static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Diction
 				ty = tile_start_y + rng.randi_range(1, CHUNK_TILES - 2)
 			if is_river_tile(tx, ty, base_seed) or is_main_trail_tile(tx, ty):
 				continue
-			if is_water_biome(get_biome(base_seed, tx, ty, TimeManager.TideState.LOW)):
+			var rcr: int = get_cliff_row(tx, base_seed)
+			if ty == rcr or ty == rcr + 1:
+				continue
+			var rwd: float = get_water_depth_field(base_seed, float(tx) + 0.5, float(ty) + 0.5, TimeManager.TideState.LOW)
+			# Strict exclusion: NEVER spawn trees, bushes, rocks, or ore on wet sand, surf, shallow water, or islets!
+			var is_beach_pick: bool = (rtype == "driftwood" or rtype == "salvage")
+			if is_beach_pick and rwd >= 0.30:
+				continue
+			if not is_beach_pick and rwd >= 0.16:
+				continue
+			if is_offshore_islet(tx, ty, get_curved_shore_row(tx, TimeManager.TideState.LOW, base_seed), base_seed):
 				continue
 			var rt := Vector2i(tx, ty)
 			if _can_place(rt, occupied, 3, is_camp_chunk):
@@ -461,7 +562,7 @@ static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Diction
 				resources.append({"id": rid, "type": rtype, "tile": rt})
 				break
 
-	# Ambient wildlife (M1-07) enforcing min spacing >= 2 from ALL props, rocks, and ore!
+	# Ambient wildlife (M1-07) enforcing min spacing >= 2 & strict water/land rules!
 	var critter_types: Array[String] = ["seagull", "deer", "otter", "sand_crab"]
 	if cy != 0:
 		critter_types = ["deer", "seagull", "deer", "otter"]
@@ -471,14 +572,23 @@ static func generate_chunk_data(base_seed: int, cx: int, cy: int = 0) -> Diction
 			var wx: int = tile_start_x + rng.randi_range(2, CHUNK_TILES - 3)
 			var wy: int
 			if cy == 0:
-				wy = 18 if wtype == "otter" else (15 if wtype == "sand_crab" else (14 if wtype == "seagull" else rng.randi_range(7, 10)))
+				var wsy: int = get_curved_shore_row(wx, TimeManager.TideState.LOW, base_seed)
+				wy = wsy + 2 if wtype == "otter" else (wsy - 3 if wtype == "sand_crab" else (wsy - 4 if wtype == "seagull" else rng.randi_range(7, 10)))
 			else:
 				wy = tile_start_y + rng.randi_range(2, CHUNK_TILES - 3)
-			var wb: int = get_biome(base_seed, wx, wy, TimeManager.TideState.LOW)
-			if wtype != "otter" and (is_water_biome(wb) or is_river_tile(wx, wy, base_seed)):
+			var wcr: int = get_cliff_row(wx, base_seed)
+			if wy == wcr or wy == wcr + 1:
 				continue
-			if wtype == "otter" and not is_water_biome(wb):
-				continue
+			var wwd: float = get_water_depth_field(base_seed, float(wx) + 0.5, float(wy) + 0.5, TimeManager.TideState.LOW)
+			if wtype == "otter":
+				if wwd < 0.48:
+					continue
+			elif wtype == "deer":
+				if wwd >= 0.16 or is_river_tile(wx, wy, base_seed) or is_offshore_islet(wx, wy, get_curved_shore_row(wx, TimeManager.TideState.LOW, base_seed), base_seed):
+					continue
+			else:
+				if wwd >= 0.30 or is_river_tile(wx, wy, base_seed):
+					continue
 			var wt := Vector2i(wx, wy)
 			if _can_place(wt, occupied, 2, is_camp_chunk):
 				occupied[wt] = wtype

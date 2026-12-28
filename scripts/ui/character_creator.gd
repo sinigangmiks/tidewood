@@ -102,16 +102,16 @@ func _build_hero_cards() -> void:
 	for i in range(GameConfig.HERO_DEFS.size()):
 		var hd: Dictionary = GameConfig.HERO_DEFS[i]
 		var btn := TextureButton.new()
-		btn.custom_minimum_size = Vector2(78, 92)
+		btn.custom_minimum_size = Vector2(82, 92)
 		btn.ignore_texture_size = true
 		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		btn.texture_normal = CARD_NEUTRAL
 
 		var vb := VBoxContainer.new()
 		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vb.offset_left = 6
+		vb.offset_left = 4
 		vb.offset_top = 8
-		vb.offset_right = -6
+		vb.offset_right = -4
 		vb.offset_bottom = -8
 		vb.alignment = BoxContainer.ALIGNMENT_CENTER
 		vb.add_theme_constant_override("separation", 2)
@@ -127,9 +127,10 @@ func _build_hero_cards() -> void:
 		vb.add_child(port)
 
 		var nm := Label.new()
-		nm.text = str(hd["name"]).replace("Coastal ", "").replace("Starlight ", "").replace("White ", "").replace("Red Panda ", "Panda ")
+		var raw_nm: String = str(hd["name"])
+		nm.text = "Survivor" if raw_nm.contains("Survivor") else ("Witch" if raw_nm.contains("Witch") else ("Fox Spy" if raw_nm.contains("Fox") else "Red Panda"))
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		TidewoodUITheme.style_parchment_label(nm, 6, TidewoodUITheme.COL_PARCHMENT_INK)
+		TidewoodUITheme.style_parchment_label(nm, 5, TidewoodUITheme.COL_PARCHMENT_INK)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(nm)
 

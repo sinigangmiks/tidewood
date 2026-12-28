@@ -206,11 +206,11 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 	if _shadow != null:
 		_shadow.visible = not _in_water
 
-	# Stuck watchdog: never leave pets stranded behind water or cliffs!
+	# Gentle stuck watchdog: never snap pets across ditches — only rescue extreme runaway distance (>190px)!
 	if state == State.FOLLOW:
-		if position.distance_to(_last_check_pos) < 3.0:
+		if position.distance_to(_last_check_pos) < 2.5:
 			_stuck_timer += delta
-			if _stuck_timer >= 1.25 and position.distance_to(player_pos) > 72.0:
+			if _stuck_timer >= 2.6 and position.distance_to(player_pos) > 190.0:
 				_stuck_timer = 0.0
 				var off_idx: int = (companion_id.hash() & 3)
 				var safe_off := Vector2(-20 + off_idx * 10, 12)
@@ -367,13 +367,16 @@ func _play_chore_anim() -> void:
 
 
 func _is_water_pos(wpos: Vector2) -> bool:
-	var nt := Vector2i(int(floor(wpos.x / 16.0)), int(floor(wpos.y / 16.0)))
+	var tx_f: float = wpos.x / 16.0
+	var ty_f: float = wpos.y / 16.0
+	var nt := Vector2i(int(floor(tx_f)), int(floor(ty_f)))
 	var on_bridge: bool = ChunkManager.is_bridge_tile(nt.x, nt.y, SaveManager.world_seed) or ChunkManager.is_ford_tile(nt.x, nt.y, SaveManager.world_seed)
 	if on_bridge:
 		return false
-	var in_river: bool = ChunkManager.is_river_tile(nt.x, nt.y, SaveManager.world_seed)
-	var in_ocean: bool = ChunkManager.is_water_biome(ChunkManager.get_biome(SaveManager.world_seed, nt.x, nt.y, TimeManager.current_tide))
-	return in_river or in_ocean
+	if ChunkManager.is_river_tile(nt.x, nt.y, SaveManager.world_seed):
+		return true
+	# Exact same depth field threshold (0.41) as ocean shader & hero controller!
+	return ChunkManager.get_water_depth_field(SaveManager.world_seed, tx_f, ty_f, TimeManager.current_tide) >= 0.41
 
 
 func _nearest_bridge_world_x(from_x: float) -> float:
@@ -392,19 +395,28 @@ func _move_toward(target: Vector2, speed: float, delta: float) -> void:
 	if dir.length_squared() < 2.0:
 		return
 	var desired: Vector2 = dir.normalized()
-	# Gentle separation steering so Ollie, Fenn, Chubby, and Wisp stop dogpiling
+	# Gentle separation steering (26px radius) so pets never dogpile
 	var sep := Vector2.ZERO
 	for sib_var in _siblings:
 		var sib: Node2D = sib_var as Node2D
 		if sib != null and sib != self and is_instance_valid(sib):
 			var away: Vector2 = position - sib.position
 			var d: float = away.length()
-			if d > 0.1 and d < 22.0:
-				sep += (away / d) * ((22.0 - d) / 22.0) * 1.4
+			if d > 0.1 and d < 26.0:
+				sep += (away / d) * ((26.0 - d) / 26.0) * 1.55
+	# Keep pets cleanly outside the Campfire Hearth stone ring (never walk into fire flames!)
+	var from_fire: Vector2 = position - home_pos
+	var fire_d: float = from_fire.length()
+	if fire_d > 0.1 and fire_d < 24.0:
+		sep += (from_fire / fire_d) * 2.2
 	if sep.length_squared() > 0.01:
 		desired = (desired + sep).normalized()
 
 	var step_pos: Vector2 = position + desired * speed * delta
+	# Hard keep-out clamp around Campfire Hearth stone ring
+	if step_pos.distance_to(home_pos) < 19.0:
+		var push: Vector2 = (step_pos - home_pos).normalized() if step_pos != home_pos else Vector2.DOWN
+		step_pos = home_pos + push * 19.0
 	var cur_water: bool = _is_water_pos(position)
 	var next_water: bool = _is_water_pos(step_pos)
 

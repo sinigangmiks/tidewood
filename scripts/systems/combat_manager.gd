@@ -211,7 +211,10 @@ func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void
 				any_boss_alive = true
 				break
 	var outside_camp: bool = player_pos.distance_to(camp_safe_center) > camp_safe_radius
-	_relics_deployed = (not build_mode_active) and ((_combat_active_timer > 0.0) or enemy_nearby or any_boss_alive or outside_camp)
+	var _unused_camp_flag: bool = outside_camp
+	# Hide passive orbiting relics during ALL calm travel/exploration (camp, trails, water, build mode)!
+	# Only manifest cleanly when enemies/bosses are nearby or weapons are actively drawn!
+	_relics_deployed = (not build_mode_active) and ((_combat_active_timer > 0.0) or enemy_nearby or any_boss_alive)
 
 	# Position orbiting relics cleanly around Survivor (visible only when deployed)
 	var active_ids: Array[String] = []
@@ -226,7 +229,7 @@ func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void
 		if not _relics_deployed:
 			continue
 		var ang: float = _orbit_angle + (TAU * float(i) / maxf(1.0, float(active_ids.size())))
-		var orb_pos := player_pos + Vector2(cos(ang) * 26.0, sin(ang) * 14.0 - 10.0)
+		var orb_pos := player_pos + Vector2(cos(ang) * 31.0, sin(ang) * 16.0 - 8.0)
 		sp.position = orb_pos
 		sp.rotation = ang + PI * 0.25 if rid == "sun_blade" else 0.0
 

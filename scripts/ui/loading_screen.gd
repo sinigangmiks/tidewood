@@ -17,6 +17,7 @@ const PREWARM_SHADERS: Array[String] = [
 	"res://shaders/additive_night_glow.gdshader",
 	"res://shaders/canopy_occlusion_fade.gdshader",
 	"res://shaders/cloud_shadows_overlay.gdshader",
+	"res://shaders/coastal_ocean_25d.gdshader",
 	"res://shaders/directional_shadow_skew.gdshader",
 	"res://shaders/foliage_wind_sway.gdshader",
 	"res://shaders/hit_flash_squash.gdshader",
