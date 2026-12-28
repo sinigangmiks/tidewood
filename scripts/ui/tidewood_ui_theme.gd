@@ -45,11 +45,25 @@ static func make_toast_style(pad_x: float = 28.0, pad_y: float = 4.0) -> StyleBo
 
 
 static func style_brass_close_btn(btn: TextureButton) -> void:
-	btn.texture_normal = TEX_BTN_X_BRASS
-	btn.ignore_texture_size = true
-	btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	# Preserve full >=36x36 invisible touch hitbox while rendering a crisp dainty 20x20 brass X centered inside!
+	btn.texture_normal = null
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	btn.custom_minimum_size = Vector2(20, 20)
+	btn.custom_minimum_size = Vector2(36, 36)
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	var existing: TextureRect = btn.get_node_or_null("VisualX") as TextureRect
+	if existing == null:
+		existing = TextureRect.new()
+		existing.name = "VisualX"
+		existing.texture = TEX_BTN_X_BRASS
+		existing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		existing.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		existing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		existing.set_anchors_preset(Control.PRESET_CENTER)
+		existing.offset_left = -10.0
+		existing.offset_top = -10.0
+		existing.offset_right = 10.0
+		existing.offset_bottom = 10.0
+		btn.add_child(existing)
 
 
 static func style_brass_toggle(btn: CheckButton) -> void:
@@ -118,7 +132,7 @@ static func style_small_button(btn: Button, accent: Color = COL_BRASS, active: b
 	btn.add_theme_color_override("font_pressed_color", COL_EMBER)
 	btn.add_theme_color_override("font_disabled_color", Color("#9E948C"))
 	btn.add_theme_color_override("font_outline_color", COL_INK)
-	btn.add_theme_constant_override("outline_size", 2)
+	btn.add_theme_constant_override("outline_size", 3 if active else 2)
 	btn.add_theme_color_override("icon_normal_color", Color.WHITE)
 	if accent == COL_CRIMSON or accent == Color("#F58A7E"):
 		btn.add_theme_stylebox_override("normal", _make_tex_box(norm_tex, 18.0, 7.0, 18.0, 7.0, pad_x, pad_y, Color(1.12, 0.72, 0.68, 1.0)))

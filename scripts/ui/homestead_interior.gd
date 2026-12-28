@@ -1,16 +1,18 @@
 extends Control
 
-## Enterable Homestead Cabin Interior Sanctuary (M2-13) for Tidewood v1.0.0.
-## Displays roaring fireplace + additive hearth floor glow, quilted safe-rest bed,
-## candlelit stew table, potion bookshelf, plush pet bed/bowls, and Boss Trophy Wall
-## dynamically mounting Crimson Leviathan, Elder Treant, and Abyssal Monarch shields.
+## Enterable Homestead Cabin Interior Sanctuary (M2-13) for Tidewood v1.1.0.
+## Solid wood walls with only 2 windows, clean non-overlapping Boss Trophy mounts
+## (hides unearned shields so zero ghost silhouettes appear), M2-13 arched Exit Door,
+## active Hero + Ollie, Fenn, and Chubby cozy inside by the fireplace!
 
 signal exit_requested
 signal rest_requested
 
-@onready var trophy_crimson: TextureRect = $Room/TrophyWall/CrimsonShield
-@onready var trophy_treant: TextureRect = $Room/TrophyWall/TreantShield
-@onready var trophy_abyssal: TextureRect = $Room/TrophyWall/AbyssalShield
+@onready var trophy_crimson: TextureRect = $Room/CrimsonShield
+@onready var trophy_treant: TextureRect = $Room/TreantShield
+@onready var trophy_abyssal: TextureRect = $Room/AbyssalShield
+@onready var active_hero_sprite: TextureRect = $Room/ActiveHeroSprite
+@onready var exit_door_btn: TextureButton = $Room/ExitDoorBtn
 @onready var status_lbl: Label = $TopStrip/StatusLabel
 @onready var rest_btn: Button = $Footer/RestBtn
 @onready var upgrade_btn: Button = $Footer/UpgradeBtn
@@ -19,6 +21,7 @@ signal rest_requested
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	$TopStrip.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(10.0, 3.0))
 	TidewoodUITheme.style_label(status_lbl, 7, TidewoodUITheme.COL_GOLD, 2)
@@ -27,6 +30,7 @@ func _ready() -> void:
 	TidewoodUITheme.style_small_button(exit_btn, TidewoodUITheme.COL_BRASS, false, 12.0, 3.0)
 	for b in [rest_btn, upgrade_btn, exit_btn]:
 		b.add_theme_font_size_override("font_size", 6)
+		b.add_theme_constant_override("outline_size", 3)
 
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -49,11 +53,14 @@ func _ready() -> void:
 			_refresh()
 			status_lbl.text = "Homestead Upgraded to Tier %d!" % nt
 	)
-	exit_btn.pressed.connect(func() -> void:
-		AudioManager.play_ui_back()
-		visible = false
-		exit_requested.emit()
-	)
+	exit_btn.pressed.connect(_on_exit_pressed)
+	exit_door_btn.pressed.connect(_on_exit_pressed)
+
+
+func _on_exit_pressed() -> void:
+	AudioManager.play_ui_back()
+	visible = false
+	exit_requested.emit()
 
 
 func open_interior() -> void:
@@ -62,14 +69,25 @@ func open_interior() -> void:
 	AudioManager.play_sfx("gate", -10.0)
 
 
-func _refresh() -> void:
-	var c_done: bool = bool(SaveManager.bosses_defeated.get("crimson_leviathan", false))
-	var t_done: bool = bool(SaveManager.bosses_defeated.get("elder_treant", false))
-	var a_done: bool = bool(SaveManager.bosses_defeated.get("abyssal_monarch", false))
+func _hero_idle_texture() -> Texture2D:
+	match GameConfig.get_active_hero_id():
+		"witch":
+			return load("res://assets/art_sliced/characters/h0_01/r0_c0.png") as Texture2D
+		"fox_spy":
+			return load("res://assets/art_sliced/characters/h0_02/r0_c0.png") as Texture2D
+		"red_panda":
+			return load("res://assets/art_sliced/characters/h0_03/r0_c0.png") as Texture2D
+		_:
+			return load("res://assets/art_sliced/characters/m0_06/r0_c0.png") as Texture2D
 
-	trophy_crimson.modulate = Color.WHITE if c_done else Color(0.18, 0.14, 0.14, 0.45)
-	trophy_treant.modulate = Color.WHITE if t_done else Color(0.18, 0.14, 0.14, 0.45)
-	trophy_abyssal.modulate = Color.WHITE if a_done else Color(0.18, 0.14, 0.14, 0.45)
+
+func _refresh() -> void:
+	# Show ONLY earned boss shields (zero translucent ghost silhouettes!)
+	trophy_crimson.visible = bool(SaveManager.bosses_defeated.get("crimson_leviathan", false))
+	trophy_treant.visible = bool(SaveManager.bosses_defeated.get("elder_treant", false))
+	trophy_abyssal.visible = bool(SaveManager.bosses_defeated.get("abyssal_monarch", false))
+
+	active_hero_sprite.texture = _hero_idle_texture()
 
 	var tier_names: Array[String] = ["Driftwood Hut", "Mossy Cottage", "Lookout Homestead"]
 	status_lbl.text = "HOMESTEAD INTERIOR · TIER %d (%s) · COMFORT 100" % [

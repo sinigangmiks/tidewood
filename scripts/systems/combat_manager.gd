@@ -32,6 +32,7 @@ var blueprints: int = 0
 var _orbit_sprites: Dictionary = {}  # relic_id -> Sprite2D
 var _orbit_angle: float = 0.0
 var _auto_strike_cd: float = 0.0
+var _combat_active_timer: float = 0.0
 var _relic_hit_cd: Dictionary = {}
 var _drops: Array[Dictionary] = []
 var _enemy_projectiles: Array[Dictionary] = []
@@ -39,7 +40,11 @@ var _spell_vfx: Array[Dictionary] = []
 var _ward_sprite: Sprite2D = null
 var _unshaded_add_mat: CanvasItemMaterial = null
 var _boss_ref: Node2D = null
+var _extra_boss_refs: Array[Node2D] = []
 var _rng := RandomNumberGenerator.new()
+var camp_safe_center: Vector2 = Vector2(320.0, 152.0)
+var camp_safe_radius: float = 132.0
+var _relics_deployed: bool = false
 
 
 func _ready() -> void:
@@ -61,6 +66,19 @@ func _exit_tree() -> void:
 
 func bind_boss(boss_node: Node2D) -> void:
 	_boss_ref = boss_node
+
+
+func bind_extra_boss(boss_node: Node2D) -> void:
+	if boss_node != null and not _extra_boss_refs.has(boss_node):
+		_extra_boss_refs.append(boss_node)
+
+
+func are_relics_deployed() -> bool:
+	return _relics_deployed
+
+
+func trigger_weapon_drawn(duration: float = 5.0) -> void:
+	_combat_active_timer = maxf(_combat_active_timer, duration)
 
 
 func damage_boss(amount: float) -> void:
@@ -131,6 +149,7 @@ func spawn_enemy_projectile(start_pos: Vector2, dir: Vector2, dmg: float, proj_t
 
 
 func trigger_manual_strike(player_pos: Vector2, swarm: SwarmManager) -> bool:
+	trigger_weapon_drawn(5.0)
 	return _perform_melee_strike(player_pos, swarm, 1.3)
 
 
@@ -160,8 +179,20 @@ func _spawn_levelup_aura(player_pos: Vector2) -> void:
 func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void:
 	_orbit_angle += delta * 2.5
 	_auto_strike_cd = maxf(0.0, _auto_strike_cd - delta)
+	_combat_active_timer = maxf(0.0, _combat_active_timer - delta)
 
-	# Position orbiting relics cleanly around Survivor
+	# Hide passive orbiting relics safely inside calm camp clearing so pets and hero stay readable!
+	var enemy_nearby: bool = (swarm != null and swarm.spatial_hash.find_nearest(player_pos, 150.0) >= 0)
+	var any_boss_alive: bool = (_boss_ref != null and _boss_ref.visible and bool(_boss_ref.call("is_alive")))
+	if not any_boss_alive:
+		for eb in _extra_boss_refs:
+			if is_instance_valid(eb) and eb.visible and bool(eb.call("is_alive")):
+				any_boss_alive = true
+				break
+	var outside_camp: bool = player_pos.distance_to(camp_safe_center) > camp_safe_radius
+	_relics_deployed = (_combat_active_timer > 0.0) or enemy_nearby or any_boss_alive or outside_camp
+
+	# Position orbiting relics cleanly around Survivor (visible only when deployed)
 	var active_ids: Array[String] = []
 	for rid_var in _orbit_sprites.keys():
 		active_ids.append(str(rid_var))
@@ -169,6 +200,9 @@ func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void
 		var rid: String = active_ids[i]
 		var sp: Sprite2D = _orbit_sprites[rid] as Sprite2D
 		if not is_instance_valid(sp):
+			continue
+		sp.visible = _relics_deployed
+		if not _relics_deployed:
 			continue
 		var ang: float = _orbit_angle + (TAU * float(i) / maxf(1.0, float(active_ids.size())))
 		var orb_pos := player_pos + Vector2(cos(ang) * 26.0, sin(ang) * 14.0 - 10.0)
@@ -188,9 +222,9 @@ func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void
 				if rid == "storm_fang" and TimeManager.is_wet_weather():
 					trigger_spell_vfx(0, _boss_ref.global_position + Vector2(0, -24), 1.1)
 
-	# Rune Ward dome visual
+	# Rune Ward dome visual (only when deployed)
 	if _ward_sprite != null:
-		_ward_sprite.visible = int(owned_relics.get("rune_ward", 0)) > 0
+		_ward_sprite.visible = _relics_deployed and int(owned_relics.get("rune_ward", 0)) > 0
 		_ward_sprite.position = player_pos + Vector2(0, -10)
 		_ward_sprite.modulate.a = 0.34 + 0.12 * sin(_orbit_angle * 2.0)
 

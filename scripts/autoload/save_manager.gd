@@ -316,6 +316,13 @@ func light_waystone(tile: Vector2i) -> bool:
 	return true
 
 
+func is_waystone_lit(tile: Vector2i) -> bool:
+	var k: String = tile_key(tile)
+	if not waystones.has(k):
+		return false
+	return bool((waystones[k] as Dictionary).get("lit", false))
+
+
 func get_waystones_list() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for k_var in waystones.keys():

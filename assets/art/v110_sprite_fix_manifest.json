@@ -1,0 +1,97 @@
+{
+  "pack": "tidewood_v110_sprite_fixes",
+  "purpose": "Zero-bleed, mass-centered, baseline-locked repacks for all 7 hero/survivor sheets that had uniform grid cut bleeds causing animation glitching and horizontal jitter.",
+  "sheets": [
+    {
+      "file": "h0_02_fox_spy_hero_5x8.png",
+      "dest": "assets/art/characters/h0_02_fox_spy_hero_5x8.png",
+      "grid": [
+        5,
+        8
+      ],
+      "cell_px": [
+        176,
+        156
+      ],
+      "fix": "Fixed 875px vertical / 44px horizontal cut bleeds, split touching Row 2 frames, mass-centered X, locked foot baselines"
+    },
+    {
+      "file": "h0_01_witch_hero_5x8.png",
+      "dest": "assets/art/characters/h0_01_witch_hero_5x8.png",
+      "grid": [
+        5,
+        8
+      ],
+      "cell_px": [
+        168,
+        156
+      ],
+      "fix": "Fixed 278px vertical / 13px horizontal cut bleeds and 46px horizontal drift"
+    },
+    {
+      "file": "h0_03_red_panda_assassin_5x8.png",
+      "dest": "assets/art/characters/h0_03_red_panda_assassin_5x8.png",
+      "grid": [
+        5,
+        8
+      ],
+      "cell_px": [
+        172,
+        156
+      ],
+      "fix": "Removed minor cut bleed, mass-centered X, locked foot baselines"
+    },
+    {
+      "file": "m0_20_survivor_movement_smooth_4x6.png",
+      "dest": "assets/art/characters/m0_20_survivor_movement_smooth_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "cell_px": [
+        172,
+        188
+      ],
+      "fix": "Fixed 186px vertical cut bleed"
+    },
+    {
+      "file": "m0_22_survivor_work_craft_4x6.png",
+      "dest": "assets/art/characters/m0_22_survivor_work_craft_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "cell_px": [
+        204,
+        192
+      ],
+      "fix": "Fixed 437px vertical / 112px horizontal cut bleeds and paired survivor+stump/rock cleanly"
+    },
+    {
+      "file": "m0_23_survivor_camp_weather_pets_4x6.png",
+      "dest": "assets/art/characters/m0_23_survivor_camp_weather_pets_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "cell_px": [
+        192,
+        196
+      ],
+      "fix": "Fixed 169px vertical cut bleed"
+    },
+    {
+      "file": "m0_24_survivor_relic_legendary_4x6.png",
+      "dest": "assets/art/characters/m0_24_survivor_relic_legendary_4x6.png",
+      "grid": [
+        4,
+        6
+      ],
+      "cell_px": [
+        244,
+        192
+      ],
+      "fix": "Fixed 52px vertical cut bleed on wide weapon VFX"
+    }
+  ]
+}

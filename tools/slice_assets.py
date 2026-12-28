@@ -6,6 +6,7 @@ into assets/art_sliced/ while leaving raw Nano Banana masters untouched.
 """
 import json
 import shutil
+import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -77,9 +78,16 @@ def main():
     with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
+    only_ids = None
+    for arg in sys.argv[1:]:
+        if arg.startswith("--only="):
+            only_ids = {s.strip().upper() for s in arg.split("=", 1)[1].split(",") if s.strip()}
+
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     processed = 0
     for entry in manifest["assets"]:
+        if only_ids is not None and entry["id"].upper() not in only_ids:
+            continue
         src = ROOT / entry["path"]
         if not src.exists():
             print(f"[MISSING] {entry['id']}: {entry['path']}")
@@ -102,7 +110,23 @@ def main():
             rows, cols = entry["grid"]
             tw, th = entry["target_cell_px"]
             pivot = entry.get("pivot", "center")
+            preserve_layout = bool(entry.get("preserve_cell_layout", False))
             cw, ch = img.width / cols, img.height / rows
+            if preserve_layout:
+                # Repacked zero-bleed sheets already have mass-centered X and locked foot baselines
+                # inside each fixed cell. Scale the full cell directly so wide VFX never bounce!
+                sheet = Image.new("RGBA", (cols * tw, rows * th), (0, 0, 0, 0))
+                for r in range(rows):
+                    for c in range(cols):
+                        cell = img.crop((int(round(c * cw)), int(round(r * ch)), int(round((c + 1) * cw)), int(round((r + 1) * ch))))
+                        frame = cell.resize((tw, th), Image.Resampling.NEAREST)
+                        frame.save(out_dir / f"r{r}_c{c}.png")
+                        sheet.paste(frame, (c * tw, r * th), frame)
+                sheet.save(out_dir / f"{slug}_sheet.png")
+                processed += 1
+                print(f"[GRID-LOCKED {rows}x{cols} -> {tw}x{th}] {entry['id']}")
+                continue
+
             crops = []
             for r in range(rows):
                 row_c = []

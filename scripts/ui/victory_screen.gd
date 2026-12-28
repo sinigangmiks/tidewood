@@ -19,6 +19,8 @@ func _ready() -> void:
 	TidewoodUITheme.style_parchment_label(stats_lbl, 7)
 	TidewoodUITheme.style_small_button(continue_btn, TidewoodUITheme.COL_GOLD, true, 12.0, 3.0)
 	TidewoodUITheme.style_small_button(menu_btn, TidewoodUITheme.COL_BRASS, false, 12.0, 3.0)
+	continue_btn.add_theme_constant_override("outline_size", 3)
+	menu_btn.add_theme_constant_override("outline_size", 3)
 	continue_btn.add_theme_font_size_override("font_size", 6)
 	menu_btn.add_theme_font_size_override("font_size", 6)
 

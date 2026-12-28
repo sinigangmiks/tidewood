@@ -1,22 +1,28 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/homestead_interior.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/wall_seamless.png" id="2_winwall"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/floor_seamless.png" id="3_floor"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r0_c3.png" id="4_rug"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c0.png" id="5_fire"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c1.png" id="6_bed"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c2.png" id="7_table"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c3.png" id="8_shelf"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c0.png" id="9_t_crim"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c1.png" id="10_t_tre"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c2.png" id="11_t_aby"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c3.png" id="12_map"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c0.png" id="13_petbed"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c1.png" id="14_petbowl"]
-[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c3.png" id="15_glow"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/wall_solid_no_window.png" id="2_solidwall"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/wall_seamless.png" id="3_winwall"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/floor_seamless.png" id="4_floor"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r0_c3.png" id="5_rug"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c0.png" id="6_fire"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c1.png" id="7_bed"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c2.png" id="8_table"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r1_c3.png" id="9_shelf"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c0.png" id="10_t_crim"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c1.png" id="11_t_tre"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c2.png" id="12_t_aby"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r2_c3.png" id="13_map"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c0.png" id="14_petbed"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c1.png" id="15_petbowl"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c2.png" id="16_door"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/base/m2_13/r3_c3.png" id="17_glow"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/characters/m4_11/r2_c0.png" id="18_ollie"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/characters/m4_12/r2_c0.png" id="19_fenn"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/characters/m4_13/r2_c0.png" id="20_chubby"]
 
 [node name="HomesteadInterior" type="Control"]
+process_mode = 3
 visible = false
 texture_filter = 1
 anchors_preset = 15
@@ -53,133 +59,222 @@ grow_vertical = 2
 layout_mode = 0
 offset_right = 360.0
 offset_bottom = 72.0
-texture = ExtResource("2_winwall")
+mouse_filter = 2
+texture = ExtResource("2_solidwall")
 stretch_mode = 1
+
+[node name="WindowLeft" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 0.0
+offset_right = 80.0
+offset_bottom = 36.0
+mouse_filter = 2
+texture = ExtResource("3_winwall")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="WindowRight" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 240.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 36.0
+mouse_filter = 2
+texture = ExtResource("3_winwall")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="FloorTex" type="TextureRect" parent="Room"]
 layout_mode = 0
 offset_top = 72.0
 offset_right = 360.0
 offset_bottom = 188.0
-texture = ExtResource("3_floor")
+mouse_filter = 2
+texture = ExtResource("4_floor")
 stretch_mode = 1
 
 [node name="Rug" type="TextureRect" parent="Room"]
 layout_mode = 0
 offset_left = 132.0
-offset_top = 104.0
+offset_top = 98.0
 offset_right = 228.0
-offset_bottom = 160.0
-texture = ExtResource("4_rug")
+offset_bottom = 148.0
+mouse_filter = 2
+texture = ExtResource("5_rug")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="Fireplace" type="TextureRect" parent="Room"]
 layout_mode = 0
 offset_left = 148.0
-offset_top = 34.0
+offset_top = 26.0
 offset_right = 212.0
-offset_bottom = 98.0
-texture = ExtResource("5_fire")
+offset_bottom = 92.0
+mouse_filter = 2
+texture = ExtResource("6_fire")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="HearthGlow" type="Sprite2D" parent="Room"]
-position = Vector2(180, 108)
+position = Vector2(180, 102)
 scale = Vector2(2.6, 1.8)
-texture = ExtResource("15_glow")
+texture = ExtResource("17_glow")
 
 [node name="Bed" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 22.0
-offset_top = 78.0
-offset_right = 88.0
-offset_bottom = 140.0
-texture = ExtResource("6_bed")
+offset_left = 18.0
+offset_top = 76.0
+offset_right = 84.0
+offset_bottom = 138.0
+mouse_filter = 2
+texture = ExtResource("7_bed")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="Table" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 248.0
-offset_top = 92.0
-offset_right = 316.0
-offset_bottom = 148.0
-texture = ExtResource("7_table")
+offset_left = 256.0
+offset_top = 90.0
+offset_right = 324.0
+offset_bottom = 146.0
+mouse_filter = 2
+texture = ExtResource("8_table")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="Shelf" type="TextureRect" parent="Room"]
 layout_mode = 0
 offset_left = 294.0
-offset_top = 30.0
+offset_top = 22.0
 offset_right = 348.0
-offset_bottom = 86.0
-texture = ExtResource("8_shelf")
+offset_bottom = 78.0
+mouse_filter = 2
+texture = ExtResource("9_shelf")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="SeaChart" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 28.0
-offset_top = 18.0
-offset_right = 82.0
-offset_bottom = 66.0
-texture = ExtResource("12_map")
+offset_left = 6.0
+offset_top = 12.0
+offset_right = 38.0
+offset_bottom = 44.0
+mouse_filter = 2
+texture = ExtResource("13_map")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CrimsonShield" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 88.0
+offset_top = 26.0
+offset_right = 122.0
+offset_bottom = 60.0
+tooltip_text = "Crimson Tide Leviathan"
+mouse_filter = 2
+texture = ExtResource("10_t_crim")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TreantShield" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 122.0
+offset_top = 26.0
+offset_right = 152.0
+offset_bottom = 58.0
+tooltip_text = "Elder Redwood Treant"
+mouse_filter = 2
+texture = ExtResource("11_t_tre")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AbyssalShield" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 212.0
+offset_top = 26.0
+offset_right = 246.0
+offset_bottom = 60.0
+tooltip_text = "Abyssal Crystal Monarch"
+mouse_filter = 2
+texture = ExtResource("12_t_aby")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="PetBed" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 88.0
-offset_top = 136.0
-offset_right = 136.0
-offset_bottom = 178.0
-texture = ExtResource("13_petbed")
+offset_left = 84.0
+offset_top = 128.0
+offset_right = 132.0
+offset_bottom = 170.0
+mouse_filter = 2
+texture = ExtResource("14_petbed")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="PetBowl" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 226.0
-offset_top = 148.0
-offset_right = 272.0
-offset_bottom = 182.0
-texture = ExtResource("14_petbowl")
+offset_left = 228.0
+offset_top = 136.0
+offset_right = 274.0
+offset_bottom = 170.0
+mouse_filter = 2
+texture = ExtResource("15_petbowl")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TrophyWall" type="HBoxContainer" parent="Room"]
+[node name="ActiveHeroSprite" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 156.0
+offset_top = 90.0
+offset_right = 200.0
+offset_bottom = 130.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OllieInside" type="TextureRect" parent="Room"]
 layout_mode = 0
 offset_left = 94.0
-offset_top = 8.0
-offset_right = 266.0
-offset_bottom = 42.0
-theme_override_constants/separation = 16
-alignment = 1
-
-[node name="CrimsonShield" type="TextureRect" parent="Room/TrophyWall"]
-custom_minimum_size = Vector2(34, 34)
-layout_mode = 2
-tooltip_text = "Crimson Tide Leviathan"
-texture = ExtResource("9_t_crim")
+offset_top = 126.0
+offset_right = 124.0
+offset_bottom = 156.0
+mouse_filter = 2
+texture = ExtResource("18_ollie")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TreantShield" type="TextureRect" parent="Room/TrophyWall"]
-custom_minimum_size = Vector2(34, 34)
-layout_mode = 2
-tooltip_text = "Elder Redwood Treant"
-texture = ExtResource("10_t_tre")
+[node name="FennInside" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 112.0
+offset_top = 116.0
+offset_right = 142.0
+offset_bottom = 146.0
+mouse_filter = 2
+texture = ExtResource("19_fenn")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="AbyssalShield" type="TextureRect" parent="Room/TrophyWall"]
-custom_minimum_size = Vector2(34, 34)
-layout_mode = 2
-tooltip_text = "Abyssal Crystal Monarch"
-texture = ExtResource("11_t_aby")
+[node name="ChubbyInside" type="TextureRect" parent="Room"]
+layout_mode = 0
+offset_left = 204.0
+offset_top = 118.0
+offset_right = 238.0
+offset_bottom = 152.0
+mouse_filter = 2
+texture = ExtResource("20_chubby")
 expand_mode = 1
+stretch_mode = 5
+
+[node name="ExitDoorBtn" type="TextureButton" parent="Room"]
+layout_mode = 0
+offset_left = 156.0
+offset_top = 146.0
+offset_right = 204.0
+offset_bottom = 188.0
+tooltip_text = "Exit Cabin"
+texture_normal = ExtResource("16_door")
+ignore_texture_size = true
 stretch_mode = 5
 
 [node name="TopStrip" type="PanelContainer" parent="."]
@@ -195,6 +290,7 @@ grow_horizontal = 2
 
 [node name="StatusLabel" type="Label" parent="TopStrip"]
 layout_mode = 2
+mouse_filter = 2
 text = "HOMESTEAD INTERIOR · TIER 1"
 horizontal_alignment = 1
 

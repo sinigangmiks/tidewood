@@ -15,6 +15,9 @@ const CATEGORIES: Array[String] = [
 	"Comfort Decor",
 ]
 
+# v1.1.0 sleek 4-pill mobile Build Mode categories
+const MOBILE_CATEGORIES: Array[String] = ["Build", "Farm", "Defense", "Remove"]
+
 const GHOST_VALID: String = "res://assets/art_sliced/base/add_02/r2_c0.png"
 const GHOST_BLOCKED: String = "res://assets/art_sliced/base/add_02/r2_c2.png"
 const GHOST_UPGRADE: String = "res://assets/art_sliced/base/add_02/r2_c3.png"
@@ -94,6 +97,36 @@ static func get_items_for_category(cat: String) -> Array[Dictionary]:
 		if str(item["cat"]) == cat:
 			out.append(item)
 	return out
+
+
+static func get_items_for_mobile_category(mcat: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	match mcat:
+		"Farm":
+			return get_items_for_category("Farming & Traps")
+		"Defense":
+			return get_items_for_category("Defenses")
+		"Remove":
+			return out
+		_:
+			for c in ["Walls & Gates", "Floors", "Stations", "Comfort Decor"]:
+				out.append_array(get_items_for_category(c))
+			return out
+
+
+static func can_afford_item(item_id: String, center_tile: Vector2i, radius_tiles: int = 12) -> bool:
+	var cost: Dictionary = get_cost_for_placement(item_id, 1)
+	if cost.is_empty():
+		return true
+	return _can_afford(cost, center_tile, radius_tiles)
+
+
+static func get_primary_cost_pip(item_id: String) -> Dictionary:
+	var cost: Dictionary = get_cost_for_placement(item_id, 1)
+	if cost.is_empty():
+		return {"item": "driftwood", "qty": 0}
+	var first_key: String = str(cost.keys()[0])
+	return {"item": first_key, "qty": int(cost[first_key])}
 
 
 static func find_def(item_id: String) -> Dictionary:

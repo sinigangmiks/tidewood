@@ -82,7 +82,7 @@ func _rebuild() -> void:
 			var nm := Label.new()
 			nm.text = str(d["name"])
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			TidewoodUITheme.style_parchment_label(nm, 5, TidewoodUITheme.COL_PARCHMENT_INK if unlocked else Color(0.45, 0.36, 0.28, 0.72))
+			TidewoodUITheme.style_parchment_label(nm, 5, TidewoodUITheme.COL_PARCHMENT_INK if unlocked else Color(0.32, 0.23, 0.16, 0.92))
 			box.add_child(nm)
 			grid.add_child(box)
 	elif _tab == "bestiary":

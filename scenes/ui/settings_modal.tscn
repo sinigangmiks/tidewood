@@ -8,6 +8,7 @@
 bg_color = Color(0.05, 0.06, 0.1, 0.65)
 
 [node name="SettingsModal" type="Control"]
+process_mode = 3
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -37,6 +38,7 @@ grow_vertical = 2
 [node name="Panel" type="TextureRect" parent="CenterContainer"]
 custom_minimum_size = Vector2(316, 212)
 layout_mode = 2
+mouse_filter = 2
 texture = ExtResource("2_frame")
 expand_mode = 1
 stretch_mode = 0
@@ -51,23 +53,10 @@ offset_top = 4.0
 offset_right = 78.0
 offset_bottom = 24.0
 grow_horizontal = 2
+mouse_filter = 2
 text = "SETTINGS"
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="CloseButton" type="TextureButton" parent="CenterContainer/Panel"]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -28.0
-offset_top = 5.0
-offset_right = -9.0
-offset_bottom = 24.0
-grow_horizontal = 0
-texture_normal = ExtResource("3_close")
-ignore_texture_size = true
-stretch_mode = 5
 
 [node name="Pad" type="MarginContainer" parent="CenterContainer/Panel"]
 layout_mode = 1
@@ -241,3 +230,18 @@ layout_mode = 2
 disabled = true
 theme_override_font_sizes/font_size = 6
 text = "Download Update"
+
+[node name="CloseButton" type="TextureButton" parent="CenterContainer/Panel"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -38.0
+offset_top = -3.0
+offset_right = -2.0
+offset_bottom = 33.0
+grow_horizontal = 0
+texture_normal = ExtResource("3_close")
+ignore_texture_size = true
+stretch_mode = 5

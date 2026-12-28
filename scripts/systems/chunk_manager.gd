@@ -130,12 +130,12 @@ static func get_shoreline_row(tide: int) -> int:
 static func get_curved_shore_row(tx: int, tide: int, base_seed: int = 4082026) -> int:
 	var base_y: int = get_shoreline_row(tide)
 	var dx: float = float(tx - CAMP_HEARTH_TILE.x)
-	# Keep starter cove sandy beach wide & serene across initial camera views
-	if absf(dx) <= 13.0:
+	# Keep starter cove sandy beach wide & seam-free across both 16:9 and 20:9 cameras
+	if absf(dx) <= 22.0:
 		return base_y
-	var blend: float = clampf((absf(dx) - 13.0) / 14.0, 0.0, 1.0)
+	var blend: float = clampf((absf(dx) - 22.0) / 16.0, 0.0, 1.0)
 	var phase: float = float((base_seed % 997)) * 0.017
-	var curve: float = sin(dx * 0.095 + phase) * 3.0 + cos(dx * 0.042 - phase * 0.6) * 2.2
+	var curve: float = sin(dx * 0.085 + phase) * 2.6 + cos(dx * 0.038 - phase * 0.6) * 1.8
 	return base_y + int(round(curve * blend))
 
 
@@ -182,9 +182,10 @@ static func is_ford_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
 
 
 static func is_main_trail_tile(tx: int, ty: int) -> bool:
-	# Continuous walkable dirt trail running directly north from starter camp beach into deep woods!
+	# Continuous walkable dirt trail running directly north from starter camp clearing into deep woods.
+	# Stops at ty == 11 so zero stray dirt stub cuts into the y=12 grass-to-sand edge or beach sand!
 	if tx == TRAIL_CENTER_X or tx == TRAIL_CENTER_X + 1:
-		if ty <= 13 and ty >= -28:
+		if ty <= 11 and ty >= -28:
 			return true
 	# East-west crossroads just north of the river bridge and south near camp
 	if (ty == 6 or ty == -10) and tx >= -24 and tx <= 60:
@@ -283,10 +284,14 @@ static func get_difficulty_tier(world_pos: Vector2) -> float:
 
 
 static func _can_place(tile: Vector2i, occupied: Dictionary, min_spacing: int, is_camp_chunk: bool) -> bool:
-	if is_camp_chunk and tile.x >= 16 and tile.x <= 24 and tile.y >= 4 and tile.y <= 12:
+	# Protect generous 10x6+ walkable clearing around Starter Hearth + Cabin door + East Dock walkway
+	if is_camp_chunk and tile.x >= 12 and tile.x <= 27 and tile.y >= 4 and tile.y <= 12:
+		return false
+	# Protect East Trader Dock Alcove so bushes/trees never overlap merchants or stall
+	if is_camp_chunk and tile.x >= 28 and tile.x <= 35 and tile.y >= 9 and tile.y <= 13:
 		return false
 	# Protect main north trail, bridges, and river channel from blocking spawns
-	if (tile.x == TRAIL_CENTER_X or tile.x == TRAIL_CENTER_X + 1) and tile.y <= 13 and tile.y >= -20:
+	if (tile.x == TRAIL_CENTER_X or tile.x == TRAIL_CENTER_X + 1) and tile.y <= 12 and tile.y >= -20:
 		return false
 	for existing_var in occupied.keys():
 		var other: Vector2i = existing_var as Vector2i

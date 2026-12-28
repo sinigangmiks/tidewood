@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_victory.png" id="3_ribbon"]
 
 [node name="VictoryScreen" type="Control"]
+process_mode = 3
 visible = false
 texture_filter = 1
 anchors_preset = 15

@@ -1780,7 +1780,7 @@
       ],
       "target_cell_px": [
         36,
-        36
+        40
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
@@ -1788,9 +1788,10 @@
       "notes": "4x6 Survivor Movement (palette-swap compatible): Row 0 6-frame sprint, Row 1 6-frame raised-lantern walk, Row 2 6-frame back-view ladder climb, Row 3 3-frame heavy crate carry + 3-frame stealth crouch walk.",
       "path": "assets/art/characters/m0_20_survivor_movement_smooth_4x6.png",
       "raw_resolution": [
-        1344,
-        756
-      ]
+        1032,
+        752
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "M0-21",
@@ -1825,8 +1826,8 @@
         6
       ],
       "target_cell_px": [
-        40,
-        36
+        42,
+        40
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
@@ -1834,9 +1835,10 @@
       "notes": "4x6 Survivor Work & Crafting: Row 0 6-frame axe chop, Row 1 6-frame pickaxe mine, Row 2 3-frame mallet build/repair + 3-frame shovel dig, Row 3 seeds, watering, berry harvest, pot stirring, anvil forging, satchel pack.",
       "path": "assets/art/characters/m0_22_survivor_work_craft_4x6.png",
       "raw_resolution": [
-        1344,
-        756
-      ]
+        1224,
+        768
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "M0-23",
@@ -1848,8 +1850,8 @@
         6
       ],
       "target_cell_px": [
-        36,
-        36
+        40,
+        40
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
@@ -1857,9 +1859,10 @@
       "notes": "4x6 Survivor Life & Reactions: Row 0 camp warm/eat/stretch/bedroll/sleep/wake, Row 1 rain shiver/storm brace/shake wet/exhausted/dizzy/drink tonic, Row 2 map/compass/scan/waystone/cheer/wave, Row 3 kneel/pet/fish treat/hug/pet whistle/point command.",
       "path": "assets/art/characters/m0_23_survivor_camp_weather_pets_4x6.png",
       "raw_resolution": [
-        1344,
-        756
-      ]
+        1152,
+        784
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "M0-24",
@@ -1872,7 +1875,7 @@
       ],
       "target_cell_px": [
         48,
-        40
+        38
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
@@ -1880,9 +1883,10 @@
       "notes": "4x6 Survivor Relic & Endgame Weapons: Row 0 Relic Synergy cast, Row 1 Crimson Coral Greatsword cleave, Row 2 Elder Treant Emerald Staff cast, Row 3 Abyssal Crystal Harpoon thrust.",
       "path": "assets/art/characters/m0_24_survivor_relic_legendary_4x6.png",
       "raw_resolution": [
-        1344,
-        756
-      ]
+        1464,
+        768
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "M3-16",
@@ -2163,20 +2167,25 @@
       "id": "H0-01",
       "milestone": "M5",
       "category": "characters",
-      "slice_mode": "alpha_rows",
+      "slice_mode": "grid",
       "expected_rows": 5,
       "target_cell_px": [
-        40,
-        40
+        42,
+        39
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
       "notes": "TEXT-CLEANED 5x8 Playable Hero \u2014 Starlight Witch (40 frames, 10-12 FPS): Row 0 broom hover/idle, Row 1 forward dash/fast flight, Row 2 wand magic cast, Row 3 banking/acrobatic turn, Row 4 grounded walk, resting on broom, and cheer emotes.",
       "path": "assets/art/characters/h0_01_witch_hero_5x8.png",
       "raw_resolution": [
-        1264,
-        756
-      ]
+        1344,
+        780
+      ],
+      "grid": [
+        5,
+        8
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "H0-02",
@@ -2188,17 +2197,18 @@
         8
       ],
       "target_cell_px": [
-        40,
-        40
+        44,
+        39
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
       "notes": "5x8 Playable Hero \u2014 White Fox Mercenary Spy (40 frames, 10-12 FPS): Row 0 stylish idle & pistol spin, Row 1 fast tactical sprint, Row 2 dual-pistol gun-kata & rapid fire, Row 3 acrobatic dive-roll & combat slide shoot, Row 4 cyan spy flash-gadget throw, hit recoil, victory barrel-blow, lean & salute.",
       "path": "assets/art/characters/h0_02_fox_spy_hero_5x8.png",
       "raw_resolution": [
-        1344,
-        756
-      ]
+        1408,
+        780
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "H0-03",
@@ -2210,17 +2220,18 @@
         8
       ],
       "target_cell_px": [
-        40,
-        40
+        43,
+        39
       ],
       "pivot": "bottom_center",
       "scale_mode": "shared_sheet",
       "notes": "5x8 Playable Hero \u2014 Red Panda Shinobi Assassin (40 frames, 10-12 FPS): Row 0 poised idle & jade-dagger twirl, Row 1 low ninja sprint, Row 2 dual-dagger flurry & jade/crimson X-slash finisher, Row 3 front-tuck somersault & shadow-step dash, Row 4 shuriken throw, kunai throw, smoke-bomb vanish, hit, knockdown & arms-crossed victory.",
       "path": "assets/art/characters/h0_03_red_panda_assassin_5x8.png",
       "raw_resolution": [
-        1248,
-        832
-      ]
+        1376,
+        780
+      ],
+      "preserve_cell_layout": true
     },
     {
       "id": "H0-04",

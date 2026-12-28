@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_09/r1_c1.png" id="6_sell"]
 
 [node name="TradeModal" type="Control"]
+process_mode = 3
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
@@ -44,6 +45,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("2_panel")
 patch_margin_left = 24
 patch_margin_top = 32
@@ -60,20 +62,10 @@ offset_top = 3.0
 offset_right = 92.0
 offset_bottom = 21.0
 grow_horizontal = 2
+mouse_filter = 2
 text = "OLD SALT MERCHANT"
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="CloseBtn" type="TextureButton" parent="CenterContainer/Panel"]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -40.0
-offset_top = 4.0
-offset_right = -20.0
-offset_bottom = 24.0
-grow_horizontal = 0
 
 [node name="Pad" type="MarginContainer" parent="CenterContainer/Panel"]
 layout_mode = 1
@@ -173,3 +165,15 @@ vertical_scroll_mode = 3
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
+
+[node name="CloseBtn" type="TextureButton" parent="CenterContainer/Panel"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -38.0
+offset_top = -3.0
+offset_right = -2.0
+offset_bottom = 33.0
+grow_horizontal = 0

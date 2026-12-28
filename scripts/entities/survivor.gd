@@ -50,17 +50,57 @@ func _ready() -> void:
 	GameConfig.outfit_changed.connect(_on_outfit_changed)
 	GameConfig.hero_changed.connect(_on_hero_changed)
 	_active_hero_id = GameConfig.get_active_hero_id()
+	sprite.frame_changed.connect(_sync_foot_offset)
+	sprite.animation_changed.connect(_sync_foot_offset)
+	var sh: Sprite2D = get_node_or_null("Shadow") as Sprite2D
+	if sh != null:
+		sh.modulate = Color(1, 1, 1, 0.76)
+		sh.scale = Vector2(1.08, 0.92)
 	_apply_active_visual_mode()
+	_sync_foot_offset()
 	_update_lantern_light()
 
 
 func _exit_tree() -> void:
+	if sprite != null and sprite.frame_changed.is_connected(_sync_foot_offset):
+		sprite.frame_changed.disconnect(_sync_foot_offset)
+	if sprite != null and sprite.animation_changed.is_connected(_sync_foot_offset):
+		sprite.animation_changed.disconnect(_sync_foot_offset)
 	if GameConfig.customization_changed.is_connected(_apply_palette):
 		GameConfig.customization_changed.disconnect(_apply_palette)
 	if GameConfig.outfit_changed.is_connected(_on_outfit_changed):
 		GameConfig.outfit_changed.disconnect(_on_outfit_changed)
 	if GameConfig.hero_changed.is_connected(_on_hero_changed):
 		GameConfig.hero_changed.disconnect(_on_hero_changed)
+
+
+func _sync_foot_offset() -> void:
+	if sprite == null or sprite.sprite_frames == null:
+		return
+	var anim: StringName = sprite.animation
+	if not sprite.sprite_frames.has_animation(anim):
+		return
+	var fcount: int = sprite.sprite_frames.get_frame_count(anim)
+	if fcount <= 0:
+		return
+	var fidx: int = clampi(sprite.frame, 0, fcount - 1)
+	var tex: Texture2D = sprite.sprite_frames.get_frame_texture(anim, fidx)
+	if tex != null:
+		# Lock exact bottom-center foot line to node origin (y = 0) across ALL sheets
+		sprite.offset = Vector2(0.0, -float(tex.get_height()) * 0.5)
+
+
+func play_preview_anim(anim: StringName, frame_idx: int = -1) -> void:
+	if sprite == null or sprite.sprite_frames == null:
+		return
+	if sprite.sprite_frames.has_animation(anim):
+		sprite.animation = anim
+		if frame_idx >= 0:
+			sprite.stop()
+			sprite.frame = clampi(frame_idx, 0, maxi(0, sprite.sprite_frames.get_frame_count(anim) - 1))
+		else:
+			sprite.play(anim)
+		_sync_foot_offset()
 
 
 func get_hero_id() -> String:
@@ -300,11 +340,10 @@ func _apply_active_visual_mode() -> void:
 		sprite.sprite_frames = _hero_frames[_active_hero_id] as SpriteFrames
 		sprite.material = null
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sprite.offset = Vector2(0, -20)
 		_play_if_needed(&"idle")
+		_sync_foot_offset()
 		return
 
-	sprite.offset = Vector2(0, -16)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var oi: int = GameConfig.active_outfit_index
 	if oi >= 0 and _outfit_frames.has(oi):
@@ -313,6 +352,7 @@ func _apply_active_visual_mode() -> void:
 		_play_if_needed(&"walk_down")
 		sprite.stop()
 		sprite.frame = 0
+		_sync_foot_offset()
 	else:
 		sprite.sprite_frames = _default_frames
 		sprite.material = _shader_mat
@@ -320,6 +360,7 @@ func _apply_active_visual_mode() -> void:
 		_play_if_needed(&"walk_down")
 		sprite.stop()
 		sprite.frame = 0
+		_sync_foot_offset()
 
 
 func _build_all_frames() -> void:
@@ -384,6 +425,7 @@ func _build_all_frames() -> void:
 	_add_grid_seq(wf, &"walk_down", "h0_08", 3, 2, 6.0, true)
 	_add_grid_seq(wf, &"walk_up", "h0_08", 3, 2, 6.0, true, 2)
 	_add_grid_seq(wf, &"attack", "h0_01", 2, 8, 12.0, false)
+	_add_grid_seq(wf, &"dive", "h0_01", 3, 8, 12.0, false)
 	_add_grid_seq(wf, &"skill", "h0_01", 4, 8, 12.0, false)
 	_add_grid_seq(wf, &"fish", "h0_08", 0, 1, 3.0, false, 3)
 	_hero_frames["witch"] = wf
@@ -395,6 +437,7 @@ func _build_all_frames() -> void:
 	_add_grid_seq(ff, &"walk_down", "h0_06", 0, 4, 10.0, true)
 	_add_grid_seq(ff, &"walk_up", "h0_06", 1, 4, 10.0, true)
 	_add_grid_seq(ff, &"attack", "h0_02", 2, 8, 12.0, false)
+	_add_grid_seq(ff, &"dive", "h0_02", 3, 8, 12.0, false)
 	_add_grid_seq(ff, &"skill", "h0_02", 4, 8, 12.0, false)
 	_add_grid_seq(ff, &"fish", "h0_05", 0, 1, 3.0, false, 3)
 	_hero_frames["fox_spy"] = ff
@@ -406,6 +449,7 @@ func _build_all_frames() -> void:
 	_add_grid_seq(rf, &"walk_down", "h0_06", 2, 4, 10.0, true)
 	_add_grid_seq(rf, &"walk_up", "h0_06", 3, 4, 10.0, true)
 	_add_grid_seq(rf, &"attack", "h0_03", 2, 8, 12.0, false)
+	_add_grid_seq(rf, &"dive", "h0_03", 3, 8, 12.0, false)
 	_add_grid_seq(rf, &"skill", "h0_03", 4, 8, 12.0, false)
 	_add_grid_seq(rf, &"fish", "h0_05", 2, 1, 3.0, false, 3)
 	_hero_frames["red_panda"] = rf

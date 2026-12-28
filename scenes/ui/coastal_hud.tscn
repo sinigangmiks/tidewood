@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coastal_hud.gd" id="1_script"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_container.gd" id="2_safe"]
@@ -26,16 +26,23 @@
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_victory.png" id="24_rib_v"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/kit/ribbon_defeat.png" id="25_rib_d"]
 [ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/btn_x_brass.png" id="26_xbtn"]
-[ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="30_inv"]
-[ext_resource type="PackedScene" path="res://scenes/ui/crafting_modal.tscn" id="31_craft"]
-[ext_resource type="PackedScene" path="res://scenes/ui/relic_upgrade_modal.tscn" id="32_relic"]
-[ext_resource type="PackedScene" path="res://scenes/ui/trade_modal.tscn" id="33_trade"]
-[ext_resource type="PackedScene" path="res://scenes/ui/world_map_modal.tscn" id="34_map"]
-[ext_resource type="PackedScene" path="res://scenes/ui/almanac_modal.tscn" id="35_alm"]
-[ext_resource type="PackedScene" path="res://scenes/ui/homestead_interior.tscn" id="36_home"]
-[ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="37_vic"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/btn_check_brass.png" id="27_chk"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_11/r2_c0.png" id="28_rad_book"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_11/r2_c2.png" id="29_rad_whistle"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/btn_gear.png" id="30_rad_auto"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_15/r2_c3.png" id="31_rad_cabin"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/items/m2_03/r0_c0.png" id="32_toast_ic"]
+[ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="40_inv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/crafting_modal.tscn" id="41_craft"]
+[ext_resource type="PackedScene" path="res://scenes/ui/relic_upgrade_modal.tscn" id="42_relic"]
+[ext_resource type="PackedScene" path="res://scenes/ui/trade_modal.tscn" id="43_trade"]
+[ext_resource type="PackedScene" path="res://scenes/ui/world_map_modal.tscn" id="44_map"]
+[ext_resource type="PackedScene" path="res://scenes/ui/almanac_modal.tscn" id="45_alm"]
+[ext_resource type="PackedScene" path="res://scenes/ui/homestead_interior.tscn" id="46_home"]
+[ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="47_vic"]
 
 [node name="CoastalHUD" type="CanvasLayer"]
+process_mode = 3
 layer = 10
 script = ExtResource("1_script")
 
@@ -58,12 +65,12 @@ mouse_filter = 2
 layout_mode = 0
 offset_left = 4.0
 offset_top = 3.0
-offset_right = 142.0
+offset_right = 148.0
 offset_bottom = 76.0
 theme_override_constants/separation = 2
 
 [node name="HeroBarWrap" type="Control" parent="SafeArea/Root/TopLeftCluster"]
-custom_minimum_size = Vector2(136, 46)
+custom_minimum_size = Vector2(138, 46)
 layout_mode = 2
 
 [node name="Frame" type="TextureRect" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
@@ -84,6 +91,7 @@ offset_left = 7.0
 offset_top = 6.0
 offset_right = 39.0
 offset_bottom = 38.0
+mouse_filter = 2
 texture = ExtResource("10_hero_p")
 expand_mode = 1
 stretch_mode = 5
@@ -94,6 +102,7 @@ offset_left = 49.0
 offset_top = 12.0
 offset_right = 130.0
 offset_bottom = 22.0
+mouse_filter = 2
 value = 100.0
 nine_patch_stretch = true
 texture_progress = ExtResource("4_hp_fl")
@@ -104,10 +113,22 @@ offset_left = 49.0
 offset_top = 26.0
 offset_right = 107.0
 offset_bottom = 35.0
+mouse_filter = 2
 max_value = 40.0
 value = 8.0
 nine_patch_stretch = true
 texture_progress = ExtResource("5_xp_fl")
+
+[node name="LevelLabel" type="Label" parent="SafeArea/Root/TopLeftCluster/HeroBarWrap"]
+layout_mode = 0
+offset_left = 109.0
+offset_top = 24.0
+offset_right = 135.0
+offset_bottom = 37.0
+mouse_filter = 2
+text = "Lv1"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PetsRow" type="HBoxContainer" parent="SafeArea/Root/TopLeftCluster"]
 layout_mode = 2
@@ -124,6 +145,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("6_pet_ring")
 expand_mode = 1
 stretch_mode = 5
@@ -139,6 +161,16 @@ texture = ExtResource("11_ollie")
 expand_mode = 1
 stretch_mode = 5
 
+[node name="AlertRing" type="Panel" parent="SafeArea/Root/TopLeftCluster/PetsRow/OllieWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="FennWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
 custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
@@ -150,6 +182,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("6_pet_ring")
 expand_mode = 1
 stretch_mode = 5
@@ -165,6 +198,16 @@ texture = ExtResource("12_fenn")
 expand_mode = 1
 stretch_mode = 5
 
+[node name="AlertRing" type="Panel" parent="SafeArea/Root/TopLeftCluster/PetsRow/FennWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="ChubbyWrap" type="Control" parent="SafeArea/Root/TopLeftCluster/PetsRow"]
 custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
@@ -176,6 +219,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("6_pet_ring")
 expand_mode = 1
 stretch_mode = 5
@@ -190,6 +234,16 @@ tooltip_text = "Chubby"
 texture = ExtResource("13_chubby")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="AlertRing" type="Panel" parent="SafeArea/Root/TopLeftCluster/PetsRow/ChubbyWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="TopRightMedallions" type="VBoxContainer" parent="SafeArea/Root"]
 layout_mode = 1
@@ -226,6 +280,7 @@ stretch_mode = 5
 
 [node name="ClockLabel" type="Label" parent="SafeArea/Root/TopRightMedallions"]
 layout_mode = 2
+mouse_filter = 2
 text = "D1 · 10:30"
 horizontal_alignment = 2
 
@@ -238,7 +293,7 @@ anchor_right = 0.5
 offset_left = -92.0
 offset_top = 12.0
 offset_right = 92.0
-offset_bottom = 46.0
+offset_bottom = 54.0
 grow_horizontal = 2
 mouse_filter = 2
 
@@ -252,6 +307,7 @@ offset_top = -7.0
 offset_right = 82.0
 offset_bottom = 5.0
 grow_horizontal = 2
+mouse_filter = 2
 text = "REEF LEVIATHAN"
 horizontal_alignment = 1
 
@@ -260,8 +316,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("15_boss_fr")
 expand_mode = 1
 stretch_mode = 5
@@ -272,10 +330,28 @@ offset_left = 15.0
 offset_top = 13.5
 offset_right = 169.0
 offset_bottom = 21.0
+mouse_filter = 2
 max_value = 650.0
 value = 650.0
 nine_patch_stretch = true
 texture_progress = ExtResource("16_boss_fl")
+
+[node name="SecondaryBossPill" type="Label" parent="SafeArea/Root/BossBarWrap"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -48.0
+offset_top = -12.0
+offset_right = 48.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+text = "+TREANT 100%"
+horizontal_alignment = 1
 
 [node name="VirtualJoystick" type="VirtualJoystick" parent="SafeArea/Root"]
 layout_mode = 1
@@ -375,7 +451,7 @@ offset_left = 108.0
 offset_top = 36.0
 offset_right = 140.0
 offset_bottom = 56.0
-tooltip_text = "Quick Wheel (Autopilot · Whistle · Almanac · Map)"
+tooltip_text = "Quick Wheel"
 
 [node name="SlotBag" type="TextureButton" parent="SafeArea/Root/QuickDock"]
 layout_mode = 0
@@ -394,12 +470,12 @@ offset_left = 215.0
 offset_top = 24.0
 offset_right = 238.0
 offset_bottom = 47.0
-tooltip_text = "Rest / Homestead"
+tooltip_text = "Cabin / Rest"
 texture_normal = ExtResource("21_rst")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="BuildBarPanel" type="PanelContainer" parent="SafeArea/Root"]
+[node name="BuildDrawer" type="PanelContainer" parent="SafeArea/Root"]
 visible = false
 layout_mode = 1
 anchors_preset = 7
@@ -407,52 +483,79 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -148.0
-offset_top = -94.0
-offset_right = 148.0
-offset_bottom = -60.0
+offset_left = -210.0
+offset_top = -84.0
+offset_right = 210.0
+offset_bottom = -38.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="HBox" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="CatScroll" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/HBox"]
-layout_mode = 2
-theme_override_constants/separation = 1
-
-[node name="StepLeftBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(11, 24)
-layout_mode = 2
-text = "<"
-
-[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(102, 26)
+[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildDrawer"]
 layout_mode = 2
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 
-[node name="ItemsRow" type="HBoxContainer" parent="SafeArea/Root/BuildBarPanel/HBox/ItemsScroll"]
+[node name="ItemsRow" type="HBoxContainer" parent="SafeArea/Root/BuildDrawer/ItemsScroll"]
 layout_mode = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 5
 
-[node name="StepRightBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(11, 24)
-layout_mode = 2
-text = ">"
+[node name="BuildCatStrip" type="PanelContainer" parent="SafeArea/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -164.0
+offset_top = -34.0
+offset_right = 164.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
 
-[node name="DemoBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(18, 24)
+[node name="CatHBox" type="HBoxContainer" parent="SafeArea/Root/BuildCatStrip"]
 layout_mode = 2
-text = "Del"
+theme_override_constants/separation = 5
+alignment = 1
 
-[node name="CloseBuildBtn" type="Button" parent="SafeArea/Root/BuildBarPanel/HBox"]
-custom_minimum_size = Vector2(14, 24)
+[node name="CatRow" type="HBoxContainer" parent="SafeArea/Root/BuildCatStrip/CatHBox"]
 layout_mode = 2
-text = "X"
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="DoneBuildBtn" type="TextureButton" parent="SafeArea/Root/BuildCatStrip/CatHBox"]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+tooltip_text = "Done Building"
+texture_normal = ExtResource("27_chk")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BuildConfirmPill" type="PanelContainer" parent="SafeArea/Root"]
+visible = false
+layout_mode = 0
+offset_left = 200.0
+offset_top = 120.0
+offset_right = 292.0
+offset_bottom = 146.0
+
+[node name="HBox" type="HBoxContainer" parent="SafeArea/Root/BuildConfirmPill"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PlaceBtn" type="Button" parent="SafeArea/Root/BuildConfirmPill/HBox"]
+custom_minimum_size = Vector2(40, 20)
+layout_mode = 2
+text = "Place"
+
+[node name="CancelBtn" type="Button" parent="SafeArea/Root/BuildConfirmPill/HBox"]
+custom_minimum_size = Vector2(42, 20)
+layout_mode = 2
+text = "Cancel"
 
 [node name="RadialOverlay" type="Control" parent="SafeArea/Root"]
+process_mode = 3
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -468,7 +571,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.04, 0.06, 0.1, 0.45)
+color = Color(0.04, 0.06, 0.1, 0.48)
 
 [node name="WheelWrap" type="Control" parent="SafeArea/Root/RadialOverlay"]
 layout_mode = 1
@@ -477,10 +580,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -74.0
-offset_top = -74.0
-offset_right = 74.0
-offset_bottom = 74.0
+offset_left = -76.0
+offset_top = -76.0
+offset_right = 76.0
+offset_bottom = 76.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -491,52 +594,113 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("14_rad_wh")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="RadAutopilot" type="Button" parent="SafeArea/Root/RadialOverlay/WheelWrap"]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 15.0
-offset_right = 108.0
-offset_bottom = 35.0
+offset_left = 48.0
+offset_top = 12.0
+offset_right = 104.0
+offset_bottom = 42.0
 flat = true
-text = "Autopilot"
+text = "Auto"
+
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/RadialOverlay/WheelWrap/RadAutopilot"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -7.0
+offset_top = -1.0
+offset_right = 7.0
+offset_bottom = 13.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("30_rad_auto")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="RadWhistle" type="Button" parent="SafeArea/Root/RadialOverlay/WheelWrap"]
 layout_mode = 0
-offset_left = 98.0
-offset_top = 63.0
+offset_left = 106.0
+offset_top = 60.0
 offset_right = 148.0
-offset_bottom = 85.0
+offset_bottom = 92.0
 flat = true
 text = "Whistle"
 
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/RadialOverlay/WheelWrap/RadWhistle"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -7.0
+offset_top = -2.0
+offset_right = 7.0
+offset_bottom = 12.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("29_rad_whistle")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="RadAlmanac" type="Button" parent="SafeArea/Root/RadialOverlay/WheelWrap"]
-layout_mode = 0
-offset_left = 40.0
-offset_top = 113.0
-offset_right = 108.0
-offset_bottom = 133.0
+layout_mode = 1
+offset_left = 48.0
+offset_top = 110.0
+offset_right = 104.0
+offset_bottom = 140.0
 flat = true
-text = "Almanac"
+text = "Book"
+
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/RadialOverlay/WheelWrap/RadAlmanac"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -7.0
+offset_top = -2.0
+offset_right = 7.0
+offset_bottom = 12.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("28_rad_book")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="RadHome" type="Button" parent="SafeArea/Root/RadialOverlay/WheelWrap"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 63.0
-offset_right = 50.0
-offset_bottom = 85.0
+offset_left = 4.0
+offset_top = 60.0
+offset_right = 46.0
+offset_bottom = 92.0
 flat = true
 text = "Cabin"
 
+[node name="Icon" type="TextureRect" parent="SafeArea/Root/RadialOverlay/WheelWrap/RadHome"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -7.0
+offset_top = -2.0
+offset_right = 7.0
+offset_bottom = 12.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("31_rad_cabin")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="RadClose" type="TextureButton" parent="SafeArea/Root/RadialOverlay/WheelWrap"]
 layout_mode = 0
-offset_left = 61.0
-offset_top = 61.0
-offset_right = 87.0
-offset_bottom = 87.0
+offset_left = 58.0
+offset_top = 58.0
+offset_right = 94.0
+offset_bottom = 94.0
 texture_normal = ExtResource("26_xbtn")
 ignore_texture_size = true
 stretch_mode = 5
@@ -546,16 +710,34 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -132.0
+offset_left = -140.0
 offset_top = 6.0
-offset_right = 132.0
-offset_bottom = 32.0
+offset_right = 140.0
+offset_bottom = 34.0
 grow_horizontal = 2
 mouse_filter = 2
 
-[node name="ToastLabel" type="Label" parent="SafeArea/Root/ToastWrap"]
+[node name="ToastPanel" type="PanelContainer" parent="SafeArea/Root/ToastWrap"]
 visible = false
 layout_mode = 2
+mouse_filter = 2
+
+[node name="HBox" type="HBoxContainer" parent="SafeArea/Root/ToastWrap/ToastPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ToastIcon" type="TextureRect" parent="SafeArea/Root/ToastWrap/ToastPanel/HBox"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("32_toast_ic")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ToastLabel" type="Label" parent="SafeArea/Root/ToastWrap/ToastPanel/HBox"]
+layout_mode = 2
+mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -583,6 +765,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("24_rib_v")
 expand_mode = 1
 stretch_mode = 5
@@ -595,6 +778,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = ExtResource("25_rib_d")
 expand_mode = 1
 stretch_mode = 5
@@ -608,28 +792,29 @@ offset_top = 6.0
 offset_bottom = -6.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 text = "VICTORY!"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="InventoryModal" parent="SafeArea/Root" instance=ExtResource("30_inv")]
+[node name="InventoryModal" parent="SafeArea/Root" instance=ExtResource("40_inv")]
 layout_mode = 1
 
-[node name="CraftingModal" parent="SafeArea/Root" instance=ExtResource("31_craft")]
+[node name="CraftingModal" parent="SafeArea/Root" instance=ExtResource("41_craft")]
 layout_mode = 1
 
-[node name="RelicUpgradeModal" parent="SafeArea/Root" instance=ExtResource("32_relic")]
+[node name="RelicUpgradeModal" parent="SafeArea/Root" instance=ExtResource("42_relic")]
 layout_mode = 1
 
-[node name="TradeModal" parent="SafeArea/Root" instance=ExtResource("33_trade")]
+[node name="TradeModal" parent="SafeArea/Root" instance=ExtResource("43_trade")]
 layout_mode = 1
 
-[node name="WorldMapModal" parent="SafeArea/Root" instance=ExtResource("34_map")]
+[node name="WorldMapModal" parent="SafeArea/Root" instance=ExtResource("44_map")]
 layout_mode = 1
 
-[node name="AlmanacModal" parent="SafeArea/Root" instance=ExtResource("35_alm")]
+[node name="AlmanacModal" parent="SafeArea/Root" instance=ExtResource("45_alm")]
 layout_mode = 1
 
-[node name="HomesteadInterior" parent="." instance=ExtResource("36_home")]
+[node name="HomesteadInterior" parent="." instance=ExtResource("46_home")]
 
-[node name="VictoryScreen" parent="." instance=ExtResource("37_vic")]
+[node name="VictoryScreen" parent="." instance=ExtResource("47_vic")]

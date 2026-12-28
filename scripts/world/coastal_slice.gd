@@ -26,13 +26,19 @@ const ATLAS_M509_PATH: String = "res://assets/art_sliced/terrain/m5_09_atlas.png
 
 const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
 const HEARTH_TILE: Vector2i = Vector2i(20, 9)
-const HOMESTEAD_POS: Vector2 = Vector2(246.0, 134.0)
-const LIGHTHOUSE_POS: Vector2 = Vector2(548.0, 154.0)
-const CAMP_WAYSTONE_TILE: Vector2i = Vector2i(16, 10)
+const HOMESTEAD_POS: Vector2 = Vector2(214.0, 144.0)
+const STARTER_CHEST_POS: Vector2 = Vector2(248.0, 150.0)
+const LIGHTHOUSE_POS: Vector2 = Vector2(584.0, 148.0)
+const CAMP_WAYSTONE_TILE: Vector2i = Vector2i(15, 11)
 const NORTH_WAYSTONE_TILE: Vector2i = Vector2i(22, -7)
-const TRADER_MERCHANT_POS: Vector2 = Vector2(408.0, 198.0)
-const TRADER_HERBALIST_POS: Vector2 = Vector2(436.0, 200.0)
+const TRADER_MERCHANT_POS: Vector2 = Vector2(492.0, 196.0)
+const TRADER_HERBALIST_POS: Vector2 = Vector2(520.0, 196.0)
+const TRADER_STALL_POS: Vector2 = Vector2(506.0, 178.0)
 const SEA_CAVE_ENTRANCE_POS: Vector2 = Vector2(424.0, -390.0)
+const CRIMSON_BOSS_ARENA_POS: Vector2 = Vector2(520.0, 224.0)
+const TREANT_BOSS_ARENA_POS: Vector2 = Vector2(312.0, -210.0)
+const ABYSSAL_BOSS_ARENA_POS: Vector2 = Vector2(424.0, -366.0)
+const PROP_MUTE: Color = Color(0.86, 0.85, 0.82, 1.0)
 
 const FLOOR_IDS: Array[String] = ["floor_redwood", "floor_driftwood", "floor_cobble", "floor_reed"]
 const STATION_TO_PILLAR: Dictionary = {
@@ -110,8 +116,15 @@ var _harvest_nodes: Array[HarvestNode] = []
 var _structure_nodes: Dictionary = {}
 var _gate_entries: Dictionary = {}
 var _waystone_sprites: Dictionary = {}
+var _camp_waystone_node: Node2D = null
+var _gated_camp_props: Array[Node2D] = []
 var _companions: Array[CompanionAgent] = []
 var _prompt_badge: Sprite2D = null
+var _focus_pill: PanelContainer = null
+var _focus_pill_lbl: Label = null
+var _focus_ring: Node2D = null
+var _focus_pulse_t: float = 0.0
+var _local_grid: Node2D = null
 var _vfx_temp: Array[Dictionary] = []
 var _last_center_chunk: Vector2i = Vector2i(999999, 999999)
 var _last_tide: int = -1
@@ -124,6 +137,7 @@ var _enclosure_dirty: bool = true
 var _build_item_id: String = "wall"
 var _build_demolish: bool = false
 var _build_dragging: bool = false
+var _has_pending_tile: bool = false
 var _last_drag_tile: Vector2i = Vector2i(-9999, -9999)
 var _hover_tile: Vector2i = Vector2i(20, 10)
 var _ghost_sprite: Sprite2D = null
@@ -172,6 +186,8 @@ func _ready() -> void:
 
 	hud.connect("build_mode_toggled", _on_build_mode_toggled)
 	hud.connect("build_selection_changed", _on_build_selection_changed)
+	hud.connect("build_confirm_requested", _on_build_confirm_requested)
+	hud.connect("build_cancel_requested", _on_build_cancel_requested)
 	hud.connect("debug_boss_requested", _on_debug_boss_requested)
 	hud.connect("relic_selected", _on_relic_selected)
 	hud.connect("autopilot_toggled", _on_autopilot_toggled)
@@ -212,17 +228,23 @@ func _exit_tree() -> void:
 
 
 func _init_cinematic_shaders() -> void:
-	# 1. Ground variation mottling (deeper PNW emerald-olive so warm light & characters pop)
+	# 1. Ground variation mottling (calm Layer 0 stage: saturation ~0.78, soft tile contrast)
 	_ground_var_mat = ShaderMaterial.new()
 	_ground_var_mat.shader = load("res://shaders/world_ground_variation_fast.gdshader") as Shader
 	var mottle_tex: Texture2D = load("res://assets/runtime/textures/ground_mottle_noise_seamless.png") as Texture2D
 	_ground_var_mat.set_shader_parameter("mottle_tex", mottle_tex)
 	_ground_var_mat.set_shader_parameter("tile_size_px", 16.0)
 	_ground_var_mat.set_shader_parameter("mottle_scale", 0.008)
-	_ground_var_mat.set_shader_parameter("mottle_strength", 0.22)
-	_ground_var_mat.set_shader_parameter("warm_patch_tint", Color(0.95, 0.94, 0.80, 1.0))
-	_ground_var_mat.set_shader_parameter("cool_patch_tint", Color(0.68, 0.82, 0.72, 1.0))
+	_ground_var_mat.set_shader_parameter("mottle_strength", 0.10)
+	_ground_var_mat.set_shader_parameter("block_variant_chance", 0.14)
+	_ground_var_mat.set_shader_parameter("block_variant_strength", 0.05)
+	_ground_var_mat.set_shader_parameter("saturation", 0.78)
+	_ground_var_mat.set_shader_parameter("brightness_scale", 0.90)
+	_ground_var_mat.set_shader_parameter("warm_patch_tint", Color(1.01, 0.99, 0.94, 1.0))
+	_ground_var_mat.set_shader_parameter("cool_patch_tint", Color(0.89, 0.93, 0.92, 1.0))
 	ground_layer.material = _ground_var_mat
+	water_layer.modulate = Color(0.90, 0.92, 0.95, 1.0)
+	cliff_layer.modulate = Color(0.87, 0.87, 0.86, 1.0)
 
 	# 2. Water caustics scroll
 	_caustics_mat = ShaderMaterial.new()
@@ -250,12 +272,12 @@ func _init_cinematic_shaders() -> void:
 	_hit_flash_mat.set_shader_parameter("flash_amount", 0.0)
 	_hit_flash_mat.set_shader_parameter("squash", 0.0)
 
-	# 6. Overhead canopy occlusion fade (0.34 alpha when hero stands behind)
+	# 6. Overhead canopy occlusion fade (0.32 alpha when hero stands behind)
 	_canopy_fade_mat = ShaderMaterial.new()
 	_canopy_fade_mat.shader = load("res://shaders/canopy_occlusion_fade.gdshader") as Shader
-	_canopy_fade_mat.set_shader_parameter("fade_radius_px", 48.0)
-	_canopy_fade_mat.set_shader_parameter("min_alpha", 0.34)
-	_canopy_fade_mat.set_shader_parameter("wind_strength", 0.9)
+	_canopy_fade_mat.set_shader_parameter("fade_radius_px", 50.0)
+	_canopy_fade_mat.set_shader_parameter("min_alpha", 0.32)
+	_canopy_fade_mat.set_shader_parameter("wind_strength", 0.8)
 
 	# 7. Cloud shadows overlay
 	_cloud_shadow_mat = ShaderMaterial.new()
@@ -378,6 +400,7 @@ func _setup_homestead_and_camp_life() -> void:
 	_homestead_sprite = Sprite2D.new()
 	_homestead_sprite.offset = Vector2(0, -24)
 	_homestead_sprite.scale = Vector2(0.88, 0.88)
+	_homestead_sprite.modulate = PROP_MUTE
 	cabin_body.add_child(_homestead_sprite)
 	_homestead_emit = Sprite2D.new()
 	_homestead_emit.offset = Vector2(0, -24)
@@ -386,17 +409,30 @@ func _setup_homestead_and_camp_life() -> void:
 	cabin_body.add_child(_homestead_emit)
 	entities.add_child(cabin_body)
 
-	# M2-11 Camp Automation Props: Auto-Sort Wood/Berry Chests, Collector Totem, Pet Bowls
-	for pair in [
-		["res://assets/art_sliced/base/m2_11/r0_c0.png", Vector2(288, 134), Vector2(0, -10), 0.72, true],
-		["res://assets/art_sliced/base/m2_11/r0_c2.png", Vector2(304, 132), Vector2(0, -10), 0.72, true],
-		["res://assets/art_sliced/base/m2_11/r1_c1.png", Vector2(292, 162), Vector2(0, -6), 0.62, false],
-		["res://assets/art_sliced/base/m2_11/r1_c2.png", Vector2(306, 162), Vector2(0, -6), 0.62, false],
-		["res://assets/art_sliced/base/m2_11/r2_c0.png", Vector2(354, 138), Vector2(0, -18), 0.76, true],
-	]:
-		entities.add_child(_make_prop_node(load(str(pair[0])) as Texture2D, sh_sm, pair[1] as Vector2, pair[2] as Vector2, float(pair[3]), bool(pair[4]), 5.0))
+	# 1 Basic Starter Storage Chest beside Cabin Door (Day 1 focal anchor)
+	var starter_chest: Node2D = _make_prop_node(load("res://assets/art_sliced/base/m2_02/r0_c1.png") as Texture2D, sh_sm, STARTER_CHEST_POS, Vector2(0, -10), 0.72, true, 6.0)
+	starter_chest.name = "StarterChest"
+	entities.add_child(starter_chest)
 
-	# M4-18 Rune Archway at the North Trail Cliff Pass (cyan additive glow!)
+	# Progression-Gated Camp Utility Props (hidden Day 1! Unlock at Homestead Tier 2+ / milestones)
+	_gated_camp_props.clear()
+	for pair in [
+		["res://assets/art_sliced/base/m2_11/r0_c0.png", Vector2(268, 126), Vector2(0, -10), 0.70, true],
+		["res://assets/art_sliced/base/m2_11/r0_c1.png", Vector2(284, 126), Vector2(0, -10), 0.70, true],
+		["res://assets/art_sliced/base/m2_11/r0_c2.png", Vector2(268, 108), Vector2(0, -10), 0.70, true],
+		["res://assets/art_sliced/base/m2_11/r0_c3.png", Vector2(284, 108), Vector2(0, -10), 0.70, true],
+		["res://assets/art_sliced/base/m2_11/r1_c1.png", Vector2(180, 160), Vector2(0, -6), 0.62, false],
+		["res://assets/art_sliced/base/m2_11/r1_c2.png", Vector2(194, 160), Vector2(0, -6), 0.62, false],
+		["res://assets/art_sliced/base/m2_11/r1_c3.png", Vector2(166, 158), Vector2(0, -6), 0.62, false],
+		["res://assets/art_sliced/base/m2_11/r2_c0.png", Vector2(390, 122), Vector2(0, -18), 0.74, true],
+		["res://assets/art_sliced/base/m2_11/r2_c1.png", Vector2(414, 124), Vector2(0, -16), 0.74, true],
+	]:
+		var gn: Node2D = _make_prop_node(load(str(pair[0])) as Texture2D, sh_sm, pair[1] as Vector2, pair[2] as Vector2, float(pair[3]), bool(pair[4]), 5.0)
+		gn.visible = false
+		entities.add_child(gn)
+		_gated_camp_props.append(gn)
+
+	# M4-18 Rune Archway at the North Trail Cliff Pass (cyan additive glow framing North Trail)
 	var arch := Node2D.new()
 	arch.name = "NorthRuneArch"
 	arch.position = Vector2(320.0, 74.0)
@@ -404,6 +440,7 @@ func _setup_homestead_and_camp_life() -> void:
 	arch_sp.texture = load("res://assets/art_sliced/terrain/m4_18/rune_arch.png") as Texture2D
 	arch_sp.offset = Vector2(0, -24)
 	arch_sp.scale = Vector2(0.86, 0.86)
+	arch_sp.modulate = PROP_MUTE
 	arch.add_child(arch_sp)
 	var arch_em := Sprite2D.new()
 	arch_em.texture = load("res://assets/art_sliced/terrain/m4_18/rune_arch_emit.png") as Texture2D
@@ -413,7 +450,7 @@ func _setup_homestead_and_camp_life() -> void:
 	arch.add_child(arch_em)
 	entities.add_child(arch)
 
-	# M1-12 Animated Cliff Waterfall (western cliff face)
+	# M1-12 Animated Cliff Waterfall (western cliff face, outside clearing)
 	var wf_fr := SpriteFrames.new()
 	wf_fr.add_animation(&"flow")
 	wf_fr.set_animation_loop(&"flow", true)
@@ -425,45 +462,30 @@ func _setup_homestead_and_camp_life() -> void:
 	var wf := AnimatedSprite2D.new()
 	wf.name = "CliffWaterfall"
 	wf.sprite_frames = wf_fr
-	wf.position = Vector2(180.0, 62.0)
+	wf.position = Vector2(148.0, 62.0)
 	wf.z_index = -1
 	wf.scale = Vector2(0.95, 0.95)
+	wf.modulate = PROP_MUTE
 	wf.play(&"flow")
 	entities.add_child(wf)
 
-	# M4-16 Scenic Camp Flora & M4-17 Off-Grid Grass/Lavender/Ferns
+	# Subtle perimeter edge flora OUTSIDE the 10x6 clearing and walking lanes
 	for fp in [
-		["res://assets/art_sliced/props/m4_17/r0_c0.png", Vector2(214, 152), 0.78, true],
-		["res://assets/art_sliced/props/m4_17/r0_c1.png", Vector2(376, 134), 0.76, true],
-		["res://assets/art_sliced/props/m4_17/r0_c2.png", Vector2(268, 174), 0.76, true],
-		["res://assets/art_sliced/props/m4_17/r1_c0.png", Vector2(396, 166), 0.78, true],
-		["res://assets/art_sliced/props/m4_17/r1_c0.png", Vector2(210, 114), 0.80, true],
-		["res://assets/art_sliced/props/m4_17/r0_c3.png", Vector2(292, 82), 0.72, false],
-		["res://assets/art_sliced/props/m4_16/r0_c1.png", Vector2(348, 176), 0.76, true],
-		["res://assets/art_sliced/props/m4_16/r0_c2.png", Vector2(346, 84), 0.74, false],
+		["res://assets/art_sliced/props/m4_17/r0_c0.png", Vector2(148, 166), 0.74, true],
+		["res://assets/art_sliced/props/m4_17/r0_c1.png", Vector2(448, 128), 0.74, true],
+		["res://assets/art_sliced/props/m4_17/r1_c0.png", Vector2(458, 166), 0.76, true],
+		["res://assets/art_sliced/props/m4_17/r0_c3.png", Vector2(280, 78), 0.68, false],
+		["res://assets/art_sliced/props/m4_16/r0_c2.png", Vector2(360, 78), 0.70, false],
 	]:
 		var sp := Sprite2D.new()
 		sp.texture = load(str(fp[0])) as Texture2D
 		sp.position = fp[1] as Vector2
 		sp.offset = Vector2(0, -10)
 		sp.scale = Vector2.ONE * float(fp[2])
+		sp.modulate = PROP_MUTE
 		if bool(fp[3]):
 			sp.material = _foliage_sway_mat
 		entities.add_child(sp)
-
-	# M1-13 Ground Wildflower/Pebble Decals (Layer 1 beneath entities)
-	for dp in [
-		["res://assets/art_sliced/vfx/m1_13/r1_c0.png", Vector2(266, 148)],
-		["res://assets/art_sliced/vfx/m1_13/r1_c1.png", Vector2(360, 184)],
-		["res://assets/art_sliced/vfx/m1_13/r1_c2.png", Vector2(320, 116)],
-	]:
-		var dec := Sprite2D.new()
-		dec.texture = load(str(dp[0])) as Texture2D
-		dec.position = dp[1] as Vector2
-		dec.z_index = -1
-		dec.scale = Vector2(0.85, 0.85)
-		dec.modulate = Color(1, 1, 1, 0.82)
-		add_child(dec)
 
 	# M2-10 Tier 3 Coastal Rune Lighthouse (East Headland — interact to restore & trigger Victory!)
 	var lh_node := StaticBody2D.new()
@@ -477,6 +499,7 @@ func _setup_homestead_and_camp_life() -> void:
 	_lighthouse_sprite = Sprite2D.new()
 	_lighthouse_sprite.offset = Vector2(0, -34)
 	_lighthouse_sprite.scale = Vector2(0.92, 0.92)
+	_lighthouse_sprite.modulate = PROP_MUTE
 	lh_node.add_child(_lighthouse_sprite)
 	_lighthouse_emit = Sprite2D.new()
 	_lighthouse_emit.texture = load("res://assets/art_sliced/base/m2_10/r2_c2.png") as Texture2D
@@ -493,6 +516,14 @@ func _refresh_homestead_visuals() -> void:
 		_homestead_sprite.texture = load("res://assets/art_sliced/base/m2_12/cabin_%d.png" % tier_idx) as Texture2D
 	if _homestead_emit != null:
 		_homestead_emit.texture = load("res://assets/art_sliced/base/m2_12/cabin_%d_emit.png" % tier_idx) as Texture2D
+	# Gate camp automation chests, pet bowls, notice board, collector totem & extra Camp Waystone behind milestones!
+	var automation_unlocked: bool = (SaveManager.homestead_tier >= 2) or bool(SaveManager.achievements.get("fortifier", false)) or (SaveManager.monsters_slain >= 5)
+	for gn in _gated_camp_props:
+		if is_instance_valid(gn):
+			gn.visible = automation_unlocked
+	if _camp_waystone_node != null and is_instance_valid(_camp_waystone_node):
+		var remote_lit: bool = SaveManager.is_waystone_lit(NORTH_WAYSTONE_TILE)
+		_camp_waystone_node.visible = (SaveManager.homestead_tier >= 2) or remote_lit
 	var lh_lit: bool = bool(SaveManager.landmarks_restored.get("lighthouse", false))
 	if _lighthouse_sprite != null:
 		_lighthouse_sprite.texture = load("res://assets/art_sliced/base/m2_10/%s.png" % ("r2_c1" if lh_lit else "r2_c0")) as Texture2D
@@ -800,17 +831,55 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	var world_pos: Vector2 = get_canvas_transform().affine_inverse() * screen_pos
 	var tile := Vector2i(int(floor(world_pos.x / float(TILE_PX))), int(floor(world_pos.y / float(TILE_PX))))
-	set_build_preview_tile(tile)
 
 	if is_press:
 		_build_dragging = true
 		_last_drag_tile = Vector2i(-9999, -9999)
-		_apply_build_at_tile(tile)
+		_has_pending_tile = true
+		set_build_preview_tile(tile)
+		_sync_build_confirm_pill()
 	elif is_release:
 		_build_dragging = false
 		_last_drag_tile = Vector2i(-9999, -9999)
-	elif is_motion and _build_dragging:
-		_apply_build_at_tile(tile)
+	elif is_motion:
+		set_build_preview_tile(tile)
+		if _build_dragging:
+			# Continuous drag paints walls/floors seamlessly while single tap uses Place/Cancel pill
+			var def: Dictionary = BuildManager.find_def(_build_item_id)
+			var kind: String = str(def.get("kind", ""))
+			if _build_demolish or kind == "wall" or kind == "floor":
+				_apply_build_at_tile(tile)
+		_sync_build_confirm_pill()
+
+
+func _sync_build_confirm_pill() -> void:
+	if _ghost_sprite == null or hud == null:
+		return
+	var active: bool = bool(hud.call("is_build_mode_active")) and _has_pending_tile
+	if not active:
+		hud.call("update_build_confirm_pill", false, Vector2.ZERO, true)
+		return
+	var world_center := Vector2(float(_hover_tile.x * TILE_PX + 8), float(_hover_tile.y * TILE_PX + 8))
+	var screen_pt: Vector2 = get_canvas_transform() * world_center
+	var can_place: bool = _build_demolish
+	if not _build_demolish:
+		var surf_y: int = ChunkManager.get_curved_shore_row(_hover_tile.x, TimeManager.current_tide, SaveManager.world_seed)
+		var check: Dictionary = BuildManager.check_placement(_build_item_id, _hover_tile, SaveManager.placed_structures, SaveManager.placed_floors, surf_y, HEARTH_TILE)
+		can_place = (str(check["state"]) != "blocked")
+	hud.call("update_build_confirm_pill", true, screen_pt, can_place)
+
+
+func _on_build_confirm_requested() -> void:
+	if not _has_pending_tile:
+		return
+	_last_drag_tile = Vector2i(-9999, -9999)
+	_apply_build_at_tile(_hover_tile)
+	_sync_build_confirm_pill()
+
+
+func _on_build_cancel_requested() -> void:
+	_has_pending_tile = false
+	hud.call("update_build_confirm_pill", false, Vector2.ZERO, true)
 
 
 func set_build_preview_tile(tile: Vector2i) -> void:
@@ -822,6 +891,9 @@ func set_build_preview_tile(tile: Vector2i) -> void:
 	_ghost_piece_preview.visible = active and not _build_demolish
 	if _ghost_border != null:
 		_ghost_border.visible = active
+	if _local_grid != null:
+		_local_grid.visible = active
+		_local_grid.queue_redraw()
 	if not active:
 		return
 
@@ -830,11 +902,13 @@ func set_build_preview_tile(tile: Vector2i) -> void:
 	_ghost_piece_preview.global_position = center
 	if _ghost_border != null:
 		_ghost_border.global_position = center
+	if _local_grid != null:
+		_local_grid.global_position = Vector2(float(tile.x * TILE_PX), float(tile.y * TILE_PX))
 
 	if _build_demolish:
 		var has_any: bool = SaveManager.has_structure(tile) or not SaveManager.get_floor(tile).is_empty()
 		_ghost_sprite.texture = load(BuildManager.GHOST_BLOCKED if has_any else BuildManager.GHOST_VALID) as Texture2D
-		_ghost_sprite.modulate = Color(1.0, 0.55, 0.5, 0.90)
+		_ghost_sprite.modulate = Color(1.0, 0.55, 0.5, 0.85)
 		if _ghost_border != null:
 			_ghost_border.default_color = Color("#FF5A52")
 		return
@@ -843,7 +917,7 @@ func set_build_preview_tile(tile: Vector2i) -> void:
 	var check: Dictionary = BuildManager.check_placement(_build_item_id, tile, SaveManager.placed_structures, SaveManager.placed_floors, surf_y, HEARTH_TILE)
 	var st_name: String = str(check["state"])
 	_ghost_sprite.texture = load(str(check["ghost_tex"])) as Texture2D
-	_ghost_sprite.modulate = Color(1.0, 1.0, 1.0, 0.92)
+	_ghost_sprite.modulate = Color(1.0, 1.0, 1.0, 0.85)
 	if _ghost_border != null:
 		_ghost_border.default_color = Color("#FFD859") if st_name == "upgrade" else (Color("#5CFF7A") if st_name == "valid" else Color("#FF5A52"))
 
@@ -853,7 +927,7 @@ func set_build_preview_tile(tile: Vector2i) -> void:
 		var kind: String = str(def["kind"])
 		_ghost_piece_preview.scale = Vector2.ONE * (0.85 if (kind == "wall" or kind == "gate") else (0.95 if kind == "floor" else 0.65))
 		_ghost_piece_preview.offset = Vector2.ZERO if (kind == "floor" or kind == "decor_flat") else Vector2(0, -6)
-		_ghost_piece_preview.modulate = Color(1.0, 1.0, 1.0, 0.72 if st_name != "blocked" else 0.38)
+		_ghost_piece_preview.modulate = Color(1.0, 1.0, 1.0, 0.68 if st_name != "blocked" else 0.35)
 
 
 func _apply_build_at_tile(tile: Vector2i) -> void:
@@ -886,8 +960,15 @@ func _on_build_mode_toggled(active: bool) -> void:
 		_ghost_piece_preview.visible = active and not _build_demolish
 	if _ghost_border != null:
 		_ghost_border.visible = active
+	if _local_grid != null:
+		_local_grid.visible = active
 	if active:
-		set_build_preview_tile(_world_to_tile(survivor.global_position) + Vector2i(1, 0))
+		_has_pending_tile = true
+		set_build_preview_tile(_world_to_tile(survivor.global_position) + Vector2i(2, 0))
+		_sync_build_confirm_pill()
+	else:
+		_has_pending_tile = false
+		hud.call("update_build_confirm_pill", false, Vector2.ZERO, true)
 
 
 func _on_build_selection_changed(item_id: String, demolish_mode: bool) -> void:
@@ -1356,22 +1437,12 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 					ground_layer.set_cell(cell, 1, Vector2i(2, 2))
 				else:
 					var rroll: float = rng.randf()
-					if rroll < 0.08:
-						ground_layer.set_cell(cell, 2, Vector2i(2, 0))
-					elif rroll < 0.16:
-						ground_layer.set_cell(cell, 2, Vector2i(1, 0))
+					if rroll < 0.25:
+						ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 2))
 					else:
-						ground_layer.set_cell(cell, 2, Vector2i(0, 0))
+						ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
 			elif b == ChunkManager.Biome.MISTY_MARSH:
-				var mroll: float = rng.randf()
-				if mroll < 0.25:
-					ground_layer.set_cell(cell, 2, Vector2i(1, 2))
-				elif mroll < 0.42:
-					ground_layer.set_cell(cell, 2, Vector2i(3, 2))
-				elif mroll < 0.65:
-					ground_layer.set_cell(cell, 2, Vector2i(0, 2))
-				else:
-					ground_layer.set_cell(cell, 1, Vector2i(2, 3))
+				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 2) if rng.randf() < 0.35 else Vector2i(rng.randi_range(9, 11), 1))
 			elif b == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
 				ground_layer.set_cell(cell, 1, Vector2i(0, 3) if rng.randf() < 0.55 else Vector2i(0, 2))
 			elif b == ChunkManager.Biome.SLATE_HIGHLAND:
@@ -1416,6 +1487,7 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 					cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 3))
 
 	if is_camp_chunk:
+		# Clean Hearth-to-Cabin, North Pass, and East Dock leading dirt paths (zero stub into beach sand!)
 		ground_layer.set_cell(Vector2i(17, 7), 0, Vector2i(4, 6))
 		for gx in range(18, 23):
 			ground_layer.set_cell(Vector2i(gx, 7), 0, Vector2i(9, 2) if (gx == 19 or gx == 20) else Vector2i(0, 6))
@@ -1427,16 +1499,23 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 			ground_layer.set_cell(Vector2i(23, gy), 0, Vector2i(3, 6))
 		ground_layer.set_cell(Vector2i(17, 11), 0, Vector2i(6, 6))
 		for gx in range(18, 23):
-			ground_layer.set_cell(Vector2i(gx, 11), 0, Vector2i(9, 2) if (gx == 19 or gx == 20) else Vector2i(1, 6))
+			ground_layer.set_cell(Vector2i(gx, 11), 0, Vector2i(1, 6))
 		ground_layer.set_cell(Vector2i(23, 11), 0, Vector2i(7, 6))
+		# Clean west path straight to Cabin Door (tiles 14..17, y=9)
+		for wx in range(14, 18):
+			ground_layer.set_cell(Vector2i(wx, 9), 0, Vector2i(9, 2))
+		# Clean east walkway toward Dock Alcove / Traders (tiles 24..31, y=11)
+		for ex in range(24, 32):
+			ground_layer.set_cell(Vector2i(ex, 11), 0, Vector2i(9, 2))
 
-	for _i in range(6):
+	for _i in range(4 if is_camp_chunk else 6):
 		var sx: int = rng.randi_range(start_x + 1, start_x + ChunkManager.CHUNK_TILES - 2)
 		var sy: int = rng.randi_range(start_y + 1, start_y + ChunkManager.CHUNK_TILES - 2)
 		if ChunkManager.is_main_trail_tile(sx, sy) or (sy < 2 and ChunkManager.is_river_tile(sx, sy, SaveManager.world_seed)):
 			continue
 		var sb: int = ChunkManager.get_biome(SaveManager.world_seed, sx, sy, tide)
-		if is_camp_chunk and sx >= 17 and sx <= 23 and sy >= 7 and sy <= 11:
+		# Keep Starter Clearing + walking lanes + East Trader Dock completely free of stray pebble noise
+		if is_camp_chunk and sx >= 12 and sx <= 35 and sy >= 6 and sy <= 13:
 			continue
 		if sb == ChunkManager.Biome.BEACH:
 			clutter_layer.set_cell(Vector2i(sx, sy), [0, 1, 2, 6][rng.randi_range(0, 3)], Vector2i.ZERO)
@@ -1634,6 +1713,10 @@ func _setup_tilesets() -> void:
 
 
 func _setup_build_ghost() -> void:
+	_local_grid = _LocalGridOverlay.new()
+	_local_grid.z_index = 5
+	_local_grid.visible = false
+	add_child(_local_grid)
 	_ghost_sprite = Sprite2D.new()
 	_ghost_sprite.z_index = 6
 	_ghost_sprite.scale = Vector2(1.08, 1.08)
@@ -1652,9 +1735,36 @@ func _setup_build_ghost() -> void:
 	add_child(_ghost_border)
 
 
+class _LocalGridOverlay extends Node2D:
+	# Draws faint local snap-to-grid lines strictly within 4 tiles around cursor
+	func _draw() -> void:
+		var c := Color(1.0, 0.96, 0.84, 0.24)
+		for i in range(-4, 6):
+			var p: float = float(i * 16)
+			draw_line(Vector2(p, -64.0), Vector2(p, 80.0), c, 1.0)
+			draw_line(Vector2(-64.0, p), Vector2(80.0, p), c, 1.0)
+
+
+class _FocusRing extends Node2D:
+	var pulse: float = 0.0
+	func _draw() -> void:
+		var rx: float = 12.0 + sin(pulse) * 1.6
+		var ry: float = 6.0 + sin(pulse) * 0.8
+		var pts := PackedVector2Array()
+		for i in range(25):
+			var a: float = TAU * float(i) / 24.0
+			pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+		draw_polyline(pts, Color(1.0, 0.89, 0.58, 0.72 + 0.18 * sin(pulse)), 1.5)
+
+
 func _setup_world_prompt() -> void:
+	_focus_ring = _FocusRing.new()
+	_focus_ring.z_index = 0
+	_focus_ring.visible = false
+	add_child(_focus_ring)
+
 	_prompt_badge = Sprite2D.new()
-	_prompt_badge.scale = Vector2(0.42, 0.42)
+	_prompt_badge.scale = Vector2(0.36, 0.36)
 	_prompt_badge.z_index = 9
 	var mat := CanvasItemMaterial.new()
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -1662,62 +1772,120 @@ func _setup_world_prompt() -> void:
 	_prompt_badge.visible = false
 	add_child(_prompt_badge)
 
+	_focus_pill = PanelContainer.new()
+	_focus_pill.z_index = 10
+	_focus_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_focus_pill.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(6.0, 2.0, Color(0.18, 0.14, 0.12, 0.92)))
+	_focus_pill_lbl = Label.new()
+	TidewoodUITheme.style_label(_focus_pill_lbl, 6, TidewoodUITheme.COL_GOLD, 2)
+	_focus_pill.add_child(_focus_pill_lbl)
+	_focus_pill.visible = false
+	add_child(_focus_pill)
+
 
 func _update_world_prompt() -> void:
 	if _prompt_badge == null:
 		return
+	if bool(hud.call("is_build_mode_active")) or bool(hud.call("is_modal_open")):
+		_prompt_badge.visible = false
+		_focus_ring.visible = false
+		_focus_pill.visible = false
+		return
+
+	_focus_pulse_t += get_process_delta_time() * 4.2
 	var ppos: Vector2 = survivor.global_position
 	var best_pos := Vector2.ZERO
+	var best_ring := Vector2.ZERO
 	var best_key: String = ""
-	var best_d: float = 46.0
+	var best_label: String = ""
+	var best_d: float = 48.0
 
-	if ppos.distance_to(HOMESTEAD_POS + Vector2(0, 14)) <= 44.0:
-		best_pos = HOMESTEAD_POS + Vector2(0, -44)
+	# Single-target highlighting: ONLY the 1 closest interactable inside range!
+	var d_cabin: float = ppos.distance_to(HOMESTEAD_POS + Vector2(0, 12))
+	if d_cabin < best_d:
+		best_d = d_cabin
+		best_pos = HOMESTEAD_POS + Vector2(0, -40)
+		best_ring = HOMESTEAD_POS + Vector2(0, 10)
 		best_key = "travel"
-	elif ppos.distance_to(LIGHTHOUSE_POS) <= 46.0:
-		best_pos = LIGHTHOUSE_POS + Vector2(0, -54)
+		best_label = "Cabin"
+	var d_chest: float = ppos.distance_to(STARTER_CHEST_POS)
+	if d_chest < best_d:
+		best_d = d_chest
+		best_pos = STARTER_CHEST_POS + Vector2(0, -24)
+		best_ring = STARTER_CHEST_POS + Vector2(0, 2)
+		best_key = "gather"
+		best_label = "Chest"
+	var d_lh: float = ppos.distance_to(LIGHTHOUSE_POS)
+	if d_lh < best_d:
+		best_d = d_lh
+		best_pos = LIGHTHOUSE_POS + Vector2(0, -52)
+		best_ring = LIGHTHOUSE_POS + Vector2(0, 4)
 		best_key = "travel"
-	else:
-		for tpos in [TRADER_MERCHANT_POS, TRADER_HERBALIST_POS]:
-			var d: float = ppos.distance_to(tpos)
+		best_label = "Beacon"
+	for tpos in [TRADER_MERCHANT_POS, TRADER_HERBALIST_POS]:
+		var d: float = ppos.distance_to(tpos)
+		if d < best_d:
+			best_d = d
+			best_pos = tpos + Vector2(0, -34)
+			best_ring = tpos + Vector2(0, 2)
+			best_key = "talk"
+			best_label = "Trade"
+	for ws in SaveManager.get_waystones_list():
+		var wt: Vector2i = ws["tile"] as Vector2i
+		if wt == CAMP_WAYSTONE_TILE and _camp_waystone_node != null and not _camp_waystone_node.visible:
+			continue
+		var wp := Vector2(float(wt.x * TILE_PX + 8), float(wt.y * TILE_PX + 10))
+		var d: float = ppos.distance_to(wp)
+		if d < best_d:
+			best_d = d
+			best_pos = wp + Vector2(0, -36)
+			best_ring = wp + Vector2(0, 2)
+			best_key = "travel"
+			best_label = "Waystone"
+	for hn in _harvest_nodes:
+		if is_instance_valid(hn) and not hn.already_harvested and hn.visible:
+			var d: float = ppos.distance_to(hn.global_position)
 			if d < best_d:
 				best_d = d
-				best_pos = tpos + Vector2(0, -34)
-				best_key = "talk"
-		for ws in SaveManager.get_waystones_list():
-			var wt: Vector2i = ws["tile"] as Vector2i
-			var wp := Vector2(float(wt.x * TILE_PX + 8), float(wt.y * TILE_PX + 10))
-			var d: float = ppos.distance_to(wp)
-			if d < best_d:
-				best_d = d
-				best_pos = wp + Vector2(0, -38)
-				best_key = "travel"
-		if best_key.is_empty():
-			for hn in _harvest_nodes:
-				if is_instance_valid(hn) and not hn.already_harvested and hn.visible:
-					var d: float = ppos.distance_to(hn.global_position)
-					if d < best_d:
-						best_d = d
-						best_pos = hn.global_position + Vector2(0, -28)
-						best_key = "gather"
-		if best_key.is_empty():
-			var t: Vector2i = _world_to_tile(ppos)
-			var sy: int = ChunkManager.get_curved_shore_row(t.x, TimeManager.current_tide, SaveManager.world_seed)
-			if t.y == sy - 1 or ChunkManager.is_bridge_tile(t.x, t.y, SaveManager.world_seed):
-				best_pos = ppos + Vector2(0, -34)
-				best_key = "boat"
+				best_pos = hn.global_position + Vector2(0, -28)
+				best_ring = hn.global_position + Vector2(0, 2)
+				best_key = "gather"
+				best_label = "Gather"
+	var d_hearth: float = ppos.distance_to(HEARTH_POS)
+	if best_key.is_empty() and d_hearth <= 52.0:
+		best_pos = HEARTH_POS + Vector2(0, -28)
+		best_ring = HEARTH_POS + Vector2(0, 4)
+		best_key = "travel"
+		best_label = "Hearth"
+	if best_key.is_empty():
+		var t: Vector2i = _world_to_tile(ppos)
+		var sy: int = ChunkManager.get_curved_shore_row(t.x, TimeManager.current_tide, SaveManager.world_seed)
+		if t.y == sy - 1 or ChunkManager.is_bridge_tile(t.x, t.y, SaveManager.world_seed):
+			best_pos = ppos + Vector2(0, -34)
+			best_ring = ppos
+			best_key = "boat"
+			best_label = "Fish"
 
-	_prompt_badge.visible = not best_key.is_empty()
-	if _prompt_badge.visible:
+	var show_focus: bool = not best_key.is_empty()
+	_prompt_badge.visible = show_focus
+	_focus_ring.visible = show_focus
+	_focus_pill.visible = show_focus
+	if show_focus:
 		_prompt_badge.texture = load(str(PROMPT_TEXTURES[best_key])) as Texture2D
-		_prompt_badge.global_position = best_pos
+		_prompt_badge.global_position = best_pos + Vector2(-18.0, 0.0)
+		_focus_pill_lbl.text = best_label
+		_focus_pill.global_position = best_pos + Vector2(-8.0, -9.0)
+		_focus_ring.global_position = best_ring
+		(_focus_ring as _FocusRing).pulse = _focus_pulse_t
+		_focus_ring.queue_redraw()
 
 
 func _setup_traders_and_waystones() -> void:
 	var sh_sm: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_sm.png") as Texture2D
 	var sh_md: Texture2D = load("res://assets/art_sliced/vfx/m0_07/shadow_md.png") as Texture2D
-	entities.add_child(_make_prop_node(load("res://assets/art_sliced/characters/m4_04/r2_c2.png") as Texture2D, sh_md, Vector2(422, 184), Vector2(0, -18), 0.96, true, 12.0))
-	entities.add_child(_make_prop_node(load("res://assets/art_sliced/characters/m4_04/r2_c3.png") as Texture2D, sh_sm, Vector2(394, 182), Vector2(0, -16), 0.88, false, 0.0))
+	# Isolated East Coastal Dock Alcove (zero overlapping bushes or bosses!)
+	entities.add_child(_make_prop_node(load("res://assets/art_sliced/characters/m4_04/r2_c2.png") as Texture2D, sh_md, TRADER_STALL_POS, Vector2(0, -18), 0.94, true, 12.0))
+	entities.add_child(_make_prop_node(load("res://assets/art_sliced/characters/m4_04/r2_c3.png") as Texture2D, sh_sm, TRADER_STALL_POS - Vector2(28, 2), Vector2(0, -16), 0.86, false, 0.0))
 
 	for pair in [[TRADER_MERCHANT_POS, 0], [TRADER_HERBALIST_POS, 1]]:
 		var npc := Node2D.new()
@@ -1725,6 +1893,7 @@ func _setup_traders_and_waystones() -> void:
 		var sh := Sprite2D.new()
 		sh.texture = sh_sm
 		sh.material = _shadow_skew_mat
+		sh.modulate = Color(1, 1, 1, 0.72)
 		sh.z_index = -1
 		npc.add_child(sh)
 		var anim := AnimatedSprite2D.new()
@@ -1757,6 +1926,7 @@ func _setup_traders_and_waystones() -> void:
 		sp.texture = load("res://assets/art_sliced/vfx/m4_09/%s.png" % ("r0_c3" if bool(ws["lit"]) else "r0_c0")) as Texture2D
 		sp.offset = Vector2(0, -19)
 		sp.scale = Vector2(0.92, 0.92)
+		sp.modulate = PROP_MUTE
 		wp_node.add_child(sp)
 		var emit := Sprite2D.new()
 		emit.name = "GlowEmit"
@@ -1768,6 +1938,9 @@ func _setup_traders_and_waystones() -> void:
 		wp_node.add_child(emit)
 		entities.add_child(wp_node)
 		_waystone_sprites[str(ws["key"])] = sp
+		if wt == CAMP_WAYSTONE_TILE:
+			_camp_waystone_node = wp_node
+			wp_node.visible = (SaveManager.homestead_tier >= 2)
 
 
 func _refresh_waystone_visuals() -> void:
@@ -1874,14 +2047,12 @@ func _populate_camp_props() -> void:
 	var can_tex: Texture2D = load("res://assets/art_sliced/props/m4_17/r2_c1.png") as Texture2D
 
 	var tree_spots: Array[Array] = [
-		[Vector2(142, 48), 1, 1.0],
-		[Vector2(226, 46), 0, 0.96],
-		[Vector2(416, 48), 1, 1.02],
-		[Vector2(488, 52), 0, 1.08],
-		[Vector2(128, 134), 1, 0.95],
-		[Vector2(512, 140), 0, 1.06],
-		[Vector2(182, 114), 1, 0.92],
-		[Vector2(456, 116), 0, 0.95],
+		[Vector2(126, 48), 1, 0.98],
+		[Vector2(218, 44), 0, 0.95],
+		[Vector2(428, 46), 1, 1.00],
+		[Vector2(506, 50), 0, 1.02],
+		[Vector2(114, 134), 1, 0.94],
+		[Vector2(552, 118), 0, 0.98],
 	]
 	for t in tree_spots:
 		var tpos: Vector2 = t[0] as Vector2
@@ -1890,22 +2061,16 @@ func _populate_camp_props() -> void:
 			var cap := Sprite2D.new()
 			cap.texture = can_tex
 			cap.position = tpos + Vector2(0, -46)
+			cap.modulate = PROP_MUTE
 			cap.material = _canopy_fade_mat
 			_overhead_canopies.add_child(cap)
 
 	var boulder: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c0.png") as Texture2D
-	var fern: Texture2D = load("res://assets/art_sliced/props/m0_05/r0_c1.png") as Texture2D
-	var shrub: Texture2D = load("res://assets/art_sliced/props/m0_05/r1_c0.png") as Texture2D
 	var log_tex: Texture2D = load("res://assets/art_sliced/props/m0_05/r1_c1.png") as Texture2D
 	for p in [
-		[boulder, shadow_md, Vector2(212, 102), 0.85, true, 8.0],
-		[boulder, shadow_md, Vector2(404, 118), 0.9, true, 9.0],
-		[log_tex, shadow_md, Vector2(256, 198), 1.0, true, 6.0],
-		[log_tex, shadow_md, Vector2(394, 190), 0.95, true, 6.0],
-		[shrub, shadow_sm, Vector2(166, 150), 0.95, false, 0.0],
-		[shrub, shadow_sm, Vector2(462, 156), 1.0, false, 0.0],
-		[fern, shadow_sm, Vector2(226, 168), 0.78, false, 0.0],
-		[fern, shadow_sm, Vector2(414, 152), 0.82, false, 0.0],
+		[boulder, shadow_md, Vector2(168, 92), 0.85, true, 8.0],
+		[boulder, shadow_md, Vector2(442, 92), 0.88, true, 9.0],
+		[log_tex, shadow_md, Vector2(156, 184), 0.92, true, 6.0],
 	]:
 		var pn: Node2D = _make_prop_node(p[0] as Texture2D, p[1] as Texture2D, p[2] as Vector2, Vector2(0, -16), float(p[3]), bool(p[4]), float(p[5]))
 		entities.add_child(pn)
@@ -1937,6 +2102,8 @@ func _make_prop_node(tex: Texture2D, shadow_tex: Texture2D, pos: Vector2, offset
 	spr.texture = tex
 	spr.offset = offset
 	spr.scale = Vector2.ONE * sc
+	# Layer 2A: mute static props slightly relative to Layer 2B heroes/enemies/loot
+	spr.modulate = PROP_MUTE
 	body.add_child(spr)
 	return body
 
@@ -1952,6 +2119,10 @@ func _setup_sunbeams() -> void:
 func _try_interact_homestead_or_lighthouse() -> bool:
 	if survivor.global_position.distance_to(HOMESTEAD_POS + Vector2(0, 14)) <= 46.0:
 		hud.call("open_homestead_interior")
+		return true
+	if survivor.global_position.distance_to(STARTER_CHEST_POS) <= 36.0:
+		AudioManager.play_sfx("chest_open", -9.0)
+		hud.call("open_inventory", false)
 		return true
 	if survivor.global_position.distance_to(LIGHTHOUSE_POS) <= 48.0:
 		if not bool(SaveManager.landmarks_restored.get("lighthouse", false)):
@@ -2179,6 +2350,8 @@ func _setup_combat_systems() -> void:
 	_abyssal_boss = AbyssalMonarchBoss.new()
 	_abyssal_boss.name = "AbyssalMonarchBoss"
 	entities.add_child(_abyssal_boss)
+	_combat_manager.bind_extra_boss(_treant_boss)
+	_combat_manager.bind_extra_boss(_abyssal_boss)
 
 	_swarm_manager.enemy_defeated.connect(_on_enemy_defeated)
 	_swarm_manager.enemy_hit_player.connect(_on_enemy_hit_player)
@@ -2217,10 +2390,8 @@ func _setup_combat_systems() -> void:
 			AudioManager.play_bgm("day")
 	)
 
-	# 1. Reef Leviathan (Day 5, M5-07 Row 0)
-	_crimson_boss.hp_changed.connect(func(hp_v: float, max_v: float, bname: String) -> void:
-		hud.call("set_boss_state", hp_v > 0.0, hp_v, max_v, bname)
-	)
+	# Unified single active boss HUD sync (with tiny secondary pill if two ever overlap!)
+	_crimson_boss.hp_changed.connect(func(_hp_v: float, _max_v: float, _bname: String) -> void: _sync_boss_bars())
 	_crimson_boss.fired_coral_spike.connect(func(sp: Vector2, dir: Vector2, dmg: float) -> void:
 		_combat_manager.spawn_enemy_projectile(sp, dir, dmg, "res://assets/art_sliced/vfx/m3_10/r2_c3.png")
 	)
@@ -2233,10 +2404,8 @@ func _setup_combat_systems() -> void:
 	)
 	_crimson_boss.defeated.connect(func(bpos: Vector2) -> void: _handle_boss_victory(bpos, "REEF LEVIATHAN SLAIN"))
 
-	# 2. Elder Redwood Treant (Day 10, M5-07 Row 1)
-	_treant_boss.hp_changed.connect(func(hp_v: float, max_v: float, bname: String) -> void:
-		hud.call("set_boss_state", hp_v > 0.0, hp_v, max_v, bname)
-	)
+	# 2. Elder Redwood Treant (Day 10, strictly in Deep Redwood clearing!)
+	_treant_boss.hp_changed.connect(func(_hp_v: float, _max_v: float, _bname: String) -> void: _sync_boss_bars())
 	_treant_boss.fired_spore_orb.connect(func(sp: Vector2, dir: Vector2, dmg: float) -> void:
 		_combat_manager.spawn_enemy_projectile(sp, dir, dmg, "res://assets/art_sliced/vfx/m3_16/r1_c1.png")
 	)
@@ -2248,10 +2417,8 @@ func _setup_combat_systems() -> void:
 	)
 	_treant_boss.defeated.connect(func(bpos: Vector2) -> void: _handle_boss_victory(bpos, "ELDER TREANT SLAIN"))
 
-	# 3. Abyssal Crystal Shell Monarch (Sea Cave, M5-07 Row 2)
-	_abyssal_boss.hp_changed.connect(func(hp_v: float, max_v: float, bname: String) -> void:
-		hud.call("set_boss_state", hp_v > 0.0, hp_v, max_v, bname)
-	)
+	# 3. Abyssal Crystal Shell Monarch (strictly inside Sea Cave arena!)
+	_abyssal_boss.hp_changed.connect(func(_hp_v: float, _max_v: float, _bname: String) -> void: _sync_boss_bars())
 	_abyssal_boss.fired_crystal_lance.connect(func(sp: Vector2, dir: Vector2, dmg: float) -> void:
 		_combat_manager.spawn_enemy_projectile(sp, dir, dmg, "res://assets/art_sliced/vfx/m3_16/r1_c2.png")
 	)
@@ -2262,6 +2429,24 @@ func _setup_combat_systems() -> void:
 			_combat_manager.apply_damage_to_player(dmg)
 	)
 	_abyssal_boss.defeated.connect(func(bpos: Vector2) -> void: _handle_boss_victory(bpos, "ABYSSAL MONARCH SLAIN"))
+
+
+func _sync_boss_bars() -> void:
+	var alive: Array[Dictionary] = []
+	if _crimson_boss != null and _crimson_boss.is_alive():
+		alive.append({"name": "REEF LEVIATHAN", "hp": _crimson_boss.hp, "max": _crimson_boss.max_hp})
+	if _treant_boss != null and _treant_boss.is_alive():
+		alive.append({"name": "ELDER TREANT", "hp": _treant_boss.hp, "max": _treant_boss.max_hp})
+	if _abyssal_boss != null and _abyssal_boss.is_alive():
+		alive.append({"name": "ABYSSAL MONARCH", "hp": _abyssal_boss.hp, "max": _abyssal_boss.max_hp})
+	if alive.is_empty():
+		hud.call("set_boss_state", false, 0.0, 1.0)
+		return
+	var primary: Dictionary = alive[0]
+	var secondary_text: String = ""
+	if alive.size() >= 2:
+		secondary_text = "+%s %d%%" % [str(alive[1]["name"]).split(" ")[0], int(round(100.0 * float(alive[1]["hp"]) / maxf(1.0, float(alive[1]["max"]))))]
+	hud.call("set_boss_state", true, float(primary["hp"]), float(primary["max"]), str(primary["name"]), secondary_text)
 
 
 func _handle_boss_victory(bpos: Vector2, banner_text: String) -> void:
@@ -2301,8 +2486,8 @@ func _on_phase_changed(new_phase: int) -> void:
 		_wave_spawned_for_day = TimeManager.day
 		_swarm_manager.spawn_night_wave(survivor.global_position, TimeManager.day, TimeManager.crimson_tide_active)
 		hud.call("show_toast", "Nocturnal beasts emerge from the pines & surf!")
-		if TimeManager.day == 10 and not bool(SaveManager.bosses_defeated.get("elder_treant", false)):
-			spawn_elder_treant(survivor.global_position + Vector2(104, -18))
+		if TimeManager.day == 9 and not bool(SaveManager.bosses_defeated.get("elder_treant", false)) and not _crimson_boss.is_alive():
+			spawn_elder_treant(TREANT_BOSS_ARENA_POS)
 
 
 func _on_crimson_tide_started(day_num: int) -> void:
@@ -2321,24 +2506,24 @@ func _on_debug_boss_requested() -> void:
 func _spawn_crimson_boss() -> void:
 	AudioManager.play_sfx("boss_roar", -7.0)
 	AudioManager.play_bgm("boss")
-	_crimson_boss.spawn_boss(HEARTH_POS + Vector2(96.0, 26.0), CrimsonBoss.DEFAULT_MAX_HP)
-	hud.call("show_toast", "CRIMSON TIDE: Reef Leviathan approaches!")
+	_crimson_boss.spawn_boss(CRIMSON_BOSS_ARENA_POS, CrimsonBoss.DEFAULT_MAX_HP)
+	hud.call("show_toast", "CRIMSON TIDE: Reef Leviathan approaches the east shore!")
 
 
-func spawn_elder_treant(pos: Vector2) -> void:
+func spawn_elder_treant(pos: Vector2 = TREANT_BOSS_ARENA_POS) -> void:
 	AudioManager.play_sfx("boss_roar", -7.0)
 	AudioManager.play_bgm("boss")
 	_treant_boss.spawn_boss(pos, ElderTreantBoss.DEFAULT_MAX_HP)
 	_spawn_boss_telegraph(1, 0, pos, 1.8)
-	hud.call("show_toast", "ELDER REDWOOD TREANT awakens!")
+	hud.call("show_toast", "ELDER REDWOOD TREANT awakens in the northern woods!")
 
 
-func spawn_abyssal_monarch(pos: Vector2) -> void:
+func spawn_abyssal_monarch(pos: Vector2 = ABYSSAL_BOSS_ARENA_POS) -> void:
 	AudioManager.play_sfx("boss_roar", -7.0)
 	AudioManager.play_bgm("boss")
 	_abyssal_boss.spawn_boss(pos, AbyssalMonarchBoss.DEFAULT_MAX_HP)
 	_spawn_boss_telegraph(2, 0, pos, 1.8)
-	hud.call("show_toast", "ABYSSAL CRYSTAL MONARCH emerges!")
+	hud.call("show_toast", "ABYSSAL CRYSTAL MONARCH emerges in the Sea Cave!")
 
 
 func _on_relic_selected(relic_id: String) -> void:
@@ -2357,6 +2542,13 @@ func get_debug_refs() -> Dictionary:
 		"companions": _companions,
 		"autopilot": _autopilot,
 		"homestead_sprite": _homestead_sprite,
+		"gated_camp_props": _gated_camp_props,
+		"camp_waystone_node": _camp_waystone_node,
+		"trader_merchant_pos": TRADER_MERCHANT_POS,
+		"trader_stall_pos": TRADER_STALL_POS,
+		"crimson_arena_pos": CRIMSON_BOSS_ARENA_POS,
+		"treant_arena_pos": TREANT_BOSS_ARENA_POS,
+		"abyssal_arena_pos": ABYSSAL_BOSS_ARENA_POS,
 		"shaders": {
 			"ground": _ground_var_mat,
 			"caustics": _caustics_mat,

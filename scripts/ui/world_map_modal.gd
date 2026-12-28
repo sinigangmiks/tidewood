@@ -1,8 +1,8 @@
 extends Control
 
-## Illustrated Parchment World Map using UI-15 tokens/stamps/pins + UI-17 hero brass pin.
-## Renders smooth painted biome regions, antique compass rose, sea serpent doodle,
-## redwood/marsh ink stamps, active cyan Waystones, and zero ugly '?' squares.
+## Illustrated Parchment World Map (v1.1.0) using UI-15 tokens/stamps/pins + UI-17 hero pin.
+## Features soft feathered fog-of-war borders (no harsh rectangular chunk boxes!),
+## non-overlapping fanned pin offsets, compact right-side Pin Legend, and reliable X close.
 
 signal closed
 signal waystone_travel_requested(tile: Vector2i, label: String)
@@ -36,16 +36,30 @@ const BIOME_COLORS: Dictionary = {
 
 var _player_tile: Vector2i = ChunkManager.CAMP_HEARTH_TILE
 var _companion_positions: Array[Vector2] = []
+var _soft_blob_tex: GradientTexture2D = null
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	map_card.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(4.0, 4.0))
-	info_card.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(12.0, 10.0, Color(0.95, 0.90, 0.80, 1.0)))
+	info_card.add_theme_stylebox_override("panel", TidewoodUITheme.make_parchment_style(10.0, 14.0, Color(0.95, 0.90, 0.80, 1.0)))
 	TidewoodUITheme.style_label(header_label, 9, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_label(legend_lbl, 5, TidewoodUITheme.COL_CREAM, 1)
-	TidewoodUITheme.style_parchment_label(stats_lbl, 6)
+	TidewoodUITheme.style_parchment_label(stats_lbl, 5)
 	TidewoodUITheme.style_brass_close_btn(close_btn)
+
+	# Prebuild soft radial feathered parchment wash so fog edges blend smoothly without boxes
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0.82), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.0)])
+	_soft_blob_tex = GradientTexture2D.new()
+	_soft_blob_tex.gradient = g
+	_soft_blob_tex.fill = GradientTexture2D.FILL_RADIAL
+	_soft_blob_tex.fill_from = Vector2(0.5, 0.5)
+	_soft_blob_tex.fill_to = Vector2(0.5, 0.0)
+	_soft_blob_tex.width = 48
+	_soft_blob_tex.height = 48
 
 	close_btn.pressed.connect(func() -> void:
 		AudioManager.play_ui_back()
@@ -65,7 +79,10 @@ func open_map(player_tile: Vector2i, comp_positions: Array[Vector2] = []) -> voi
 func _world_tile_to_map_px(tile: Vector2i) -> Vector2:
 	var gx: float = (float(tile.x) / float(ChunkManager.CHUNK_TILES)) - float(GRID_MIN_X)
 	var gy: float = (float(tile.y) / float(ChunkManager.CHUNK_TILES)) - float(GRID_MIN_Y)
-	return Vector2(clampf(gx * float(CELL_PX), 8.0, float((GRID_MAX_X - GRID_MIN_X + 1) * CELL_PX - 8)), clampf(gy * float(CELL_PX), 8.0, float((GRID_MAX_Y - GRID_MIN_Y + 1) * CELL_PX - 8)))
+	return Vector2(
+		clampf(gx * float(CELL_PX), 10.0, float((GRID_MAX_X - GRID_MIN_X + 1) * CELL_PX - 10)),
+		clampf(gy * float(CELL_PX), 10.0, float((GRID_MAX_Y - GRID_MIN_Y + 1) * CELL_PX - 10))
+	)
 
 
 func _add_stamp(tex_path: String, pos: Vector2, sz: Vector2, alpha: float = 0.88) -> void:
@@ -81,6 +98,22 @@ func _add_stamp(tex_path: String, pos: Vector2, sz: Vector2, alpha: float = 0.88
 	tr.set_size(sz)
 
 
+func _add_legend_row(icon_path: String, label_text: String) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 3)
+	var ic := TextureRect.new()
+	ic.custom_minimum_size = Vector2(9, 9)
+	ic.texture = load(icon_path) as Texture2D
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hb.add_child(ic)
+	var lb := Label.new()
+	lb.text = label_text
+	TidewoodUITheme.style_parchment_label(lb, 5)
+	hb.add_child(lb)
+	waystone_vbox.add_child(hb)
+
+
 func _rebuild_map() -> void:
 	for ch in map_canvas.get_children():
 		ch.queue_free()
@@ -93,47 +126,58 @@ func _rebuild_map() -> void:
 	var total_h: float = float(rows * CELL_PX)
 	map_canvas.custom_minimum_size = Vector2(total_w, total_h)
 
-	# 1. Soft illustrated ocean & biome parchment washes (zero harsh '?' grid!)
+	# 1. Soft feathered watercolor washes (zero sharp rectangular chunk fog edges!)
 	for cy in range(GRID_MIN_Y, GRID_MAX_Y + 1):
 		for cx in range(GRID_MIN_X, GRID_MAX_X + 1):
 			var found: bool = SaveManager.is_chunk_discovered(cx, cy)
-			var cell_rect := ColorRect.new()
-			cell_rect.position = Vector2((cx - GRID_MIN_X) * CELL_PX, (cy - GRID_MIN_Y) * CELL_PX)
-			cell_rect.size = Vector2(CELL_PX, CELL_PX)
+			if not found:
+				continue
 			var sample_b: int = ChunkManager.get_biome(SaveManager.world_seed, cx * 16 + 8, cy * 16 + 8)
 			var col: Color = BIOME_COLORS.get(sample_b, Color("#7FA860")) as Color
-			cell_rect.color = Color(col.r, col.g, col.b, 0.78 if found else 0.16)
-			map_canvas.add_child(cell_rect)
+			var wash := TextureRect.new()
+			wash.texture = _soft_blob_tex
+			wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			wash.modulate = Color(col.r, col.g, col.b, 0.90)
+			wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			map_canvas.add_child(wash)
+			wash.set_position(Vector2((cx - GRID_MIN_X) * CELL_PX - 10, (cy - GRID_MIN_Y) * CELL_PX - 10))
+			wash.set_size(Vector2(CELL_PX + 20, CELL_PX + 20))
 
-			if found and cy == -1 and cx >= 0 and cx <= 2:
+			if cy == -1 and cx >= 0 and cx <= 2:
 				var riv := ColorRect.new()
-				riv.position = cell_rect.position + Vector2(0, CELL_PX * 0.62)
-				riv.size = Vector2(CELL_PX, 3)
-				riv.color = Color("#3A82A3")
+				riv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				riv.color = Color(0.23, 0.51, 0.64, 0.72)
 				map_canvas.add_child(riv)
+				riv.set_position(Vector2((cx - GRID_MIN_X) * CELL_PX, (cy - GRID_MIN_Y) * CELL_PX + CELL_PX * 0.62))
+				riv.set_size(Vector2(CELL_PX, 2.5))
 
-	# 2. UI-15 Sepia Ink Cartography Stamps (Compass Rose, Sea Serpent, Twin Redwoods, Marsh Reeds)
-	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c0.png", Vector2(total_w - 34, 4), Vector2(30, 30), 0.72)
-	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c1.png", Vector2(18, total_h - 32), Vector2(32, 26), 0.68)
-	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c2.png", Vector2(54, 16), Vector2(24, 24), 0.62)
-	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c3.png", Vector2(total_w - 46, 56), Vector2(22, 22), 0.58)
+	# 2. UI-15 Sepia Ink Cartography Stamps
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c0.png", Vector2(total_w - 32, 4), Vector2(28, 28), 0.70)
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c1.png", Vector2(14, total_h - 30), Vector2(30, 24), 0.66)
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c2.png", Vector2(46, 12), Vector2(22, 22), 0.60)
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r1_c3.png", Vector2(total_w - 42, 54), Vector2(20, 20), 0.56)
 
-	# 3. Campfire Hearth Pin (UI-15 r2_c3) & Boss Crossed-Swords Markers (UI-15 r2_c2)
-	_add_stamp("res://assets/art_sliced/ui/ui_15/r2_c3.png", _world_tile_to_map_px(ChunkManager.CAMP_HEARTH_TILE) - Vector2(9, 12), Vector2(18, 18), 1.0)
-	_add_stamp("res://assets/art_sliced/ui/ui_15/r2_c2.png", _world_tile_to_map_px(Vector2i(26, -14)) - Vector2(8, 8), Vector2(16, 16), 0.90)
+	# 3. Spaced Non-Overlapping Pins (Hearth, Bosses, Waystones, Hero, Pets)
+	var hearth_px: Vector2 = _world_tile_to_map_px(ChunkManager.CAMP_HEARTH_TILE)
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r2_c3.png", hearth_px + Vector2(-18, -14), Vector2(14, 14), 1.0)
+	# Boss arena markers spread strictly to their true outer regions
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r2_c2.png", _world_tile_to_map_px(Vector2i(19, -13)) + Vector2(6, -10), Vector2(13, 13), 0.92)
+	_add_stamp("res://assets/art_sliced/ui/ui_15/r2_c2.png", _world_tile_to_map_px(Vector2i(26, -23)) + Vector2(-6, -8), Vector2(13, 13), 0.92)
 
-	# 4. Waystone Pins + Fast-Travel Buttons (UI-15 r2_c0 dormant / r2_c1 active cyan)
 	var ws_list: Array[Dictionary] = SaveManager.get_waystones_list()
-	for ws in ws_list:
+	for i in range(ws_list.size()):
+		var ws: Dictionary = ws_list[i]
 		var wt: Vector2i = ws["tile"] as Vector2i
 		var wname: String = str(ws["name"])
 		var lit: bool = bool(ws["lit"])
+		var base_pt: Vector2 = _world_tile_to_map_px(wt)
+		# Offset Camp Waystone slightly west so it never collides with Hero or Hearth
+		if wt.y >= 8:
+			base_pt += Vector2(-22, 0)
 		var wbtn := TextureButton.new()
 		wbtn.texture_normal = load("res://assets/art_sliced/ui/ui_15/r2_c1.png" if lit else "res://assets/art_sliced/ui/ui_15/r2_c0.png") as Texture2D
 		wbtn.ignore_texture_size = true
 		wbtn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		wbtn.size = Vector2(16, 16)
-		wbtn.position = _world_tile_to_map_px(wt) - Vector2(8, 12)
 		wbtn.tooltip_text = "Teleport: %s" % wname
 		var cap_t: Vector2i = wt
 		var cap_n: String = wname
@@ -143,12 +187,14 @@ func _rebuild_map() -> void:
 			waystone_travel_requested.emit(cap_t, cap_n)
 		)
 		map_canvas.add_child(wbtn)
+		wbtn.set_position(base_pt - Vector2(6, 10))
+		wbtn.set_size(Vector2(13, 13))
 
 		var row_btn := Button.new()
 		row_btn.text = wname
-		row_btn.custom_minimum_size = Vector2(86, 22)
+		row_btn.custom_minimum_size = Vector2(82, 18)
 		row_btn.add_theme_font_size_override("font_size", 5)
-		TidewoodUITheme.style_small_button(row_btn, TidewoodUITheme.COL_GOLD if lit else TidewoodUITheme.COL_BRASS, lit, 10.0, 3.0)
+		TidewoodUITheme.style_small_button(row_btn, TidewoodUITheme.COL_GOLD if lit else TidewoodUITheme.COL_BRASS, lit, 8.0, 2.0)
 		row_btn.pressed.connect(func() -> void:
 			AudioManager.play_map_pin()
 			visible = false
@@ -156,25 +202,30 @@ func _rebuild_map() -> void:
 		)
 		waystone_vbox.add_child(row_btn)
 
-	# 5. Live Companion brass tokens (UI-15 r0_c1..c3) & Active Hero brass pin (UI-17 row 1)
+	# 4. Compact Pin Legend in right parchment panel
+	var sep := HSeparator.new()
+	waystone_vbox.add_child(sep)
+	_add_legend_row(GameConfig.get_hero_pin_path(), "Hero")
+	_add_legend_row("res://assets/art_sliced/ui/ui_15/r0_c1.png", "Pets")
+	_add_legend_row("res://assets/art_sliced/ui/ui_15/r2_c1.png", "Waystone")
+	_add_legend_row("res://assets/art_sliced/ui/ui_15/r2_c3.png", "Hearth")
+	_add_legend_row("res://assets/art_sliced/ui/ui_15/r2_c2.png", "Boss")
+
+	# 5. Live Companion tokens fanned cleanly below hero + Active Hero pin cleanly offset above right
 	var pet_tokens: Array[String] = [
 		"res://assets/art_sliced/ui/ui_15/r0_c1.png",
 		"res://assets/art_sliced/ui/ui_15/r0_c2.png",
 		"res://assets/art_sliced/ui/ui_15/r0_c3.png",
 	]
+	var hero_px: Vector2 = _world_tile_to_map_px(_player_tile) + Vector2(8, -6)
 	for i in range(mini(3, _companion_positions.size())):
-		var cpos: Vector2 = _companion_positions[i]
-		var ct := Vector2i(int(floor(cpos.x / 16.0)), int(floor(cpos.y / 16.0)))
-		var off := Vector2(-10 + i * 10, 6)
-		_add_stamp(pet_tokens[i], _world_tile_to_map_px(ct) + off - Vector2(5, 5), Vector2(9, 9), 0.95)
+		var off := Vector2(-12 + i * 11, 13)
+		_add_stamp(pet_tokens[i], hero_px + off - Vector2(4, 4), Vector2(8, 8), 0.95)
+	_add_stamp(GameConfig.get_hero_pin_path(), hero_px - Vector2(7, 12), Vector2(14, 14), 1.0)
 
-	_add_stamp(GameConfig.get_hero_pin_path(), _world_tile_to_map_px(_player_tile) - Vector2(7, 13), Vector2(15, 15), 1.0)
-
-	stats_lbl.text = "Explored: %d/%d\nWaystones: %d/%d\nBosses: %d/3" % [
+	stats_lbl.text = "Explored: %d/%d · Bosses: %d/3" % [
 		mini(SaveManager.get_discovered_chunk_count(), cols * rows),
 		cols * rows,
-		ws_list.size(),
-		SaveManager.MAX_WAYSTONES,
 		SaveManager.bosses_defeated.size(),
 	]
 	legend_lbl.text = "Tap any Cyan Waystone Pin to Fast-Travel"
