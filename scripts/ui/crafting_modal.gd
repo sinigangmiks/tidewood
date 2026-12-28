@@ -22,7 +22,7 @@ var _pillar_buttons: Dictionary = {}
 func _ready() -> void:
 	TidewoodUITheme.style_label(title_label, 9, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_label(hint_label, 6, TidewoodUITheme.COL_CREAM, 1)
-	TidewoodUITheme.style_small_button(open_bag_btn, TidewoodUITheme.COL_SURF, false, 5.0, 2.0)
+	TidewoodUITheme.style_mini_tab(open_bag_btn, false, false)
 	open_bag_btn.add_theme_font_size_override("font_size", 6)
 
 	for p in RecipeCatalog.PILLARS:
@@ -76,7 +76,7 @@ func _rebuild() -> void:
 	for p in RecipeCatalog.PILLARS:
 		var b: Button = _pillar_buttons[p] as Button
 		var active: bool = (p == _active_pillar)
-		TidewoodUITheme.style_small_button(b, TidewoodUITheme.COL_GOLD if active else TidewoodUITheme.COL_BRASS, active, 4.0, 2.0)
+		TidewoodUITheme.style_mini_tab(b, active, false)
 		b.add_theme_font_size_override("font_size", 6)
 
 	for ch in recipe_list.get_children():

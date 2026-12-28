@@ -197,3 +197,60 @@ func test_day1_camp_calm_no_bosses_traders_isolated_and_props_gated() -> void:
 	# Clean bottom-left cove water row matches hearth row (zero seam step inside 16:9 / 20:9 view)
 	for tx in range(2, 38):
 		assert_eq(ChunkManager.get_curved_shore_row(tx, TimeManager.TideState.LOW, 4082026), 17)
+
+
+func test_v111_boss_clearance_swarm_safety_pause_and_cabin() -> void:
+	var world_scene: PackedScene = load("res://scenes/world/m0_coastal_slice.tscn") as PackedScene
+	var world: Node2D = world_scene.instantiate() as Node2D
+	add_child_autofree(world)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var refs: Dictionary = world.call("get_debug_refs") as Dictionary
+	var trader_pos: Vector2 = refs["trader_merchant_pos"] as Vector2
+	var crimson_pos: Vector2 = refs["crimson_arena_pos"] as Vector2
+	assert_gte(crimson_pos.distance_to(trader_pos), 160.0, "Crimson Boss arena must be >=160px clear of Traders")
+	assert_gte(crimson_pos.distance_to(Vector2(520.0, 196.0)), 160.0, "Crimson Boss arena must be >=160px clear of Herbalist")
+
+	var swarm: SwarmManager = refs["swarm"] as SwarmManager
+	swarm.camp_safe_center = Vector2(320.0, 152.0)
+	swarm.camp_safe_radius = 132.0
+	var spawned_n: int = swarm.spawn_night_wave(Vector2(320.0, 152.0), 1, false)
+	assert_gt(spawned_n, 0)
+	for e in swarm._enemies:
+		var ep: Vector2 = e["pos"] as Vector2
+		assert_gte(ep.distance_to(Vector2(320.0, 152.0)), 132.0, "Night beasts must spawn outside camp clearing: %s" % str(ep))
+
+	# Dawn clears nocturnal beasts
+	world.call("_on_phase_changed", TimeManager.Phase.DAWN)
+	assert_eq(swarm.get_active_count(), 0, "Nocturnal beasts must despawn at Dawn")
+
+	# PauseSettingsModal opens from Sun/Moon button & pauses/unpauses cleanly
+	var hud: CanvasLayer = world.get_node("CoastalHUD") as CanvasLayer
+	var dn_btn: TextureButton = hud.get_node("SafeArea/Root/TopRightMedallions/Row/DayNightBtn") as TextureButton
+	dn_btn.emit_signal("pressed")
+	var ps_modal: Control = hud.get_node("PauseSettingsModal") as Control
+	assert_true(ps_modal.visible, "Sun/Moon button opens PauseSettingsModal instead of quitting")
+	assert_true(get_tree().paused, "PauseSettingsModal pauses tree")
+	(ps_modal.get_node("CenterContainer/Panel/CloseButton") as TextureButton).emit_signal("pressed")
+	assert_false(ps_modal.visible)
+	assert_false(get_tree().paused, "Closing PauseSettingsModal unpauses tree")
+
+	# Build Mode suppresses orbiting relics immediately
+	var combat: CombatManager = refs["combat"] as CombatManager
+	combat.trigger_weapon_drawn(5.0)
+	hud.call("set_build_mode", true)
+	combat.step_combat(0.016, Vector2(320.0, 174.0), swarm)
+	assert_false(combat.are_relics_deployed(), "Orbiting relics must hide during Build Mode")
+	hud.call("set_build_mode", false)
+
+	# Homestead Interior trophy clearance >=8px & dynamic comfort score
+	var interior: Control = hud.get_node("HomesteadInterior") as Control
+	var crim_sh: Control = interior.get_node("Room/CrimsonShield") as Control
+	var tre_sh: Control = interior.get_node("Room/TreantShield") as Control
+	assert_gte(tre_sh.offset_left - crim_sh.offset_right, 8.0, "Crimson and Treant trophy shields must have >=8px gap")
+	interior.call("open_interior", 64)
+	assert_true((interior.get_node("TopStrip/StatusLabel") as Label).text.contains("COMFORT 64"), "Interior must show live comfort score, not hardcoded 100")
+	(interior.get_node("Room/ExitDoorBtn") as TextureButton).emit_signal("pressed")
+	assert_false(interior.visible)
+	assert_false(get_tree().paused)

@@ -44,7 +44,11 @@ var _extra_boss_refs: Array[Node2D] = []
 var _rng := RandomNumberGenerator.new()
 var camp_safe_center: Vector2 = Vector2(320.0, 152.0)
 var camp_safe_radius: float = 132.0
+var build_mode_active: bool = false
 var _relics_deployed: bool = false
+var _vfx_frame_cache: Dictionary = {}
+var _drop_tex_cache: Dictionary = {}
+var _proj_tex_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -52,7 +56,21 @@ func _ready() -> void:
 	_unshaded_add_mat = CanvasItemMaterial.new()
 	_unshaded_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_unshaded_add_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_cache_textures()
 	_sync_orbit_sprites()
+
+
+func _cache_textures() -> void:
+	for k_var in DROP_TEXTURES.keys():
+		var p: String = str(DROP_TEXTURES[k_var])
+		if ResourceLoader.exists(p):
+			_drop_tex_cache[str(k_var)] = load(p) as Texture2D
+	for sheet in ["m3_14", "m3_15"]:
+		for r in range(4):
+			for c in range(4):
+				var p: String = "res://assets/art_sliced/vfx/%s/r%d_c%d.png" % [sheet, r, c]
+				if ResourceLoader.exists(p):
+					_vfx_frame_cache["%s:%d:%d" % [sheet, r, c]] = load(p) as Texture2D
 
 
 func _exit_tree() -> void:
@@ -60,6 +78,9 @@ func _exit_tree() -> void:
 	_drops.clear()
 	_enemy_projectiles.clear()
 	_spell_vfx.clear()
+	_vfx_frame_cache.clear()
+	_drop_tex_cache.clear()
+	_proj_tex_cache.clear()
 	_unshaded_add_mat = null
 	_boss_ref = null
 
@@ -126,9 +147,8 @@ func get_move_speed_multiplier() -> float:
 
 
 func spawn_drop(drop_type: String, pos: Vector2, value: int = 10) -> void:
-	var tex_path: String = str(DROP_TEXTURES.get(drop_type, DROP_TEXTURES["xp_crystal"]))
 	var sp := Sprite2D.new()
-	sp.texture = load(tex_path) as Texture2D
+	sp.texture = _drop_tex_cache.get(drop_type, _drop_tex_cache.get("xp_crystal")) as Texture2D
 	sp.position = pos + Vector2(_rng.randf_range(-8, 8), _rng.randf_range(-6, 4))
 	sp.scale = Vector2(0.72, 0.72)
 	sp.z_index = 2
@@ -137,8 +157,10 @@ func spawn_drop(drop_type: String, pos: Vector2, value: int = 10) -> void:
 
 
 func spawn_enemy_projectile(start_pos: Vector2, dir: Vector2, dmg: float, proj_tex: String) -> void:
+	if not _proj_tex_cache.has(proj_tex) and ResourceLoader.exists(proj_tex):
+		_proj_tex_cache[proj_tex] = load(proj_tex) as Texture2D
 	var sp := Sprite2D.new()
-	sp.texture = load(proj_tex) as Texture2D
+	sp.texture = _proj_tex_cache.get(proj_tex) as Texture2D
 	sp.position = start_pos
 	sp.rotation = dir.angle()
 	sp.scale = Vector2(0.78, 0.78)
@@ -155,8 +177,7 @@ func trigger_manual_strike(player_pos: Vector2, swarm: SwarmManager) -> bool:
 
 func trigger_spell_vfx(row: int, pos: Vector2, scale_val: float = 0.95) -> void:
 	var sp := Sprite2D.new()
-	var first_tex: Texture2D = load("res://assets/art_sliced/vfx/m3_14/r%d_c0.png" % row) as Texture2D
-	sp.texture = first_tex
+	sp.texture = _vfx_frame_cache.get("m3_14:%d:0" % row) as Texture2D
 	sp.position = pos
 	sp.scale = Vector2.ONE * scale_val
 	sp.z_index = 6
@@ -167,7 +188,7 @@ func trigger_spell_vfx(row: int, pos: Vector2, scale_val: float = 0.95) -> void:
 
 func _spawn_levelup_aura(player_pos: Vector2) -> void:
 	var sp := Sprite2D.new()
-	sp.texture = load("res://assets/art_sliced/vfx/m3_15/r3_c0.png") as Texture2D
+	sp.texture = _vfx_frame_cache.get("m3_15:3:0") as Texture2D
 	sp.position = player_pos + Vector2(0, -10)
 	sp.scale = Vector2(1.45, 1.45)
 	sp.z_index = 7
@@ -190,7 +211,7 @@ func step_combat(delta: float, player_pos: Vector2, swarm: SwarmManager) -> void
 				any_boss_alive = true
 				break
 	var outside_camp: bool = player_pos.distance_to(camp_safe_center) > camp_safe_radius
-	_relics_deployed = (_combat_active_timer > 0.0) or enemy_nearby or any_boss_alive or outside_camp
+	_relics_deployed = (not build_mode_active) and ((_combat_active_timer > 0.0) or enemy_nearby or any_boss_alive or outside_camp)
 
 	# Position orbiting relics cleanly around Survivor (visible only when deployed)
 	var active_ids: Array[String] = []
@@ -301,7 +322,7 @@ func _perform_melee_strike(player_pos: Vector2, swarm: SwarmManager, mult: float
 		AudioManager.play_harvest_stone()
 		# Play M3-15 crimson claw/slash spark
 		var sp := Sprite2D.new()
-		sp.texture = load("res://assets/art_sliced/vfx/m3_15/r0_c0.png") as Texture2D
+		sp.texture = _vfx_frame_cache.get("m3_15:0:0") as Texture2D
 		sp.position = player_pos + Vector2(12, -12)
 		sp.scale = Vector2(0.75, 0.75)
 		sp.z_index = 6
@@ -402,7 +423,7 @@ func _tick_spell_vfx(delta: float) -> void:
 			continue
 		var u: float = t / dur
 		var fi: int = clampi(int(floor(u * 4.0)), 0, 3)
-		var tex: Texture2D = load("res://assets/art_sliced/vfx/%s/r%d_c%d.png" % [str(v["sheet"]), int(v["row"]), fi]) as Texture2D
+		var tex: Texture2D = _vfx_frame_cache.get("%s:%d:%d" % [str(v["sheet"]), int(v["row"]), fi]) as Texture2D
 		if tex != null:
 			sp.texture = tex
 		sp.modulate.a = 1.0 - maxf(0.0, (u - 0.55) / 0.45)

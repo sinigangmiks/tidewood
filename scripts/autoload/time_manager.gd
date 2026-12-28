@@ -32,10 +32,10 @@ const LANTERN_OFF_HOUR: float = 5.5
 const COLOR_DAWN: Color = Color("#E6C5A8")
 const COLOR_DAY_WARM: Color = Color("#FFFBF2")
 const COLOR_DAY: Color = Color("#FFFFFF")
-const COLOR_DUSK_EARLY: Color = Color("#DFA074")
-const COLOR_DUSK_LATE: Color = Color("#786D99")
-const COLOR_NIGHT: Color = Color("#3B4C73")
-const COLOR_CRIMSON_TIDE: Color = Color("#5E3342")
+const COLOR_DUSK_EARLY: Color = Color("#EEA662")
+const COLOR_DUSK_LATE: Color = Color("#7A6898")
+const COLOR_NIGHT: Color = Color("#283652")
+const COLOR_CRIMSON_TIDE: Color = Color("#542D3C")
 
 var day: int = 1
 var current_hour: float = 10.5
@@ -144,28 +144,28 @@ func get_firefly_intensity() -> float:
 
 func get_hearth_light_energy() -> float:
 	if crimson_tide_active:
-		return 0.65
+		return 1.32
 	match current_phase:
 		Phase.NIGHT:
-			return 0.65
+			return 1.30
 		Phase.DUSK:
-			return lerpf(0.18, 0.65, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.22, 1.30, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
 		Phase.DAWN:
-			return lerpf(0.58, 0.18, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
+			return lerpf(1.10, 0.22, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
 		_:
-			return 0.14
+			return 0.18
 
 
 func get_player_lantern_energy() -> float:
 	if crimson_tide_active:
-		return 0.35
+		return 0.38
 	match current_phase:
 		Phase.NIGHT:
-			return 0.35
+			return 0.38
 		Phase.DUSK:
-			return lerpf(0.0, 0.35, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.0, 0.38, clampf((current_hour - DUSK_START) / 3.0, 0.0, 1.0))
 		Phase.DAWN:
-			return lerpf(0.30, 0.0, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
+			return lerpf(0.32, 0.0, clampf((current_hour - DAWN_START) / 3.0, 0.0, 1.0))
 		_:
 			return 0.0
 
@@ -375,7 +375,7 @@ func _emit_minute_if_changed() -> void:
 
 func _build_cycle_gradient() -> Gradient:
 	var g := Gradient.new()
-	# Exact looped endpoints: offset 0.0 and 1.0 are both COLOR_NIGHT (#3B4C73).
+	# Exact looped endpoints: offset 0.0 and 1.0 are both COLOR_NIGHT (#283652).
 	g.offsets = PackedFloat32Array([
 		0.000,
 		0.195,

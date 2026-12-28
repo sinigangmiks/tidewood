@@ -103,6 +103,8 @@ const TEX_BAR_FILL: Texture2D = preload("res://assets/art_sliced/ui/kit/enemy_ba
 const TEX_SHADOW: Texture2D = preload("res://assets/art_sliced/vfx/m0_07/shadow_sm.png")
 
 var spatial_hash: SpatialHash = SpatialHash.new(32.0)
+var camp_safe_center: Vector2 = Vector2(320.0, 152.0)
+var camp_safe_radius: float = 132.0
 
 var _enemies: Array[Dictionary] = []
 var _next_id: int = 1
@@ -219,6 +221,28 @@ func clear_all() -> void:
 	_sync_multimeshes(false)
 
 
+func despawn_nocturnal() -> int:
+	var cleared: int = _enemies.size()
+	if cleared > 0:
+		_enemies.clear()
+		spatial_hash.clear()
+		_sync_multimeshes(false)
+	return cleared
+
+
+func _push_outside_camp(sp: Vector2) -> Vector2:
+	var min_r: float = camp_safe_radius + 32.0
+	sp.y = clampf(sp.y, 98.0, 232.0)
+	var dy: float = sp.y - camp_safe_center.y
+	if sp.distance_to(camp_safe_center) < min_r:
+		var need_dx: float = sqrt(maxf(0.0, min_r * min_r - dy * dy)) + 2.0
+		var sign_x: float = 1.0 if sp.x >= camp_safe_center.x else -1.0
+		if absf(sp.x - camp_safe_center.x) < 1.0:
+			sign_x = 1.0 if _rng.randf() >= 0.5 else -1.0
+		sp.x = camp_safe_center.x + sign_x * need_dx
+	return sp
+
+
 func spawn_enemy(enemy_type: String, pos: Vector2) -> int:
 	if _enemies.size() >= MAX_TOTAL_ENEMIES or not ENEMY_DEFS.has(enemy_type):
 		return -1
@@ -264,7 +288,7 @@ func spawn_night_wave(center_pos: Vector2, day_num: int, is_crimson: bool) -> in
 		var angle: float = _rng.randf_range(-PI, PI)
 		var dist: float = _rng.randf_range(165.0, 225.0)
 		var sp := center_pos + Vector2(cos(angle) * dist, sin(angle) * dist * 0.48)
-		sp.y = clampf(sp.y, 98.0, 232.0)
+		sp = _push_outside_camp(sp)
 		spawn_enemy(types[_rng.randi_range(0, types.size() - 1)], sp)
 	return wave_size
 
@@ -325,7 +349,7 @@ func step_swarm(delta: float, target_pos: Vector2, is_night_or_crimson: bool, au
 				pool.append("horned_brute")
 			var ang: float = _rng.randf_range(-PI, PI)
 			var sp := target_pos + Vector2(cos(ang) * 195.0, sin(ang) * 65.0)
-			sp.y = clampf(sp.y, 98.0, 230.0)
+			sp = _push_outside_camp(sp)
 			spawn_enemy(pool[_rng.randi_range(0, pool.size() - 1)], sp)
 
 	# Rebuild SpatialHash once per frame using packed arrays
@@ -416,6 +440,9 @@ func _sync_multimeshes(show_glow_eyes: bool) -> void:
 				col = Color(0.75, 0.92, 1.15, 1.0)
 			elif float(e["burn_timer"]) > 0.0:
 				col = Color(1.25, 0.85, 0.72, 1.0)
+			elif show_glow_eyes:
+				# Subtle cool moonlight rim boost so dark nocturnal beasts pop clearly off soil
+				col = Color(1.22, 1.30, 1.48, 1.0)
 			bmm.set_instance_color(bi, col)
 			body_counts[bkey] = bi + 1
 

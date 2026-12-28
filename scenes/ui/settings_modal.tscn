@@ -36,7 +36,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="TextureRect" parent="CenterContainer"]
-custom_minimum_size = Vector2(316, 212)
+custom_minimum_size = Vector2(320, 224)
 layout_mode = 2
 mouse_filter = 2
 texture = ExtResource("2_frame")
@@ -66,7 +66,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 34
+theme_override_constants/margin_top = 42
 theme_override_constants/margin_right = 22
 theme_override_constants/margin_bottom = 18
 
@@ -169,6 +169,16 @@ text = "Developer Debug Bar"
 
 [node name="Toggle" type="CheckButton" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/DebugBarRow"]
 layout_mode = 2
+
+[node name="MenuRow" type="HBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection"]
+layout_mode = 2
+alignment = 1
+
+[node name="MainMenuBtn" type="Button" parent="CenterContainer/Panel/Pad/VBox/BodyCard/AudioSection/MenuRow"]
+visible = false
+custom_minimum_size = Vector2(104, 20)
+layout_mode = 2
+text = "Return to Menu"
 
 [node name="UpdatesSection" type="VBoxContainer" parent="CenterContainer/Panel/Pad/VBox/BodyCard"]
 visible = false

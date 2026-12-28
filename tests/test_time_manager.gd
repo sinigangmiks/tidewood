@@ -19,7 +19,7 @@ func test_cycle_gradient_wraps_seamlessly() -> void:
 	var c0: Color = grad.sample(0.0)
 	var c1: Color = grad.sample(1.0)
 	assert_true(c0.is_equal_approx(c1), "Gradient offset 0.0 must equal 1.0 for seamless 24h wrap.")
-	assert_true(c0.is_equal_approx(Color("#3B4C73")), "Midnight ambient color should be #3B4C73.")
+	assert_true(c0.is_equal_approx(Color("#283652")), "Midnight ambient color should be #283652.")
 	assert_almost_eq(_tm.get_normalized_time(), 10.5 / 24.0, 0.0001)
 
 
@@ -27,17 +27,17 @@ func test_soft_cinematic_lighting_caps_and_vignette() -> void:
 	_tm.jump_to(1, 11.0, false)
 	assert_almost_eq(_tm.get_vignette_alpha(), 0.10, 0.01)
 	assert_almost_eq(_tm.get_player_lantern_energy(), 0.0, 0.01)
-	assert_true(_tm.get_hearth_light_energy() <= 0.20)
+	assert_true(_tm.get_hearth_light_energy() <= 0.22)
 
 	_tm.jump_to(1, 22.0, false)
 	assert_almost_eq(_tm.get_vignette_alpha(), 0.26, 0.01)
-	assert_almost_eq(_tm.get_hearth_light_energy(), 0.65, 0.01)
-	assert_almost_eq(_tm.get_player_lantern_energy(), 0.35, 0.01)
+	assert_almost_eq(_tm.get_hearth_light_energy(), 1.30, 0.01)
+	assert_almost_eq(_tm.get_player_lantern_energy(), 0.38, 0.01)
 
 	_tm.jump_to(5, 22.0, true)
 	assert_almost_eq(_tm.get_vignette_alpha(), 0.28, 0.01)
 	assert_true(_tm.is_wet_weather())
-	assert_almost_eq(_tm.get_hearth_light_energy() + _tm.get_player_lantern_energy(), 1.0, 0.01)
+	assert_almost_eq(_tm.get_hearth_light_energy() + _tm.get_player_lantern_energy(), 1.70, 0.01)
 
 
 func test_phase_boundaries() -> void:

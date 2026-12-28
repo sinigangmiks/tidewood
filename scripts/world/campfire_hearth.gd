@@ -29,9 +29,9 @@ func _process(delta: float) -> void:
 	var target_energy: float = TimeManager.get_hearth_light_energy()
 	# Subtle 3% organic flicker — never clips skin or cloak highlights.
 	var organic: float = sin(_flicker_time * 5.2) * 0.02 + sin(_flicker_time * 11.7) * 0.01
-	hearth_light.energy = maxf(0.08, target_energy * (1.0 + organic))
-	hearth_light.texture_scale = 1.0 + organic * 0.5
-	emit_sprite.modulate.a = clampf(0.84 + organic * 1.4, 0.76, 0.94)
+	hearth_light.energy = maxf(0.10, target_energy * (1.0 + organic))
+	hearth_light.texture_scale = 1.38 + organic * 0.65
+	emit_sprite.modulate.a = clampf(0.86 + organic * 1.4, 0.78, 0.96)
 
 
 func _build_frames() -> void:
@@ -61,7 +61,8 @@ func _build_light_texture() -> void:
 	var soft_path: String = "res://assets/runtime/textures/pointlight_cubic_soft.png"
 	if ResourceLoader.exists(soft_path):
 		hearth_light.texture = load(soft_path) as Texture2D
-		hearth_light.color = Color("#FFCF96")
+		hearth_light.color = Color("#FFCC84")
+		hearth_light.texture_scale = 1.38
 		return
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])

@@ -158,7 +158,12 @@ static func get_river_center_y(tx: int, base_seed: int = 4082026) -> int:
 
 
 static func is_river_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
-	return ty == get_river_center_y(tx, base_seed)
+	var ry: int = get_river_center_y(tx, base_seed)
+	if ty == ry:
+		return true
+	# Bridge diagonal bends so the creek stays continuous without dark corner gaps
+	var prev_ry: int = get_river_center_y(tx - 1, base_seed)
+	return prev_ry != ry and ty == prev_ry
 
 
 static func is_bridge_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:

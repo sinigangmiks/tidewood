@@ -13,10 +13,23 @@ const TEX_CRIMSON: String = "res://assets/art_sliced/loading/ui_04/ui_04.png"
 const TEX_INLAND: String = "res://assets/art_sliced/loading/ui_10/ui_10.png"
 const MIN_DISPLAY_SECONDS: float = 0.55
 
+const PREWARM_SHADERS: Array[String] = [
+	"res://shaders/additive_night_glow.gdshader",
+	"res://shaders/canopy_occlusion_fade.gdshader",
+	"res://shaders/cloud_shadows_overlay.gdshader",
+	"res://shaders/directional_shadow_skew.gdshader",
+	"res://shaders/foliage_wind_sway.gdshader",
+	"res://shaders/hit_flash_squash.gdshader",
+	"res://shaders/survivor_palette_swap.gdshader",
+	"res://shaders/water_caustics_scroll.gdshader",
+	"res://shaders/world_ground_variation_fast.gdshader",
+]
+
 var _target_path: String = ""
 var _elapsed: float = 0.0
 var _progress_arr: Array = []
 var _done: bool = false
+var _prewarm_root: Control = null
 
 
 func _ready() -> void:
@@ -42,6 +55,7 @@ func _ready() -> void:
 	TidewoodUITheme.style_label(status_label, 7, TidewoodUITheme.COL_SURF, 2)
 
 	wave_bar.value = 0.0
+	_prewarm_gl_shaders()
 	var err: Error = ResourceLoader.load_threaded_request(_target_path)
 	if err != OK:
 		status_label.text = "Fallback loading..."
@@ -74,6 +88,30 @@ func _process(delta: float) -> void:
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			_done = true
 			status_label.text = "Could not load scene: %s" % _target_path
+
+
+func _prewarm_gl_shaders() -> void:
+	# Render all 9 gl_compatibility shaders for 1+ frames behind Backdrop so OpenGL compiles them before world load
+	_prewarm_root = Control.new()
+	_prewarm_root.name = "ShaderPrewarm"
+	_prewarm_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prewarm_root.modulate = Color(1, 1, 1, 0.02)
+	add_child(_prewarm_root)
+	move_child(_prewarm_root, 0)
+	var sample_tex: Texture2D = load("res://assets/runtime/textures/ground_mottle_noise_seamless.png") as Texture2D
+	for i in range(PREWARM_SHADERS.size()):
+		var sp_path: String = PREWARM_SHADERS[i]
+		if not ResourceLoader.exists(sp_path):
+			continue
+		var mat := ShaderMaterial.new()
+		mat.shader = load(sp_path) as Shader
+		var tr := TextureRect.new()
+		tr.texture = sample_tex
+		tr.material = mat
+		tr.size = Vector2(8, 8)
+		tr.position = Vector2(float(i * 9), 0.0)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_prewarm_root.add_child(tr)
 
 
 func _finish_immediate() -> void:

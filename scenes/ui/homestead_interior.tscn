@@ -167,10 +167,10 @@ stretch_mode = 5
 
 [node name="CrimsonShield" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 88.0
+offset_left = 72.0
 offset_top = 26.0
-offset_right = 122.0
-offset_bottom = 60.0
+offset_right = 104.0
+offset_bottom = 58.0
 tooltip_text = "Crimson Tide Leviathan"
 mouse_filter = 2
 texture = ExtResource("10_t_crim")
@@ -179,10 +179,10 @@ stretch_mode = 5
 
 [node name="TreantShield" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 122.0
+offset_left = 114.0
 offset_top = 26.0
-offset_right = 152.0
-offset_bottom = 58.0
+offset_right = 144.0
+offset_bottom = 56.0
 tooltip_text = "Elder Redwood Treant"
 mouse_filter = 2
 texture = ExtResource("11_t_tre")
@@ -235,10 +235,10 @@ stretch_mode = 5
 
 [node name="OllieInside" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 94.0
-offset_top = 126.0
-offset_right = 124.0
-offset_bottom = 156.0
+offset_left = 89.0
+offset_top = 132.0
+offset_right = 111.0
+offset_bottom = 154.0
 mouse_filter = 2
 texture = ExtResource("18_ollie")
 expand_mode = 1
@@ -246,10 +246,10 @@ stretch_mode = 5
 
 [node name="FennInside" type="TextureRect" parent="Room"]
 layout_mode = 0
-offset_left = 112.0
-offset_top = 116.0
-offset_right = 142.0
-offset_bottom = 146.0
+offset_left = 105.0
+offset_top = 132.0
+offset_right = 127.0
+offset_bottom = 154.0
 mouse_filter = 2
 texture = ExtResource("19_fenn")
 expand_mode = 1
@@ -276,6 +276,20 @@ tooltip_text = "Exit Cabin"
 texture_normal = ExtResource("16_door")
 ignore_texture_size = true
 stretch_mode = 5
+
+[node name="ExitDoorHint" type="Label" parent="Room"]
+layout_mode = 0
+offset_left = 156.0
+offset_top = 175.0
+offset_right = 204.0
+offset_bottom = 189.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.89, 0.58, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.1, 0.14, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 6
+text = "Exit"
+horizontal_alignment = 1
 
 [node name="TopStrip" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -319,8 +333,3 @@ text = "Safe Rest (Dawn)"
 custom_minimum_size = Vector2(102, 24)
 layout_mode = 2
 text = "Upgrade Tier 2"
-
-[node name="ExitBtn" type="Button" parent="Footer"]
-custom_minimum_size = Vector2(88, 24)
-layout_mode = 2
-text = "Exit Door"

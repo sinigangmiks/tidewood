@@ -87,6 +87,7 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var almanac_modal: Control = $SafeArea/Root/AlmanacModal
 @onready var homestead_interior: Control = $HomesteadInterior
 @onready var victory_screen: Control = $VictoryScreen
+@onready var pause_settings_modal: Control = $PauseSettingsModal
 
 var _survivor: Node2D = null
 var _hearth: Node2D = null
@@ -124,7 +125,7 @@ func _ready() -> void:
 	)
 	daynight_btn.pressed.connect(func() -> void:
 		AudioManager.play_ui_tap()
-		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+		open_pause_settings()
 	)
 
 	btn_attack.pressed.connect(func() -> void: _forward_action("attack"))
@@ -200,6 +201,16 @@ func _ready() -> void:
 		waystone_travel_requested.emit(tile, label)
 	)
 	almanac_modal.connect("whistle_pets_requested", func() -> void: whistle_pets_requested.emit())
+	homestead_interior.connect("exit_requested", func() -> void:
+		get_tree().paused = false
+	)
+	pause_settings_modal.connect("closed", func() -> void:
+		get_tree().paused = false
+	)
+	pause_settings_modal.connect("main_menu_requested", func() -> void:
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+	)
 	GameConfig.hero_changed.connect(func(_i: int) -> void: _sync_hero_icons())
 	SaveManager.victory_achieved.connect(func() -> void: open_victory())
 
@@ -300,10 +311,19 @@ func open_almanac(tab: String = "trophies") -> void:
 	almanac_modal.call("open_almanac", tab)
 
 
-func open_homestead_interior() -> void:
+func open_homestead_interior(comfort_val: int = -1) -> void:
 	_close_all_modals()
 	set_build_mode(false)
-	homestead_interior.call("open_interior")
+	var use_comfort: int = _comfort_score if comfort_val < 0 else comfort_val
+	get_tree().paused = true
+	homestead_interior.call("open_interior", use_comfort)
+
+
+func open_pause_settings() -> void:
+	_close_all_modals()
+	set_build_mode(false)
+	get_tree().paused = true
+	pause_settings_modal.call("open_pause_menu")
 
 
 func open_victory() -> void:
@@ -329,13 +349,14 @@ func _close_all_modals() -> void:
 	world_map_modal.visible = false
 	almanac_modal.visible = false
 	homestead_interior.visible = false
+	pause_settings_modal.visible = false
 	radial_overlay.visible = false
 	boss_bar_wrap.visible = false
 	toast_panel.visible = false
 
 
 func is_modal_open() -> bool:
-	return inventory_modal.visible or crafting_modal.visible or relic_modal.visible or trade_modal.visible or world_map_modal.visible or almanac_modal.visible or homestead_interior.visible or victory_screen.visible or radial_overlay.visible
+	return inventory_modal.visible or crafting_modal.visible or relic_modal.visible or trade_modal.visible or world_map_modal.visible or almanac_modal.visible or homestead_interior.visible or pause_settings_modal.visible or victory_screen.visible or radial_overlay.visible
 
 
 func toggle_build_mode() -> void:
@@ -381,14 +402,11 @@ func select_mobile_category(cat: String) -> void:
 	build_selection_changed.emit(_selected_build_id, _demolish_mode)
 
 
-func update_build_confirm_pill(show_flag: bool, screen_pos: Vector2, valid_flag: bool) -> void:
+func update_build_confirm_pill(show_flag: bool, _screen_pos: Vector2, valid_flag: bool) -> void:
+	# Dock compact Place/Cancel bar cleanly right above BuildDrawer instead of covering active grid tiles
 	build_confirm_pill.visible = _build_active and show_flag
 	if not build_confirm_pill.visible:
 		return
-	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var px: float = clampf(screen_pos.x + 16.0, 8.0, vp.x - 104.0)
-	var py: float = clampf(screen_pos.y - 26.0, 8.0, vp.y - 118.0)
-	build_confirm_pill.position = Vector2(px, py)
 	place_btn.text = "Del" if _demolish_mode else "Place"
 	place_btn.disabled = (not _demolish_mode) and (not valid_flag)
 

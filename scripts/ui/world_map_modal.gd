@@ -192,9 +192,10 @@ func _rebuild_map() -> void:
 
 		var row_btn := Button.new()
 		row_btn.text = wname
-		row_btn.custom_minimum_size = Vector2(82, 18)
-		row_btn.add_theme_font_size_override("font_size", 5)
-		TidewoodUITheme.style_small_button(row_btn, TidewoodUITheme.COL_GOLD if lit else TidewoodUITheme.COL_BRASS, lit, 8.0, 2.0)
+		row_btn.custom_minimum_size = Vector2(82, 20)
+		TidewoodUITheme.style_mini_tab(row_btn, lit, false)
+		row_btn.add_theme_font_size_override("font_size", 7)
+		row_btn.add_theme_constant_override("outline_size", 1)
 		row_btn.pressed.connect(func() -> void:
 			AudioManager.play_map_pin()
 			visible = false

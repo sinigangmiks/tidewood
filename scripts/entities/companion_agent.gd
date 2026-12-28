@@ -34,6 +34,7 @@ var _carrying_qty: int = 0
 var _heal_cd: float = 5.0
 var _bob_t: float = 0.0
 var _play_partner: Node2D = null
+var _siblings: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
@@ -140,6 +141,13 @@ func force_chore_demo(target_world_pos: Vector2, emote_path: String = "") -> voi
 func show_emote(tex_path: String, duration: float = 2.4) -> void:
 	if _emote == null:
 		return
+	# Cap visible camp emote bubbles to max 1 at a time across the party
+	for sib_var in _siblings:
+		var sib: Node2D = sib_var as Node2D
+		if sib != null and sib != self and is_instance_valid(sib):
+			var sib_emote: Sprite2D = sib.get("_emote") as Sprite2D
+			if sib_emote != null and sib_emote.visible:
+				return
 	_emote.texture = load(tex_path) as Texture2D
 	_emote.visible = true
 	_emote_timer = duration
@@ -167,7 +175,8 @@ func execute_deposit_into_camp(camp_tile: Vector2i = ChunkManager.CAMP_HEARTH_TI
 	return true
 
 
-func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_night: bool) -> void:
+func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_night: bool, siblings: Array = []) -> void:
+	_siblings = siblings
 	_bob_t += delta * 3.8
 	_heal_cd = maxf(0.0, _heal_cd - delta)
 	if companion_id == "wisp" and _spr != null:
@@ -321,9 +330,32 @@ func _move_toward(target: Vector2, speed: float, delta: float) -> void:
 	var dir: Vector2 = target - position
 	if dir.length_squared() < 2.0:
 		return
-	if absf(dir.x) > 0.5:
-		_spr.flip_h = dir.x < 0.0
-	position = position.move_toward(target, speed * delta)
+	var desired: Vector2 = dir.normalized()
+	# Gentle separation steering so Ollie, Fenn, Chubby, and Wisp stop dogpiling
+	var sep := Vector2.ZERO
+	for sib_var in _siblings:
+		var sib: Node2D = sib_var as Node2D
+		if sib != null and sib != self and is_instance_valid(sib):
+			var away: Vector2 = position - sib.position
+			var d: float = away.length()
+			if d > 0.1 and d < 22.0:
+				sep += (away / d) * ((22.0 - d) / 22.0) * 1.4
+	if sep.length_squared() > 0.01:
+		desired = (desired + sep).normalized()
+
+	var step_pos: Vector2 = position + desired * speed * delta
+	# Keep ground pets on land/bridges/fords instead of walking across river or ocean water
+	if companion_id != "wisp":
+		var nt := Vector2i(int(floor(step_pos.x / 16.0)), int(floor(step_pos.y / 16.0)))
+		var on_bridge: bool = ChunkManager.is_bridge_tile(nt.x, nt.y, SaveManager.world_seed) or ChunkManager.is_ford_tile(nt.x, nt.y, SaveManager.world_seed)
+		var in_river: bool = (not on_bridge) and ChunkManager.is_river_tile(nt.x, nt.y, SaveManager.world_seed)
+		var in_ocean: bool = ChunkManager.is_water_biome(ChunkManager.get_biome(SaveManager.world_seed, nt.x, nt.y, TimeManager.current_tide))
+		if in_river or in_ocean:
+			return
+
+	if absf(desired.x) > 0.05:
+		_spr.flip_h = desired.x < 0.0
+	position = step_pos
 
 
 func _play_if_needed(anim: StringName) -> void:

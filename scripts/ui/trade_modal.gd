@@ -32,9 +32,9 @@ func _ready() -> void:
 	TidewoodUITheme.style_label(greeting_lbl, 6, TidewoodUITheme.COL_CREAM, 1)
 	TidewoodUITheme.style_label(coin_lbl, 7, TidewoodUITheme.COL_GOLD, 2)
 	TidewoodUITheme.style_brass_close_btn(close_btn)
-	TidewoodUITheme.style_small_button(trader_switch_btn, TidewoodUITheme.COL_BRASS, false, 12.0, 2.0)
-	trader_switch_btn.custom_minimum_size = Vector2(72, 22)
-	trader_switch_btn.add_theme_font_size_override("font_size", 5)
+	TidewoodUITheme.style_mini_tab(trader_switch_btn, false, false)
+	trader_switch_btn.custom_minimum_size = Vector2(68, 20)
+	trader_switch_btn.add_theme_font_size_override("font_size", 6)
 
 	close_btn.pressed.connect(func() -> void:
 		AudioManager.play_ui_tap()
@@ -76,9 +76,9 @@ func _refresh() -> void:
 	coin_lbl.text = str(SaveManager.coins)
 	trader_switch_btn.text = "Herbalist" if _trader_id == "merchant" else "Old Salt"
 
-	TidewoodUITheme.style_small_button(tab_buy, TidewoodUITheme.COL_GOLD if _active_tab == "buy" else TidewoodUITheme.COL_BRASS, _active_tab == "buy", 6.0, 2.0)
-	TidewoodUITheme.style_small_button(tab_sell, TidewoodUITheme.COL_GOLD if _active_tab == "sell" else TidewoodUITheme.COL_BRASS, _active_tab == "sell", 6.0, 2.0)
-	TidewoodUITheme.style_small_button(tab_rare, TidewoodUITheme.COL_GOLD if _active_tab == "rare" else TidewoodUITheme.COL_BRASS, _active_tab == "rare", 6.0, 2.0)
+	TidewoodUITheme.style_mini_tab(tab_buy, _active_tab == "buy", false)
+	TidewoodUITheme.style_mini_tab(tab_sell, _active_tab == "sell", false)
+	TidewoodUITheme.style_mini_tab(tab_rare, _active_tab == "rare", false)
 	for tb in [tab_buy, tab_sell, tab_rare]:
 		tb.add_theme_font_size_override("font_size", 6)
 
