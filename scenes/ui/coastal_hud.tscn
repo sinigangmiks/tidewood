@@ -1,4 +1,4 @@
-[gd_scene load_steps=42 format=3]
+[gd_scene load_steps=43 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coastal_hud.gd" id="1_script"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_container.gd" id="2_safe"]
@@ -41,6 +41,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/homestead_interior.tscn" id="46_home"]
 [ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="47_vic"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_modal.tscn" id="48_settings"]
+[ext_resource type="Texture2D" path="res://assets/art_sliced/ui/ui_13/arrow_right.png" id="49_dodge"]
 
 [node name="CoastalHUD" type="CanvasLayer"]
 process_mode = 3
@@ -488,19 +489,26 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -210.0
-offset_top = -84.0
-offset_right = 210.0
-offset_bottom = -38.0
+offset_left = -224.0
+offset_top = -86.0
+offset_right = 224.0
+offset_bottom = -36.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildDrawer"]
+[node name="DrawerPad" type="MarginContainer" parent="SafeArea/Root/BuildDrawer"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 2
+
+[node name="ItemsScroll" type="ScrollContainer" parent="SafeArea/Root/BuildDrawer/DrawerPad"]
 layout_mode = 2
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 
-[node name="ItemsRow" type="HBoxContainer" parent="SafeArea/Root/BuildDrawer/ItemsScroll"]
+[node name="ItemsRow" type="HBoxContainer" parent="SafeArea/Root/BuildDrawer/DrawerPad/ItemsScroll"]
 layout_mode = 2
 theme_override_constants/separation = 5
 
@@ -545,26 +553,131 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -108.0
-offset_right = 46.0
-offset_bottom = -85.0
+offset_left = -66.0
+offset_top = -114.0
+offset_right = 66.0
+offset_bottom = -88.0
 grow_horizontal = 2
 grow_vertical = 0
 
 [node name="HBox" type="HBoxContainer" parent="SafeArea/Root/BuildConfirmPill"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
+alignment = 1
 
 [node name="PlaceBtn" type="Button" parent="SafeArea/Root/BuildConfirmPill/HBox"]
-custom_minimum_size = Vector2(40, 20)
+custom_minimum_size = Vector2(46, 20)
 layout_mode = 2
 text = "Place"
 
 [node name="CancelBtn" type="Button" parent="SafeArea/Root/BuildConfirmPill/HBox"]
-custom_minimum_size = Vector2(42, 20)
+custom_minimum_size = Vector2(50, 20)
 layout_mode = 2
 text = "Cancel"
+
+[node name="RightActionCluster" type="Control" parent="SafeArea/Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -114.0
+offset_top = -112.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="AtkBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 58.0
+offset_top = 56.0
+offset_right = 104.0
+offset_bottom = 102.0
+mouse_filter = 2
+texture = ExtResource("6_pet_ring")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightAttackBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 62.0
+offset_right = 98.0
+offset_bottom = 96.0
+tooltip_text = "Attack"
+texture_normal = ExtResource("17_sword")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="IntBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 66.0
+offset_right = 46.0
+offset_bottom = 100.0
+mouse_filter = 2
+texture = ExtResource("6_pet_ring")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightInteractBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 72.0
+offset_right = 40.0
+offset_bottom = 94.0
+tooltip_text = "Interact / Harvest"
+texture_normal = ExtResource("18_int")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="DodgeBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 66.0
+offset_top = 14.0
+offset_right = 100.0
+offset_bottom = 48.0
+mouse_filter = 2
+texture = ExtResource("6_pet_ring")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightDodgeBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
+modulate = Color(0.75, 0.96, 1, 1)
+layout_mode = 0
+offset_left = 73.0
+offset_top = 21.0
+offset_right = 93.0
+offset_bottom = 41.0
+tooltip_text = "Dodge / Dash"
+texture_normal = ExtResource("49_dodge")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="SkillBg" type="TextureRect" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 24.0
+offset_right = 54.0
+offset_bottom = 58.0
+mouse_filter = 2
+texture = ExtResource("6_pet_ring")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightSkillBtn" type="TextureButton" parent="SafeArea/Root/RightActionCluster"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 30.0
+offset_right = 48.0
+offset_bottom = 52.0
+tooltip_text = "Hero Skill"
+texture_normal = ExtResource("23_skill")
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="RadialOverlay" type="Control" parent="SafeArea/Root"]
 process_mode = 3

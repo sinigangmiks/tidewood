@@ -17,7 +17,7 @@ const STREAM_RADIUS_Y: int = 1
 const CAMP_CHUNK_X: int = 1
 const CAMP_CHUNK_Y: int = 0
 const CAMP_HEARTH_TILE: Vector2i = Vector2i(20, 9)
-const TRAIL_CENTER_X: int = 19 # 2-tile-wide main north trail at x=19, 20
+const TRAIL_CENTER_X: int = 19 # 3-tile-wide main north pass at x=18, 19, 20 for smooth diagonal movement
 
 enum Biome {
 	OCEAN_DEEP,
@@ -133,9 +133,9 @@ static func get_curved_shore_row(tx: int, tide: int, base_seed: int = 4082026) -
 	# Keep starter cove sandy beach wide & seam-free across both 16:9 and 20:9 cameras
 	if absf(dx) <= 22.0:
 		return base_y
-	var blend: float = clampf((absf(dx) - 22.0) / 16.0, 0.0, 1.0)
+	var blend: float = clampf((absf(dx) - 22.0) / 18.0, 0.0, 1.0)
 	var phase: float = float((base_seed % 997)) * 0.017
-	var curve: float = sin(dx * 0.085 + phase) * 2.6 + cos(dx * 0.038 - phase * 0.6) * 1.8
+	var curve: float = sin(dx * 0.072 + phase) * 2.4 + cos(dx * 0.032 - phase * 0.6) * 1.4
 	return base_y + int(round(curve * blend))
 
 
@@ -188,8 +188,8 @@ static func is_ford_tile(tx: int, ty: int, base_seed: int = 4082026) -> bool:
 
 static func is_main_trail_tile(tx: int, ty: int) -> bool:
 	# Continuous walkable dirt trail running directly north from starter camp clearing into deep woods.
-	# Stops at ty == 11 so zero stray dirt stub cuts into the y=12 grass-to-sand edge or beach sand!
-	if tx == TRAIL_CENTER_X or tx == TRAIL_CENTER_X + 1:
+	# Widened to 3 tiles (18, 19, 20) so diagonal entry feels smooth with zero snagging.
+	if tx >= TRAIL_CENTER_X - 1 and tx <= TRAIL_CENTER_X + 1:
 		if ty <= 11 and ty >= -28:
 			return true
 	# East-west crossroads just north of the river bridge and south near camp

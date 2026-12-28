@@ -11,6 +11,7 @@ extends CharacterBody2D
 signal action_triggered(action_name: String)
 signal manual_input_detected
 signal hero_skill_triggered(hero_id: String, start_pos: Vector2, aim_dir: Vector2)
+signal hero_attack_vfx_requested(hero_id: String, start_pos: Vector2, aim_dir: Vector2)
 
 const MOVE_SPEED: float = 84.0
 const LANTERN_TEX_PATH: String = "res://assets/runtime/textures/pointlight_lantern_warm.png"
@@ -26,6 +27,13 @@ var _water_mode: String = "none" # "none" | "swim" | "raft" | "rowboat" | "fish"
 var _fishing_timer: float = 0.0
 var _skill_anim_timer: float = 0.0
 var _skill_cd: float = 0.0
+var _dodge_timer: float = 0.0
+var _dodge_cd: float = 0.0
+var _invuln_timer: float = 0.0
+var _gather_timer: float = 0.0
+var _dodge_dir: Vector2 = Vector2.RIGHT
+var _water_ripple: Sprite2D = null
+var _water_bob_t: float = 0.0
 var _step_timer: float = 0.0
 var _stamina_show_timer: float = 0.0
 var _autopilot_vec: Vector2 = Vector2.ZERO
@@ -56,6 +64,17 @@ func _ready() -> void:
 	if sh != null:
 		sh.modulate = Color(1, 1, 1, 0.76)
 		sh.scale = Vector2(1.08, 0.92)
+	_water_ripple = Sprite2D.new()
+	_water_ripple.name = "WaterRipple"
+	var rip_p: String = "res://assets/art_sliced/vfx/m1_13/r0_c1.png"
+	if ResourceLoader.exists(rip_p):
+		_water_ripple.texture = load(rip_p) as Texture2D
+	_water_ripple.modulate = Color(0.86, 0.96, 1.0, 0.78)
+	_water_ripple.scale = Vector2(0.76, 0.56)
+	_water_ripple.position = Vector2(0, 1)
+	_water_ripple.z_index = -1
+	_water_ripple.visible = false
+	add_child(_water_ripple)
 	_apply_active_visual_mode()
 	_sync_foot_offset()
 	_update_lantern_light()
@@ -131,13 +150,41 @@ func play_fishing_cast(duration: float = 1.0) -> void:
 	_play_if_needed(&"fish")
 
 
+func play_gather_anim(is_stone: bool) -> void:
+	_gather_timer = 0.42
+	_play_if_needed(&"mine" if is_stone else &"chop")
+
+
+func is_invulnerable() -> bool:
+	return _invuln_timer > 0.0
+
+
+func trigger_dodge() -> bool:
+	if _dodge_cd > 0.0:
+		return false
+	_dodge_cd = 0.85
+	_dodge_timer = 0.36
+	_invuln_timer = 0.42
+	_dodge_dir = _aim_dir.normalized() if _aim_dir.length_squared() > 0.01 else Vector2.RIGHT
+	if absf(_dodge_dir.x) > 0.05:
+		sprite.flip_h = _dodge_dir.x < 0.0
+	SaveManager.player_stamina = maxf(0.0, SaveManager.player_stamina - 14.0)
+	_stamina_show_timer = 1.4
+	_play_if_needed(&"dive")
+	AudioManager.play_sfx("dodge", -7.0, true)
+	queue_redraw()
+	return true
+
+
 func trigger_hero_skill() -> bool:
 	if _skill_cd > 0.0:
 		return false
-	_skill_cd = 1.15
-	_skill_anim_timer = 0.42
+	_skill_cd = 0.95
+	_skill_anim_timer = 0.62
 	SaveManager.player_stamina = maxf(0.0, SaveManager.player_stamina - 12.0)
 	_stamina_show_timer = 1.6
+	if absf(_aim_dir.x) > 0.05:
+		sprite.flip_h = _aim_dir.x < 0.0
 	_play_if_needed(&"skill")
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
@@ -161,9 +208,25 @@ func trigger_hero_skill() -> bool:
 func _physics_process(delta: float) -> void:
 	_skill_cd = maxf(0.0, _skill_cd - delta)
 	_skill_anim_timer = maxf(0.0, _skill_anim_timer - delta)
+	_dodge_cd = maxf(0.0, _dodge_cd - delta)
+	_dodge_timer = maxf(0.0, _dodge_timer - delta)
+	_invuln_timer = maxf(0.0, _invuln_timer - delta)
+	_gather_timer = maxf(0.0, _gather_timer - delta)
 	_stamina_show_timer = maxf(0.0, _stamina_show_timer - delta)
+	_water_bob_t += delta * 5.0
 
-	if SaveManager.player_stamina < 100.0 and _skill_anim_timer <= 0.0:
+	var in_w: bool = (_water_mode == "swim" or _water_mode == "raft" or _water_mode == "rowboat")
+	if _water_ripple != null:
+		_water_ripple.visible = in_w
+		if in_w:
+			var rsc: float = 0.72 + sin(_water_bob_t) * 0.14
+			_water_ripple.scale = Vector2(rsc, rsc * 0.72)
+			_water_ripple.modulate.a = 0.62 + sin(_water_bob_t) * 0.18
+	var sh_node: Sprite2D = get_node_or_null("Shadow") as Sprite2D
+	if sh_node != null:
+		sh_node.visible = not in_w
+
+	if SaveManager.player_stamina < 100.0 and _skill_anim_timer <= 0.0 and _dodge_timer <= 0.0:
 		SaveManager.player_stamina = minf(100.0, SaveManager.player_stamina + 16.0 * delta)
 	if _stamina_show_timer > 0.0 or SaveManager.player_stamina < 99.0:
 		queue_redraw()
@@ -184,6 +247,12 @@ func _physics_process(delta: float) -> void:
 		_update_lantern_light()
 		return
 
+	if _dodge_timer > 0.0:
+		velocity = _dodge_dir * (MOVE_SPEED * 2.1)
+		move_and_slide()
+		_update_lantern_light()
+		return
+
 	var manual_vec: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var move_vec: Vector2 = manual_vec
 	if manual_vec.length_squared() > 0.02:
@@ -192,7 +261,7 @@ func _physics_process(delta: float) -> void:
 		move_vec = _autopilot_vec
 
 	var hero_mult: float = float(GameConfig.get_active_hero().get("speed_mult", 1.0))
-	var terrain_mult: float = 0.68 if _water_mode == "swim" else (1.12 if _water_mode == "rowboat" else (0.94 if _water_mode == "raft" else 1.0))
+	var terrain_mult: float = 0.72 if _water_mode == "swim" else (1.14 if _water_mode == "rowboat" else (0.98 if _water_mode == "raft" else 1.0))
 	if _active_hero_id == "witch" and _water_mode == "none":
 		terrain_mult = 1.04
 	velocity = move_vec * (MOVE_SPEED * speed_multiplier * hero_mult * terrain_mult)
@@ -210,7 +279,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				AudioManager.play_sfx("oar_dip", -16.0, true)
 
-		if _skill_anim_timer <= 0.0:
+		if _skill_anim_timer <= 0.0 and _gather_timer <= 0.0:
 			if _water_mode == "swim":
 				sprite.flip_h = move_vec.x < -0.05
 				_play_if_needed(&"swim")
@@ -225,7 +294,7 @@ func _physics_process(delta: float) -> void:
 					sprite.flip_h = move_vec.x < -0.05
 					_play_if_needed(&"rowboat_side")
 			else:
-				if absf(move_vec.x) > absf(move_vec.y):
+				if absf(move_vec.x) > 0.15:
 					_facing = &"left" if move_vec.x < 0.0 else &"right"
 					sprite.flip_h = (move_vec.x < 0.0)
 					_play_if_needed(&"walk_right")
@@ -239,7 +308,7 @@ func _physics_process(delta: float) -> void:
 					_play_if_needed(&"walk_down")
 	else:
 		_step_timer = 0.0
-		if _skill_anim_timer <= 0.0:
+		if _skill_anim_timer <= 0.0 and _gather_timer <= 0.0:
 			if _water_mode == "none":
 				if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(&"idle"):
 					_play_if_needed(&"idle")
@@ -283,11 +352,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func trigger_action(action_name: String) -> void:
 	if action_name == "attack":
-		_skill_anim_timer = 0.28
+		# Play FULL fighting animation without early cutoff & always emit directional VFX!
+		_skill_anim_timer = 0.56
+		if absf(_aim_dir.x) > 0.05:
+			sprite.flip_h = _aim_dir.x < 0.0
 		_play_if_needed(&"attack")
 		SaveManager.player_stamina = maxf(0.0, SaveManager.player_stamina - 4.0)
 		_stamina_show_timer = 1.2
+		hero_attack_vfx_requested.emit(_active_hero_id, global_position + Vector2(0, -14), _aim_dir)
 		queue_redraw()
+	elif action_name == "dodge":
+		trigger_dodge()
+		return
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
 	_hop_tween = create_tween()
@@ -340,7 +416,16 @@ func _apply_active_visual_mode() -> void:
 		sprite.sprite_frames = _hero_frames[_active_hero_id] as SpriteFrames
 		sprite.material = null
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_play_if_needed(&"idle")
+		if _water_mode == "swim":
+			_play_if_needed(&"swim")
+		elif _water_mode == "raft":
+			_play_if_needed(&"raft")
+		elif _water_mode == "rowboat":
+			_play_if_needed(&"rowboat_side")
+		elif _water_mode == "fish":
+			_play_if_needed(&"fish")
+		else:
+			_play_if_needed(&"idle")
 		_sync_foot_offset()
 		return
 
@@ -377,6 +462,8 @@ func _build_all_frames() -> void:
 			if tex != null:
 				_default_frames.add_frame(aname, tex)
 	_add_grid_seq(_default_frames, &"attack", "m0_21", 0, 6, 12.0, false)
+	_add_grid_seq(_default_frames, &"sprint", "m0_20", 0, 6, 12.0, true)
+	_add_grid_seq(_default_frames, &"dive", "m0_22", 0, 6, 14.0, false)
 	_add_grid_seq(_default_frames, &"skill", "m0_24", 0, 6, 12.0, false)
 
 	# 2. Unlockable M0-18 + M0-19 Outfits (0..3)
@@ -418,40 +505,58 @@ func _build_all_frames() -> void:
 			if t != null:
 				_maritime_frames.add_frame(aname, t)
 
-	# 4. Starlight Witch (H0-01 5x8 + H0-08 survival/4-dir flight)
+	# 4. Starlight Witch (H0-01 5x8 + H0-08 survival, raft/water & 4-dir flight)
 	var wf := SpriteFrames.new()
 	_add_grid_seq(wf, &"idle", "h0_01", 0, 8, 10.0, true)
 	_add_grid_seq(wf, &"walk_right", "h0_01", 1, 8, 12.0, true)
 	_add_grid_seq(wf, &"walk_down", "h0_08", 3, 2, 6.0, true)
 	_add_grid_seq(wf, &"walk_up", "h0_08", 3, 2, 6.0, true, 2)
 	_add_grid_seq(wf, &"attack", "h0_01", 2, 8, 12.0, false)
-	_add_grid_seq(wf, &"dive", "h0_01", 3, 8, 12.0, false)
+	_add_grid_seq(wf, &"dive", "h0_01", 3, 8, 14.0, false)
 	_add_grid_seq(wf, &"skill", "h0_01", 4, 8, 12.0, false)
+	_add_grid_seq(wf, &"chop", "h0_08", 0, 1, 3.0, false, 0)
+	_add_grid_seq(wf, &"mine", "h0_08", 0, 1, 3.0, false, 1)
 	_add_grid_seq(wf, &"fish", "h0_08", 0, 1, 3.0, false, 3)
+	_add_grid_seq(wf, &"swim", "h0_08", 1, 1, 3.0, true, 2)
+	_add_grid_seq(wf, &"raft", "h0_08", 1, 1, 3.0, true, 2)
+	_add_grid_seq(wf, &"rowboat_side", "h0_08", 1, 1, 3.0, true, 2)
+	_add_grid_seq(wf, &"rowboat_north", "h0_08", 2, 1, 3.0, true, 2)
 	_hero_frames["witch"] = wf
 
-	# 5. White Fox Mercenary Spy (H0-02 5x8 + H0-06 N/S walks + H0-05 fish)
+	# 5. White Fox Mercenary Spy (H0-02 5x8 + H0-06 N/S walks + H0-05 water/gather)
 	var ff := SpriteFrames.new()
 	_add_grid_seq(ff, &"idle", "h0_02", 0, 8, 10.0, true)
 	_add_grid_seq(ff, &"walk_right", "h0_02", 1, 8, 12.0, true)
 	_add_grid_seq(ff, &"walk_down", "h0_06", 0, 4, 10.0, true)
 	_add_grid_seq(ff, &"walk_up", "h0_06", 1, 4, 10.0, true)
 	_add_grid_seq(ff, &"attack", "h0_02", 2, 8, 12.0, false)
-	_add_grid_seq(ff, &"dive", "h0_02", 3, 8, 12.0, false)
+	_add_grid_seq(ff, &"dive", "h0_02", 3, 8, 14.0, false)
 	_add_grid_seq(ff, &"skill", "h0_02", 4, 8, 12.0, false)
+	_add_grid_seq(ff, &"chop", "h0_05", 0, 1, 3.0, false, 0)
+	_add_grid_seq(ff, &"mine", "h0_05", 0, 1, 3.0, false, 1)
 	_add_grid_seq(ff, &"fish", "h0_05", 0, 1, 3.0, false, 3)
+	_add_grid_seq(ff, &"swim", "h0_05", 1, 1, 3.0, true, 2)
+	_add_grid_seq(ff, &"raft", "h0_05", 1, 1, 3.0, true, 2)
+	_add_grid_seq(ff, &"rowboat_side", "h0_05", 1, 1, 3.0, true, 2)
+	_add_grid_seq(ff, &"rowboat_north", "h0_05", 1, 1, 3.0, true, 2)
 	_hero_frames["fox_spy"] = ff
 
-	# 6. Red Panda Shinobi Assassin (H0-03 5x8 + H0-06 N/S walks + H0-05 fish)
+	# 6. Red Panda Shinobi Assassin (H0-03 5x8 + H0-06 N/S walks + H0-05 water/gather)
 	var rf := SpriteFrames.new()
 	_add_grid_seq(rf, &"idle", "h0_03", 0, 8, 10.0, true)
 	_add_grid_seq(rf, &"walk_right", "h0_03", 1, 8, 12.0, true)
 	_add_grid_seq(rf, &"walk_down", "h0_06", 2, 4, 10.0, true)
 	_add_grid_seq(rf, &"walk_up", "h0_06", 3, 4, 10.0, true)
 	_add_grid_seq(rf, &"attack", "h0_03", 2, 8, 12.0, false)
-	_add_grid_seq(rf, &"dive", "h0_03", 3, 8, 12.0, false)
+	_add_grid_seq(rf, &"dive", "h0_03", 3, 8, 14.0, false)
 	_add_grid_seq(rf, &"skill", "h0_03", 4, 8, 12.0, false)
+	_add_grid_seq(rf, &"chop", "h0_05", 2, 1, 3.0, false, 0)
+	_add_grid_seq(rf, &"mine", "h0_05", 2, 1, 3.0, false, 1)
 	_add_grid_seq(rf, &"fish", "h0_05", 2, 1, 3.0, false, 3)
+	_add_grid_seq(rf, &"swim", "h0_05", 3, 1, 3.0, true, 2)
+	_add_grid_seq(rf, &"raft", "h0_05", 3, 1, 3.0, true, 2)
+	_add_grid_seq(rf, &"rowboat_side", "h0_05", 3, 1, 3.0, true, 2)
+	_add_grid_seq(rf, &"rowboat_north", "h0_05", 3, 1, 3.0, true, 2)
 	_hero_frames["red_panda"] = rf
 
 

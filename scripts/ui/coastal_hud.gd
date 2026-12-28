@@ -56,8 +56,13 @@ const TEX_JOY_KNOB: Texture2D = preload("res://assets/art_sliced/ui/m0_11/joysti
 @onready var slot_rest: TextureButton = $SafeArea/Root/QuickDock/SlotRest
 
 @onready var build_drawer: PanelContainer = $SafeArea/Root/BuildDrawer
-@onready var items_scroll: ScrollContainer = $SafeArea/Root/BuildDrawer/ItemsScroll
-@onready var items_row: HBoxContainer = $SafeArea/Root/BuildDrawer/ItemsScroll/ItemsRow
+@onready var items_scroll: ScrollContainer = $SafeArea/Root/BuildDrawer/DrawerPad/ItemsScroll
+@onready var items_row: HBoxContainer = $SafeArea/Root/BuildDrawer/DrawerPad/ItemsScroll/ItemsRow
+@onready var right_cluster: Control = $SafeArea/Root/RightActionCluster
+@onready var right_attack_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightAttackBtn
+@onready var right_interact_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightInteractBtn
+@onready var right_dodge_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightDodgeBtn
+@onready var right_skill_btn: TextureButton = $SafeArea/Root/RightActionCluster/RightSkillBtn
 @onready var build_cat_strip: PanelContainer = $SafeArea/Root/BuildCatStrip
 @onready var cat_row: HBoxContainer = $SafeArea/Root/BuildCatStrip/CatHBox/CatRow
 @onready var done_build_btn: TextureButton = $SafeArea/Root/BuildCatStrip/CatHBox/DoneBuildBtn
@@ -131,6 +136,13 @@ func _ready() -> void:
 	btn_attack.pressed.connect(func() -> void: _forward_action("attack"))
 	btn_interact.pressed.connect(func() -> void: _forward_action("interact"))
 	btn_build.pressed.connect(func() -> void: _forward_action("build"))
+	right_attack_btn.pressed.connect(func() -> void: _forward_action("attack"))
+	right_interact_btn.pressed.connect(func() -> void: _forward_action("interact"))
+	right_dodge_btn.pressed.connect(func() -> void: _forward_action("dodge"))
+	right_skill_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_tap()
+		hero_skill_requested.emit()
+	)
 	slot_bag.pressed.connect(func() -> void: _forward_action("inventory"))
 	slot_rest.pressed.connect(func() -> void:
 		AudioManager.play_ui_tap()
@@ -220,8 +232,12 @@ func _ready() -> void:
 
 func _sync_hero_icons() -> void:
 	hero_portrait.texture = load(GameConfig.get_hero_portrait_path()) as Texture2D
-	slot_skill.texture_normal = load(GameConfig.get_hero_emblem_path()) as Texture2D
+	var emb_tex: Texture2D = load(GameConfig.get_hero_emblem_path()) as Texture2D
+	slot_skill.texture_normal = emb_tex
 	slot_skill.tooltip_text = str(GameConfig.get_active_hero()["skill_name"])
+	if right_skill_btn != null:
+		right_skill_btn.texture_normal = emb_tex
+		right_skill_btn.tooltip_text = str(GameConfig.get_active_hero()["skill_name"])
 
 
 func bind_world(survivor_node: Node2D, hearth_node: Node2D) -> void:
@@ -368,6 +384,7 @@ func set_build_mode(active: bool) -> void:
 	top_left_cluster.visible = not active
 	top_right_medallions.visible = not active
 	quick_dock.visible = not active
+	right_cluster.visible = not active
 	joystick.visible = not active
 	build_cat_strip.visible = active
 	if active:
@@ -472,8 +489,8 @@ func _refresh_clock() -> void:
 
 func _style_hud() -> void:
 	build_cat_strip.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(8.0, 3.0))
-	build_drawer.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(8.0, 4.0))
-	build_confirm_pill.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(4.0, 2.0))
+	build_drawer.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(10.0, 4.0))
+	build_confirm_pill.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(12.0, 3.0))
 	toast_panel.add_theme_stylebox_override("panel", TidewoodUITheme.make_strip_style(10.0, 3.0))
 
 	TidewoodUITheme.style_label(clock_label, 6, TidewoodUITheme.COL_CREAM, 2)
@@ -497,10 +514,10 @@ func _style_hud() -> void:
 
 	TidewoodUITheme.style_mini_tab(place_btn, true, false)
 	TidewoodUITheme.style_mini_tab(cancel_btn, false, false)
-	place_btn.custom_minimum_size = Vector2(34, 18)
-	cancel_btn.custom_minimum_size = Vector2(36, 18)
-	place_btn.add_theme_font_size_override("font_size", 5)
-	cancel_btn.add_theme_font_size_override("font_size", 5)
+	place_btn.custom_minimum_size = Vector2(46, 18)
+	cancel_btn.custom_minimum_size = Vector2(50, 18)
+	place_btn.add_theme_font_size_override("font_size", 6)
+	cancel_btn.add_theme_font_size_override("font_size", 6)
 
 
 func _setup_dynamic_joystick() -> void:

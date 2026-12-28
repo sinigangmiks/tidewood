@@ -254,3 +254,51 @@ func test_v111_boss_clearance_swarm_safety_pause_and_cabin() -> void:
 	(interior.get_node("Room/ExitDoorBtn") as TextureButton).emit_signal("pressed")
 	assert_false(interior.visible)
 	assert_false(get_tree().paused)
+
+
+func test_v112_cliffs_water_anims_pet_routing_and_right_thumb() -> void:
+	var world_scene: PackedScene = load("res://scenes/world/m0_coastal_slice.tscn") as PackedScene
+	var world: Node2D = world_scene.instantiate() as Node2D
+	add_child_autofree(world)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# 1. Clean atlases & real TileSet physics collision on cliffs
+	var cliff_layer: TileMapLayer = world.get_node("CliffLayer") as TileMapLayer
+	assert_gt(cliff_layer.tile_set.get_physics_layers_count(), 0, "Cliff TileSet must define solid physics layer")
+	assert_true(ResourceLoader.exists("res://assets/art_sliced/terrain/m0_02_clean_atlas.png"))
+	assert_true(ResourceLoader.exists("res://assets/art_sliced/terrain/m5_09_clean_atlas.png"))
+
+	# 2. All 4 heroes support water, combat & dodge animations
+	var surv: CharacterBody2D = world.get_node("Entities/Survivor") as CharacterBody2D
+	for hi in range(4):
+		GameConfig.set_hero(hi)
+		var sf: SpriteFrames = (surv.get_node("Sprite") as AnimatedSprite2D).sprite_frames
+		assert_true(sf.has_animation(&"attack"), "Hero %d has attack anim" % hi)
+		assert_true(sf.has_animation(&"dive"), "Hero %d has dodge/dive anim" % hi)
+		surv.call("set_water_mode", "raft")
+		sf = (surv.get_node("Sprite") as AnimatedSprite2D).sprite_frames
+		assert_true(sf.has_animation(&"raft"), "Hero %d has raft water anim" % hi)
+		surv.call("set_water_mode", "none")
+
+	# 3. Companion crosses river without freezing in FOLLOW mode
+	var comp := CompanionAgent.new()
+	add_child_autofree(comp)
+	comp.setup("chubby", Vector2(200.0, -30.0), Vector2(320.0, 152.0), 0)
+	comp.state = CompanionAgent.State.FOLLOW
+	var start_y: float = comp.position.y
+	comp.step_companion(0.2, Vector2(200.0, -90.0), null, false, [])
+	assert_lt(comp.position.y, start_y, "Chubby must keep moving across river water in FOLLOW mode")
+
+	# 4. RightActionCluster & widened BuildConfirmPill / padded BuildDrawer
+	var hud: CanvasLayer = world.get_node("CoastalHUD") as CanvasLayer
+	var rc: Control = hud.get_node("SafeArea/Root/RightActionCluster") as Control
+	var pill: Control = hud.get_node("SafeArea/Root/BuildConfirmPill") as Control
+	assert_gte(pill.offset_right - pill.offset_left, 120.0, "BuildConfirmPill >= 120px wide")
+	var pad: MarginContainer = hud.get_node("SafeArea/Root/BuildDrawer/DrawerPad") as MarginContainer
+	assert_gte(pad.get_theme_constant("margin_left"), 10)
+	assert_gte(pad.get_theme_constant("margin_right"), 10)
+	hud.call("set_build_mode", true)
+	assert_false(rc.visible, "RightActionCluster hides during Build Mode")
+	hud.call("set_build_mode", false)
+	assert_true(rc.visible, "RightActionCluster restores after Build Mode")

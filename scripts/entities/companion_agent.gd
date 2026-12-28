@@ -25,6 +25,7 @@ var home_pos: Vector2 = Vector2(320, 152)
 
 var _spr: AnimatedSprite2D = null
 var _shadow: Sprite2D = null
+var _ripple: Sprite2D = null
 var _emote: Sprite2D = null
 var _state_timer: float = 0.0
 var _emote_timer: float = 0.0
@@ -33,6 +34,9 @@ var _carrying_item: String = ""
 var _carrying_qty: int = 0
 var _heal_cd: float = 5.0
 var _bob_t: float = 0.0
+var _stuck_timer: float = 0.0
+var _last_check_pos: Vector2 = Vector2.ZERO
+var _in_water: bool = false
 var _play_partner: Node2D = null
 var _siblings: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -60,6 +64,18 @@ func setup(cid: String, start_pos: Vector2, camp_home: Vector2, seed_offset: int
 	_shadow.scale = Vector2(0.82, 0.68)
 	_shadow.z_index = -1
 	add_child(_shadow)
+
+	# M1-13 water ripple wake beneath swimming/rafting pets
+	_ripple = Sprite2D.new()
+	var rip_p: String = "res://assets/art_sliced/vfx/m1_13/r0_c1.png"
+	if ResourceLoader.exists(rip_p):
+		_ripple.texture = load(rip_p) as Texture2D
+	_ripple.modulate = Color(0.85, 0.96, 1.0, 0.72)
+	_ripple.scale = Vector2(0.58, 0.44)
+	_ripple.position = Vector2(0, 1)
+	_ripple.z_index = -1
+	_ripple.visible = false
+	add_child(_ripple)
 
 	_spr = AnimatedSprite2D.new()
 	_spr.sprite_frames = _build_frames(companion_id)
@@ -181,6 +197,30 @@ func step_companion(delta: float, player_pos: Vector2, swarm: SwarmManager, is_n
 	_heal_cd = maxf(0.0, _heal_cd - delta)
 	if companion_id == "wisp" and _spr != null:
 		_spr.position.y = sin(_bob_t) * 2.5
+	if _ripple != null:
+		_ripple.visible = _in_water
+		if _in_water:
+			var sc: float = 0.56 + sin(_bob_t * 1.4) * 0.12
+			_ripple.scale = Vector2(sc, sc * 0.76)
+			_ripple.modulate.a = 0.58 + sin(_bob_t * 1.4) * 0.18
+	if _shadow != null:
+		_shadow.visible = not _in_water
+
+	# Stuck watchdog: never leave pets stranded behind water or cliffs!
+	if state == State.FOLLOW:
+		if position.distance_to(_last_check_pos) < 3.0:
+			_stuck_timer += delta
+			if _stuck_timer >= 1.25 and position.distance_to(player_pos) > 72.0:
+				_stuck_timer = 0.0
+				var off_idx: int = (companion_id.hash() & 3)
+				var safe_off := Vector2(-20 + off_idx * 10, 12)
+				position = player_pos + safe_off
+				_in_water = _is_water_pos(position)
+		else:
+			_stuck_timer = 0.0
+			_last_check_pos = position
+	else:
+		_stuck_timer = 0.0
 
 	if _emote_timer > 0.0:
 		_emote_timer -= delta
@@ -326,6 +366,27 @@ func _play_chore_anim() -> void:
 	_play_if_needed(&"chore")
 
 
+func _is_water_pos(wpos: Vector2) -> bool:
+	var nt := Vector2i(int(floor(wpos.x / 16.0)), int(floor(wpos.y / 16.0)))
+	var on_bridge: bool = ChunkManager.is_bridge_tile(nt.x, nt.y, SaveManager.world_seed) or ChunkManager.is_ford_tile(nt.x, nt.y, SaveManager.world_seed)
+	if on_bridge:
+		return false
+	var in_river: bool = ChunkManager.is_river_tile(nt.x, nt.y, SaveManager.world_seed)
+	var in_ocean: bool = ChunkManager.is_water_biome(ChunkManager.get_biome(SaveManager.world_seed, nt.x, nt.y, TimeManager.current_tide))
+	return in_river or in_ocean
+
+
+func _nearest_bridge_world_x(from_x: float) -> float:
+	var best_x: float = 19.5 * 16.0
+	var best_d: float = absf(from_x - best_x)
+	for bx in [-2.0 * 16.0, 40.0 * 16.0]:
+		var d: float = absf(from_x - bx)
+		if d < best_d:
+			best_d = d
+			best_x = bx
+	return best_x
+
+
 func _move_toward(target: Vector2, speed: float, delta: float) -> void:
 	var dir: Vector2 = target - position
 	if dir.length_squared() < 2.0:
@@ -344,22 +405,48 @@ func _move_toward(target: Vector2, speed: float, delta: float) -> void:
 		desired = (desired + sep).normalized()
 
 	var step_pos: Vector2 = position + desired * speed * delta
-	# Keep ground pets on land/bridges/fords instead of walking across river or ocean water
+	var cur_water: bool = _is_water_pos(position)
+	var next_water: bool = _is_water_pos(step_pos)
+
 	if companion_id != "wisp":
-		var nt := Vector2i(int(floor(step_pos.x / 16.0)), int(floor(step_pos.y / 16.0)))
-		var on_bridge: bool = ChunkManager.is_bridge_tile(nt.x, nt.y, SaveManager.world_seed) or ChunkManager.is_ford_tile(nt.x, nt.y, SaveManager.world_seed)
-		var in_river: bool = (not on_bridge) and ChunkManager.is_river_tile(nt.x, nt.y, SaveManager.world_seed)
-		var in_ocean: bool = ChunkManager.is_water_biome(ChunkManager.get_biome(SaveManager.world_seed, nt.x, nt.y, TimeManager.current_tide))
-		if in_river or in_ocean:
+		if state == State.FOLLOW and next_water:
+			# Cross river/water gracefully on M4-10 raft/rowboat/swim instead of getting stuck!
+			_in_water = true
+			if absf(desired.x) > 0.05:
+				_spr.flip_h = desired.x < 0.0
+			position = step_pos
+			_play_if_needed(&"water_travel")
 			return
+		elif next_water and not cur_water:
+			# During casual camp chores, steer toward the nearest bridge OR slide cleanly along shore!
+			var bx: float = _nearest_bridge_world_x(position.x)
+			var slide_dir := Vector2(1.0 if bx > position.x else -1.0, 0.0)
+			if absf(position.x - bx) < 12.0:
+				slide_dir = Vector2(0.0, desired.y)
+			var alt_pos: Vector2 = position + slide_dir * speed * delta
+			if not _is_water_pos(alt_pos):
+				step_pos = alt_pos
+				desired = slide_dir
+				_in_water = false
+			else:
+				# Cross directly via M4-10 raft/swim if shore slide also blocked
+				_in_water = true
+		else:
+			_in_water = next_water
+	else:
+		_in_water = false
 
 	if absf(desired.x) > 0.05:
 		_spr.flip_h = desired.x < 0.0
 	position = step_pos
+	if _in_water and companion_id != "wisp":
+		_play_if_needed(&"water_travel")
 
 
 func _play_if_needed(anim: StringName) -> void:
 	if _spr != null and _spr.sprite_frames != null and _spr.sprite_frames.has_animation(anim):
+		if _in_water and anim != &"water_travel" and companion_id != "wisp" and _spr.sprite_frames.has_animation(&"water_travel"):
+			anim = &"water_travel"
 		if _spr.animation != anim or not _spr.is_playing():
 			_spr.play(anim)
 
@@ -395,6 +482,7 @@ func _build_frames(cid: String) -> SpriteFrames:
 			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r0_c1.png", "res://assets/art_sliced/characters/m4_06/r0_c2.png"], 4.0)
 			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_10/r0_c0.png", "res://assets/art_sliced/characters/m4_10/r0_c1.png"], 6.0)
 			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_10/r0_c3.png"], 1.5)
+			_add_seq(f, &"water_travel", ["res://assets/art_sliced/characters/m4_10/r0_c2.png"], 4.0)
 			_add_seq(f, &"cuddle", ["res://assets/art_sliced/characters/m4_14/r0_c0.png", "res://assets/art_sliced/characters/m4_14/r0_c2.png"], 2.5)
 		"fenn":
 			# Smooth 10-12 FPS 6-frame M4-12 + M4-10 + M4-14
@@ -406,6 +494,7 @@ func _build_frames(cid: String) -> SpriteFrames:
 			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r1_c1.png", "res://assets/art_sliced/characters/m4_06/r1_c2.png"], 4.0)
 			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_10/r1_c0.png", "res://assets/art_sliced/characters/m4_10/r1_c1.png"], 6.0)
 			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_10/r1_c3.png"], 1.5)
+			_add_seq(f, &"water_travel", ["res://assets/art_sliced/characters/m4_10/r1_c2.png"], 4.0)
 			_add_seq(f, &"cuddle", ["res://assets/art_sliced/characters/m4_14/r0_c1.png", "res://assets/art_sliced/characters/m4_14/r0_c3.png"], 2.5)
 		"chubby":
 			# Smooth 10-12 FPS 6-frame M4-13 + M4-10 + M4-14
@@ -417,6 +506,7 @@ func _build_frames(cid: String) -> SpriteFrames:
 			_add_seq(f, &"deposit", ["res://assets/art_sliced/characters/m4_06/r2_c1.png", "res://assets/art_sliced/characters/m4_06/r2_c2.png"], 4.0)
 			_add_seq(f, &"alert", ["res://assets/art_sliced/characters/m4_10/r2_c0.png", "res://assets/art_sliced/characters/m4_10/r2_c1.png"], 6.0)
 			_add_seq(f, &"nap", ["res://assets/art_sliced/characters/m4_10/r2_c3.png"], 1.5)
+			_add_seq(f, &"water_travel", ["res://assets/art_sliced/characters/m4_10/r2_c2.png", "res://assets/art_sliced/characters/m4_10/r2_c3.png"], 3.5)
 			_add_seq(f, &"cuddle", ["res://assets/art_sliced/characters/m4_14/r1_c0.png", "res://assets/art_sliced/characters/m4_14/r1_c1.png"], 2.5)
 		"wisp":
 			# Smooth 10-12 FPS 6-frame M4-15

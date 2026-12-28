@@ -19,10 +19,10 @@ extends Node2D
 
 const TILE_PX: int = 16
 const ATLAS_WATER_PATH: String = "res://assets/art_sliced/terrain/m0_01_tiles/m0_01_seamless_atlas.png"
-const ATLAS_GROUND_PATH: String = "res://assets/art_sliced/terrain/m0_02_atlas.png"
+const ATLAS_GROUND_PATH: String = "res://assets/art_sliced/terrain/m0_02_clean_atlas.png"
 const ATLAS_M407_PATH: String = "res://assets/art_sliced/terrain/m4_07_atlas.png"
 const ATLAS_M502_PATH: String = "res://assets/art_sliced/terrain/m5_02_atlas.png"
-const ATLAS_M509_PATH: String = "res://assets/art_sliced/terrain/m5_09_atlas.png"
+const ATLAS_M509_PATH: String = "res://assets/art_sliced/terrain/m5_09_clean_atlas.png"
 
 const HEARTH_POS: Vector2 = Vector2(320.0, 152.0)
 const HEARTH_TILE: Vector2i = Vector2i(20, 9)
@@ -196,6 +196,7 @@ func _ready() -> void:
 	survivor.action_triggered.connect(_on_survivor_action)
 	survivor.manual_input_detected.connect(_on_manual_input_override)
 	survivor.hero_skill_triggered.connect(_on_hero_skill_triggered)
+	survivor.hero_attack_vfx_requested.connect(_on_hero_attack_vfx)
 	TimeManager.tide_changed.connect(_on_tide_changed)
 	TimeManager.hour_passed.connect(_on_hour_passed)
 	TimeManager.phase_changed.connect(_on_phase_changed)
@@ -486,32 +487,70 @@ func _setup_homestead_and_camp_life() -> void:
 	arch.add_child(arch_em)
 	entities.add_child(arch)
 
-	# M1-12 Animated Cliff Waterfall (western cliff face, outside clearing)
-	var wf_fr := SpriteFrames.new()
-	wf_fr.add_animation(&"flow")
-	wf_fr.set_animation_loop(&"flow", true)
-	wf_fr.set_animation_speed(&"flow", 6.5)
-	for c in range(4):
-		var wt: Texture2D = load("res://assets/art_sliced/vfx/m1_12/r0_c%d.png" % c) as Texture2D
-		if wt != null:
-			wf_fr.add_frame(&"flow", wt)
-	var wf := AnimatedSprite2D.new()
-	wf.name = "CliffWaterfall"
-	wf.sprite_frames = wf_fr
-	wf.position = Vector2(148.0, 62.0)
-	wf.z_index = -1
-	wf.scale = Vector2(0.95, 0.95)
-	wf.modulate = PROP_MUTE
-	wf.play(&"flow")
-	entities.add_child(wf)
+	# Steady M1-12 Cliff Waterfall (zero flickering rock-teleport!) recessed into cliff face with real mist & plunge pool
+	var wf_root := Node2D.new()
+	wf_root.name = "CliffWaterfall"
+	wf_root.position = Vector2(152.0, 66.0)
+	wf_root.z_index = -1
+	var wf_base := Sprite2D.new()
+	wf_base.texture = load("res://assets/art_sliced/vfx/m1_12/r0_c0.png") as Texture2D
+	wf_base.scale = Vector2(1.08, 1.02)
+	wf_base.modulate = PROP_MUTE
+	wf_root.add_child(wf_base)
+	var wf_spray := CPUParticles2D.new()
+	wf_spray.texture = load("res://assets/art_sliced/vfx/add_01/r1_c1.png") as Texture2D
+	wf_spray.position = Vector2(0, 14)
+	wf_spray.amount = 14
+	wf_spray.lifetime = 0.85
+	wf_spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	wf_spray.emission_rect_extents = Vector2(14, 2)
+	wf_spray.direction = Vector2(0, -1)
+	wf_spray.spread = 35.0
+	wf_spray.gravity = Vector2(0, 26)
+	wf_spray.initial_velocity_min = 10.0
+	wf_spray.initial_velocity_max = 22.0
+	wf_spray.scale_amount_min = 0.25
+	wf_spray.scale_amount_max = 0.55
+	wf_spray.color = Color(0.90, 0.98, 1.0, 0.65)
+	wf_root.add_child(wf_spray)
+	var wf_fall := CPUParticles2D.new()
+	wf_fall.texture = load("res://assets/art_sliced/vfx/add_01/r0_c0.png") as Texture2D
+	wf_fall.position = Vector2(0, -10)
+	wf_fall.amount = 10
+	wf_fall.lifetime = 0.52
+	wf_fall.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	wf_fall.emission_rect_extents = Vector2(9, 1)
+	wf_fall.direction = Vector2(0, 1)
+	wf_fall.spread = 4.0
+	wf_fall.gravity = Vector2(0, 120)
+	wf_fall.initial_velocity_min = 24.0
+	wf_fall.initial_velocity_max = 38.0
+	wf_fall.scale_amount_min = 0.22
+	wf_fall.scale_amount_max = 0.42
+	wf_fall.color = Color(0.88, 0.98, 1.0, 0.72)
+	wf_root.add_child(wf_fall)
+	entities.add_child(wf_root)
 
-	# Subtle perimeter edge flora OUTSIDE the 10x6 clearing and walking lanes
+	# 2.5D depth: subtle overhanging cliff drop-shadow band on the meadow strip directly below y=4 cliffs
+	for seg in [[Vector2(-120, 79), 400.0], [Vector2(336, 79), 460.0]]:
+		var csh_strip := ColorRect.new()
+		csh_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		csh_strip.color = Color(0.05, 0.08, 0.14, 0.22)
+		csh_strip.position = seg[0] as Vector2
+		csh_strip.size = Vector2(float(seg[1]), 6.0)
+		csh_strip.z_index = -1
+		add_child(csh_strip)
+
+	# Subtle perimeter edge flora + M1-13 ground decals OUTSIDE walking lanes & clearing
 	for fp in [
 		["res://assets/art_sliced/props/m4_17/r0_c0.png", Vector2(148, 166), 0.74, true],
 		["res://assets/art_sliced/props/m4_17/r0_c1.png", Vector2(448, 128), 0.74, true],
 		["res://assets/art_sliced/props/m4_17/r1_c0.png", Vector2(458, 166), 0.76, true],
-		["res://assets/art_sliced/props/m4_17/r0_c3.png", Vector2(280, 78), 0.68, false],
-		["res://assets/art_sliced/props/m4_16/r0_c2.png", Vector2(360, 78), 0.70, false],
+		["res://assets/art_sliced/props/m4_17/r0_c3.png", Vector2(276, 78), 0.68, false],
+		["res://assets/art_sliced/props/m4_16/r0_c2.png", Vector2(364, 78), 0.70, false],
+		["res://assets/art_sliced/vfx/m1_13/r1_c0.png", Vector2(132, 118), 0.64, false],
+		["res://assets/art_sliced/vfx/m1_13/r1_c3.png", Vector2(476, 232), 0.68, false],
+		["res://assets/art_sliced/vfx/m1_13/r1_c2.png", Vector2(126, 86), 0.72, false],
 	]:
 		var sp := Sprite2D.new()
 		sp.texture = load(str(fp[0])) as Texture2D
@@ -519,6 +558,8 @@ func _setup_homestead_and_camp_life() -> void:
 		sp.offset = Vector2(0, -10)
 		sp.scale = Vector2.ONE * float(fp[2])
 		sp.modulate = PROP_MUTE
+		if str(fp[0]).contains("m1_13"):
+			sp.z_index = -1
 		if bool(fp[3]):
 			sp.material = _foliage_sway_mat
 		entities.add_child(sp)
@@ -669,6 +710,28 @@ func _tick_storm_hazards(delta: float) -> void:
 			_lightning_bolt.visible = true
 			AudioManager.play_sfx("thunder", -11.0, true)
 			_vfx_temp.append({"node": _lightning_bolt, "t": 0.0, "dur": 0.35, "dir": "m1_11", "row": 0, "keep": true})
+
+
+func _on_hero_attack_vfx(hero_id: String, start_pos: Vector2, aim_dir: Vector2) -> void:
+	# Always emit visible directional combat VFX on every swing/shot even with no target nearby!
+	var dir: Vector2 = aim_dir.normalized() if aim_dir.length_squared() > 0.01 else Vector2.RIGHT
+	if hero_id == "fox_spy" or hero_id == "witch":
+		_on_hero_skill_triggered(hero_id, start_pos, dir)
+		return
+	var tex_path: String = "res://assets/art_sliced/vfx/h0_04/r2_c0.png" if hero_id == "red_panda" else "res://assets/art_sliced/vfx/m3_16/r0_c0.png"
+	var sp := Sprite2D.new()
+	if ResourceLoader.exists(tex_path):
+		sp.texture = load(tex_path) as Texture2D
+	sp.position = start_pos + dir * 16.0
+	sp.rotation = dir.angle()
+	sp.scale = Vector2(0.88, 0.88)
+	sp.z_index = 6
+	sp.material = _glow_cyan_mat if hero_id == "red_panda" else _glow_warm_mat
+	add_child(sp)
+	var tw: Tween = sp.create_tween()
+	tw.tween_property(sp, "position", start_pos + dir * 24.0, 0.18)
+	tw.parallel().tween_property(sp, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(sp.queue_free)
 
 
 func _on_hero_skill_triggered(hero_id: String, start_pos: Vector2, aim_dir: Vector2) -> void:
@@ -1117,9 +1180,9 @@ func _spawn_structure_node(k: String, tile: Vector2i, st: Dictionary) -> Node2D:
 		sb.position = pos
 		var col := CollisionShape2D.new()
 		var rect := RectangleShape2D.new()
-		rect.size = Vector2(16.0, 12.0)
+		rect.size = Vector2(16.0, 14.0)
 		col.shape = rect
-		col.position = Vector2(0, -4)
+		col.position = Vector2(0, -5)
 		sb.add_child(col)
 		var spr := Sprite2D.new()
 		var piece: int = 3 if is_gate else BuildManager.compute_wall_piece(tile, SaveManager.placed_structures)
@@ -1484,16 +1547,33 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 				ground_layer.erase_cell(cell)
 				continue
 			elif b == ChunkManager.Biome.OCEAN_SHALLOW:
+				var sl: int = ChunkManager.get_curved_shore_row(x - 1, tide, SaveManager.world_seed)
+				var sr: int = ChunkManager.get_curved_shore_row(x + 1, tide, SaveManager.world_seed)
 				water_layer.set_cell(cell, 0, Vector2i(0, 1 if y > shore_y else 2))
 				if y > shore_y:
 					shallow_cells.append(cell)
 				else:
 					surf_cells.append(cell)
-				ground_layer.erase_cell(cell)
+				# Smooth M5-09 curved surf corners wherever the shoreline steps up/down!
+				if y == shore_y and sl > shore_y:
+					ground_layer.set_cell(cell, 3, Vector2i(1, 3))
+				elif y == shore_y and sr > shore_y:
+					ground_layer.set_cell(cell, 3, Vector2i(0, 3))
+				else:
+					ground_layer.erase_cell(cell)
 				continue
 
+			var alt_flip: int = (posmod(x * 7 + y * 13, 4))
 			if b == ChunkManager.Biome.BEACH:
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 0))
+				var sand_col: int = 4 + (posmod(x * 3 + y * 5, 4))
+				var s_left: int = ChunkManager.get_curved_shore_row(x - 1, tide, SaveManager.world_seed)
+				var s_right: int = ChunkManager.get_curved_shore_row(x + 1, tide, SaveManager.world_seed)
+				if y == shore_y - 1 and s_left < shore_y:
+					ground_layer.set_cell(cell, 3, Vector2i(2, 3))
+				elif y == shore_y - 1 and s_right < shore_y:
+					ground_layer.set_cell(cell, 3, Vector2i(3, 3))
+				else:
+					ground_layer.set_cell(cell, 0, Vector2i(sand_col, 0), alt_flip)
 			elif b == ChunkManager.Biome.DEEP_REDWOOD:
 				var bn_s: int = ChunkManager.get_biome(SaveManager.world_seed, x, y + 1, tide)
 				var bn_n: int = ChunkManager.get_biome(SaveManager.world_seed, x, y - 1, tide)
@@ -1508,31 +1588,31 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 				elif bn_e == ChunkManager.Biome.COASTAL_MEADOW or bn_e == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
 					ground_layer.set_cell(cell, 1, Vector2i(2, 2))
 				else:
-					var rroll: float = rng.randf()
-					if rroll < 0.25:
-						ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 2))
-					else:
-						ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
+					ground_layer.set_cell(cell, 0, Vector2i(9 + (posmod(x + y, 3)), 1), alt_flip)
 			elif b == ChunkManager.Biome.MISTY_MARSH:
-				ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 2) if rng.randf() < 0.35 else Vector2i(rng.randi_range(9, 11), 1))
+				ground_layer.set_cell(cell, 0, Vector2i(9 + (posmod(x + y, 3)), 1), alt_flip)
 			elif b == ChunkManager.Biome.WILDFLOWER_HIGHLAND:
-				ground_layer.set_cell(cell, 1, Vector2i(0, 3) if rng.randf() < 0.55 else Vector2i(0, 2))
+				ground_layer.set_cell(cell, 1, Vector2i(0, 3) if rng.randf() < 0.45 else Vector2i(0, 2))
 			elif b == ChunkManager.Biome.SLATE_HIGHLAND:
 				ground_layer.set_cell(cell, 1, Vector2i(1, 3))
 			elif b == ChunkManager.Biome.RUIN_GROVE:
 				ground_layer.set_cell(cell, 2, Vector2i(3, 0) if rng.randf() < 0.5 else Vector2i(0, 0))
 			else:
-				# Seamless M0-02 grass-to-sand beach edge along y=12 (zero blue cutout corners!)
+				# Seamless M0-02/M5-09 grass-to-sand beach edge along y=12 with calm clean meadow fill!
 				if y == 12:
-					ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(8, 9), 0))
-				else:
-					var roll: float = rng.randf()
-					if roll < 0.12:
-						ground_layer.set_cell(cell, 1, Vector2i(0, 3))
-					elif roll < 0.24:
-						ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(0, 3), 2))
+					var beach_w: bool = ChunkManager.get_biome(SaveManager.world_seed, x - 1, y, tide) == ChunkManager.Biome.BEACH
+					var beach_e: bool = ChunkManager.get_biome(SaveManager.world_seed, x + 1, y, tide) == ChunkManager.Biome.BEACH
+					if beach_w:
+						ground_layer.set_cell(cell, 3, Vector2i(1, 0))
+					elif beach_e:
+						ground_layer.set_cell(cell, 3, Vector2i(0, 0))
 					else:
-						ground_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 1))
+						ground_layer.set_cell(cell, 0, Vector2i(8 + (x & 1), 0))
+				else:
+					if rng.randf() < 0.05:
+						ground_layer.set_cell(cell, 1, Vector2i(0, 3))
+					else:
+						ground_layer.set_cell(cell, 0, Vector2i(9 + (posmod(x * 5 + y * 3, 3)), 1), alt_flip)
 
 			if y < 2 and ChunkManager.is_river_tile(x, y, SaveManager.world_seed):
 				# Paint shallow water under river tiles so zero dark border gaps ever peek through m4_07
@@ -1550,15 +1630,19 @@ func _paint_chunk_terrain_2d(ck: Vector2i, start_x: int, start_y: int) -> void:
 					ground_layer.set_cell(cell, 1, Vector2i(0, 0))
 
 			if y == 3:
-				if x == 19 or x == 20:
+				if x >= 18 and x <= 20:
 					ground_layer.set_cell(cell, 2, Vector2i(3, 3))
-				elif abs(x - 19.5) > 2.5:
+				elif x < 8 or x > 10:
 					cliff_layer.set_cell(cell, 0, Vector2i(4 + (abs(x) % 5), 3))
 			elif y == 4:
-				if x == 19 or x == 20:
+				if x >= 18 and x <= 20:
 					ground_layer.set_cell(cell, 1, Vector2i(1, 0))
-				elif abs(x - 19.5) > 2.5:
+				elif x < 8 or x > 10:
 					cliff_layer.set_cell(cell, 0, Vector2i(rng.randi_range(9, 11), 3))
+			elif y == 5 and (x == 9 or x == 10):
+				# Shallow plunge pool right below the recessed CliffWaterfall!
+				water_layer.set_cell(cell, 0, Vector2i(0, 1))
+				ground_layer.erase_cell(cell)
 
 	if is_camp_chunk:
 		# Clean Hearth-to-Cabin, North Pass, and East Dock leading dirt paths (zero stub into beach sand!)
@@ -1724,13 +1808,34 @@ func _setup_tilesets() -> void:
 
 	var ground_ts := TileSet.new()
 	ground_ts.tile_size = Vector2i(TILE_PX, TILE_PX)
+	# Real solid physics collision layer for cliff walls so players cannot walk on cliffs!
+	ground_ts.add_physics_layer(0)
+	ground_ts.set_physics_layer_collision_layer(0, 1)
+	ground_ts.set_physics_layer_collision_mask(0, 1)
+	var cliff_poly := PackedVector2Array([Vector2(-8, -8), Vector2(8, -8), Vector2(8, 8), Vector2(-8, 8)])
 	var ground_src := TileSetAtlasSource.new()
 	ground_src.texture = load(ATLAS_GROUND_PATH) as Texture2D
 	ground_src.texture_region_size = Vector2i(TILE_PX, TILE_PX)
+	# Must add source to TileSet BEFORE creating TileData physics polygons so layer 0 exists!
+	ground_ts.add_source(ground_src, 0)
 	for y in range(7):
 		for x in range(12):
-			ground_src.create_tile(Vector2i(x, y))
-	ground_ts.add_source(ground_src, 0)
+			var coords := Vector2i(x, y)
+			ground_src.create_tile(coords)
+			# Solid collision on slate cliff rock face tiles (row 3 cols 4..11)
+			if y == 3 and x >= 4:
+				var td: TileData = ground_src.get_tile_data(coords, 0)
+				if td != null:
+					td.add_collision_polygon(0)
+					td.set_collision_polygon_points(0, 0, cliff_poly)
+			# Add deterministic H/V flip alternatives on smooth sand (4..7, 0) & calm meadow (9..11, 1)
+			if (y == 0 and x >= 4 and x <= 7) or (y == 1 and x >= 9 and x <= 11):
+				for alt_i in range(1, 4):
+					ground_src.create_alternative_tile(coords, alt_i)
+					var atd: TileData = ground_src.get_tile_data(coords, alt_i)
+					if atd != null:
+						atd.flip_h = ((alt_i & 1) != 0)
+						atd.flip_v = ((alt_i & 2) != 0)
 
 	var m407_src := TileSetAtlasSource.new()
 	m407_src.texture = load(ATLAS_M407_PATH) as Texture2D
@@ -2371,6 +2476,7 @@ func _try_harvest_nearest() -> bool:
 			best_dist = d
 			best = hn
 	if best != null:
+		survivor.call("play_gather_anim", best.is_stone_like)
 		var finished: bool = best.interact()
 		if not finished:
 			hud.call("show_toast", "Hit %s (%d left)" % [best.display_name, best.hits_left])
@@ -2599,6 +2705,8 @@ func _on_enemy_defeated(_eid: int, _etype: String, pos: Vector2, is_elite: bool)
 
 
 func _on_enemy_hit_player(damage: float, _pos: Vector2) -> void:
+	if bool(survivor.call("is_invulnerable")):
+		return
 	_combat_manager.apply_damage_to_player(damage)
 
 
